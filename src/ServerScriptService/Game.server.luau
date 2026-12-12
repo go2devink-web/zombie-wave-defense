@@ -2571,8 +2571,8 @@ local function buildWorld()
 	Lighting.Ambient = Color3.fromRGB(62, 66, 82)
 	Lighting.OutdoorAmbient = Color3.fromRGB(82, 88, 112)
 	Lighting.FogColor = Color3.fromRGB(22, 26, 38)
-	Lighting.FogStart = 140
-	Lighting.FogEnd = 700
+	Lighting.FogStart = 160
+	Lighting.FogEnd = 850
 	Lighting.GlobalShadows = true
 
 	local atmosphere = Instance.new("Atmosphere")
@@ -2584,20 +2584,20 @@ local function buildWorld()
 	atmosphere.Haze = 1.4
 	atmosphere.Parent = Lighting
 
-	-- 800 x 800 world
+	-- 1000 x 1000 world
 	newPart({
 		Name = "Ground",
-		Size = Vector3.new(800, 2, 800),
+		Size = Vector3.new(1000, 2, 1000),
 		CFrame = CFrame.new(0, -1, 0),
 		Color = Color3.fromRGB(32, 40, 34),
 		Material = Enum.Material.Grass,
 	}, workspace)
 
 	for _, spec in ipairs({
-		{ size = Vector3.new(800, 24, 4), position = Vector3.new(0, 12, -395) },
-		{ size = Vector3.new(800, 24, 4), position = Vector3.new(0, 12, 395) },
-		{ size = Vector3.new(4, 24, 800), position = Vector3.new(-395, 12, 0) },
-		{ size = Vector3.new(4, 24, 800), position = Vector3.new(395, 12, 0) },
+		{ size = Vector3.new(1000, 24, 4), position = Vector3.new(0, 12, -495) },
+		{ size = Vector3.new(1000, 24, 4), position = Vector3.new(0, 12, 495) },
+		{ size = Vector3.new(4, 24, 1000), position = Vector3.new(-495, 12, 0) },
+		{ size = Vector3.new(4, 24, 1000), position = Vector3.new(495, 12, 0) },
 	}) do
 		newPart({
 			Name = "ForestWall",
@@ -2611,8 +2611,8 @@ local function buildWorld()
 	-- roads
 	newPart({
 		Name = "MainRoad",
-		Size = Vector3.new(18, 0.14, 355),
-		CFrame = CFrame.new(0, 0.07, 149),
+		Size = Vector3.new(18, 0.14, 455),
+		CFrame = CFrame.new(0, 0.07, 200),
 		Color = Color3.fromRGB(44, 44, 48),
 		Material = Enum.Material.Asphalt,
 		CanCollide = false,
@@ -2620,7 +2620,7 @@ local function buildWorld()
 	}, workspace)
 	newPart({
 		Name = "CrossRoad",
-		Size = Vector3.new(560, 0.14, 16),
+		Size = Vector3.new(700, 0.14, 16),
 		CFrame = CFrame.new(0, 0.08, 110),
 		Color = Color3.fromRGB(44, 44, 48),
 		Material = Enum.Material.Asphalt,
@@ -2859,6 +2859,7 @@ local function buildWorld()
 	for _, spot in ipairs({
 		Vector2.new(13, -8), Vector2.new(-13, 70),
 		Vector2.new(13, 170), Vector2.new(-13, 245),
+		Vector2.new(13, 330), Vector2.new(-13, 400),
 	}) do
 		makeStreetlight(spot.X, spot.Y)
 	end
@@ -2867,6 +2868,8 @@ local function buildWorld()
 	makeCar(-13, 90, 180, Color3.fromRGB(80, 100, 120))
 	makeCar(13, 210, 0, Color3.fromRGB(110, 110, 80))
 	makeCar(-13, 270, 180, Color3.fromRGB(90, 90, 90))
+	makeCar(13, 360, 0, Color3.fromRGB(100, 76, 70))
+	makeCar(-13, 410, 180, Color3.fromRGB(74, 92, 88))
 
 	----------------------------------------------------------------
 	-- DINER (food)
@@ -3129,15 +3132,15 @@ local function buildWorld()
 
 	local function findSpot(width, depth)
 		for _ = 1, 500 do
-			local cx = math.random(-315, 315)
-			local cz = math.random(-315, 315)
+			local cx = math.random(-415, 415)
+			local cz = math.random(-415, 415)
 			local rect = {
 				minX = cx - width * 0.5 - 9,
 				maxX = cx + width * 0.5 + 9,
 				minZ = cz - depth * 0.5 - 9,
 				maxZ = cz + depth * 0.5 + 9,
 			}
-			if rect.minX > -380 and rect.maxX < 380 and rect.minZ > -380 and rect.maxZ < 380
+			if rect.minX > -480 and rect.maxX < 480 and rect.minZ > -480 and rect.maxZ < 480
 				and not (rect.maxX > -22 and rect.minX < 22)
 				and not (rect.maxZ > 96 and rect.minZ < 124) then
 				local blocked = false
@@ -3209,8 +3212,8 @@ local function buildWorld()
 	local natureRects = {}
 	local function findNatureSpot(size)
 		for _ = 1, 100 do
-			local x = math.random(-365, 365)
-			local z = math.random(-365, 365)
+			local x = math.random(-465, 465)
+			local z = math.random(-465, 465)
 			local rect = {
 				minX = x - size, maxX = x + size,
 				minZ = z - size, maxZ = z + size,
@@ -3252,19 +3255,19 @@ local function buildWorld()
 		return nil
 	end
 
-	for _ = 1, 30 do
+	for _ = 1, 38 do
 		local x, z = findNatureSpot(4)
 		if x then
 			makeTree(x, z)
 		end
 	end
-	for _ = 1, 18 do
+	for _ = 1, 22 do
 		local x, z = findNatureSpot(2.5)
 		if x then
 			makeBush(x, z)
 		end
 	end
-	for _ = 1, 14 do
+	for _ = 1, 16 do
 		local x, z = findNatureSpot(3)
 		if x then
 			makeRock(x, z)

@@ -6,7 +6,7 @@ Eat food to heal, grab a flashlight, crack cash stashes, and find free guns — 
 
 ![genre](https://img.shields.io/badge/genre-open--world%20wave%20shooter-ff6b52)
 ![players](https://img.shields.io/badge/players-1--8-ff6b52)
-![map](https://img.shields.io/badge/map-800%20x%20800-6ffadd)
+![map](https://img.shields.io/badge/map-1000%20x%201000-6ffadd)
 
 ---
 
@@ -27,7 +27,7 @@ Nothing else to install. No models or assets to import.
 3. **Spend** — the fort pads sell wire, turrets and personal upgrades. Guns are not sold at the fort; they're found for free in town.
 4. Repeat, with more/faster/tougher zombies every wave.
 
-## The town map (800 × 800, 24 buildings)
+## The town map (1000 × 1000, 24 buildings)
 
 | Place | Where | What's inside |
 |---|---|---|

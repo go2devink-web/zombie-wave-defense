@@ -293,3 +293,20 @@ The map layout is now different on every server start.
 - Place file rebuilt (112 KB), XML validated (2 scripts).
 - Needs a multi-server check: each new server should show different building
   positions, with no overlaps and every building reachable.
+
+## 2026-12-12 — Map expanded to 1000 × 1000 (v8)
+
+- Ground doubled in side length from 800 to 1000 (about 56% more area).
+- Forest border moved from ±395 to ±495.
+- Main road lengthened to z ≈ 427; crossroad widened to ±350.
+- Two more streetlights and two more parked cars on the new road section.
+- Random building bounds expanded to ±415 (search rect ±480); random nature
+  expanded to ±465; tree/bush/rock counts raised to 38/22/16.
+- Fog extended to 850 so the far buildings stay visible.
+- README map badge/heading updated.
+
+**Verification**
+
+- Server compiles; place rebuilt (112 KB), XML validated.
+- Needs a playtest to confirm the larger map still feels populated and the fog
+  doesn't hide landmarks too early.
