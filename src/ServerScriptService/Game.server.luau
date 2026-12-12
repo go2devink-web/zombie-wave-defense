@@ -2,9 +2,9 @@
 	ZOMBIE WAVE DEFENSE
 	One server script that builds the whole game, then runs it.
 
-	Progression: kill zombies -> earn coins -> buy better guns, build turrets,
-	upgrade the fort from wood to stone to iron, and buy personal upgrades.
-	Everything worth tuning lives in CONFIG / WEAPONS / FORT_TIERS below.
+	Progression: kill zombies -> earn coins -> buy better guns (up to the RPG),
+	build auto-turrets, lay barbed wire, and hold the barricade.
+	Everything worth tuning lives in CONFIG / WEAPONS / WIRE_SLOTS below.
 ]]
 
 local Players = game:GetService("Players")
@@ -38,6 +38,11 @@ local CONFIG = {
 	maxZombiesAlive = 30,
 	zombieDamage = 14,
 	zombieWallDamage = 4,
+	zombieWireDamage = 8,
+
+	wallMaxHP = 1000,
+	wallRepairPerWave = 120,
+	wallRepairAmount = 350,
 
 	gunRange = 300,
 	minCooldown = 0.045,
@@ -52,48 +57,33 @@ local CONFIG = {
 	maxFireLevel = 5,
 	maxHealthLevel = 4,
 
-	wallRepairPerWave = 120,
-	wallRepairAmount = 350,
+	wireCost = 120,
+	wireUpgradeCost = 220,
+	maxWireLevel = 3,
+	wireHP = 450,
+	wireHPPerLevel = 150,
+	wireContactDamage = 6,
+	wireContactDamagePerLevel = 2,
+	wireContactRadius = 4.5,
 
 	turretCost = 250,
 	turretUpgradeCost = 300,
 	maxTurretLevel = 5,
 	turretBaseDamage = 12,
 	turretDamagePerLevel = 6,
-	turretRange = 75,
+	turretRange = 70,
+	turretRangePerLevel = 12,
 	turretCooldown = 0.55,
+
+	rocketSpeed = 120,
+	rocketRange = 300,
+	rocketRadius = 16,
+	rocketDamage = 170,
 }
 
 ----------------------------------------------------------------
--- CONTENT TABLES
+-- CONTENT
 ----------------------------------------------------------------
-local FORT_TIERS = {
-	{
-		name = "WOODEN BARRICADE",
-		hp = 1000,
-		upgradeCost = 350,
-		color = Color3.fromRGB(104, 78, 50),
-		material = Enum.Material.WoodPlanks,
-		height = 2.6,
-	},
-	{
-		name = "STONE WALL",
-		hp = 2600,
-		upgradeCost = 900,
-		color = Color3.fromRGB(120, 120, 126),
-		material = Enum.Material.Slate,
-		height = 3.2,
-	},
-	{
-		name = "IRON FORT",
-		hp = 6000,
-		upgradeCost = nil,
-		color = Color3.fromRGB(86, 92, 104),
-		material = Enum.Material.CorrodedMetal,
-		height = 3.8,
-	},
-}
-
 local WEAPONS = {
 	{
 		id = "pistol",
@@ -150,6 +140,18 @@ local WEAPONS = {
 		handleSize = Vector3.new(0.55, 0.55, 2.8),
 		color = Color3.fromRGB(66, 70, 80),
 	},
+	{
+		id = "rpg",
+		name = "RPG",
+		cost = 2000,
+		damage = 0,
+		cooldown = 1.5,
+		pellets = 1,
+		spread = 0,
+		rocket = true,
+		handleSize = Vector3.new(0.75, 0.75, 3.2),
+		color = Color3.fromRGB(78, 92, 52),
+	},
 }
 
 local WEAPON_BY_ID = {}
@@ -164,11 +166,20 @@ local TURRET_SLOTS = {
 	Vector3.new(46, 0, -70),
 }
 
+local WIRE_SLOTS = {
+	Vector3.new(-44, 0, -30),
+	Vector3.new(-22, 0, -30),
+	Vector3.new(0, 0, -30),
+	Vector3.new(22, 0, -30),
+	Vector3.new(44, 0, -30),
+}
+
 local GOLD = Color3.fromRGB(255, 214, 110)
 local WHITE = Color3.fromRGB(240, 240, 240)
 local GREEN = Color3.fromRGB(110, 230, 130)
 local YELLOW = Color3.fromRGB(250, 210, 90)
 local RED = Color3.fromRGB(255, 95, 85)
+local WOOD = Color3.fromRGB(104, 78, 50)
 
 local ZOMBIE_TORSO = Color3.fromRGB(92, 112, 82)
 local ZOMBIE_SKIN = Color3.fromRGB(118, 138, 92)
@@ -178,10 +189,8 @@ local State = {
 	wave = 0,
 	phase = "prepare",
 
-	fortTier = 1,
-	wallHP = FORT_TIERS[1].hp,
-	wallMaxHP = FORT_TIERS[1].hp,
-	fortColor = FORT_TIERS[1].color,
+	wallHP = CONFIG.wallMaxHP,
+	wallMaxHP = CONFIG.wallMaxHP,
 	wallAlive = true,
 
 	zombies = {},
@@ -191,6 +200,8 @@ local State = {
 	fireLights = {},
 	turrets = {},
 	turretLevel = 1,
+	wires = {},
+	wireLevel = 1,
 
 	owned = {},
 	weapon = {},
@@ -200,7 +211,7 @@ local State = {
 	shotCooldown = {},
 	buyCooldown = {},
 
-	fortSign = nil,
+	wireSign = nil,
 	turretSign = nil,
 	hud = {},
 }
@@ -237,8 +248,34 @@ local function countAliveZombies()
 	return count
 end
 
+local function countAliveWires()
+	local count = 0
+	for _, wire in ipairs(State.wires) do
+		if not wire.dead then
+			count += 1
+		end
+	end
+	return count
+end
+
 local function insideBase(position)
 	return position.Z < -33 and position.Z > -105 and math.abs(position.X) < 62
+end
+
+local function wireMaxHP()
+	return CONFIG.wireHP + (State.wireLevel - 1) * CONFIG.wireHPPerLevel
+end
+
+local function wireContactDamage()
+	return CONFIG.wireContactDamage + (State.wireLevel - 1) * CONFIG.wireContactDamagePerLevel
+end
+
+local function turretDamage()
+	return CONFIG.turretBaseDamage + (State.turretLevel - 1) * CONFIG.turretDamagePerLevel
+end
+
+local function turretRange()
+	return CONFIG.turretRange + (State.turretLevel - 1) * CONFIG.turretRangePerLevel
 end
 
 ----------------------------------------------------------------
@@ -319,6 +356,14 @@ local function makeHUD(player)
 	hp.BackgroundTransparency = 1
 	hp.Text = "HP 100 / 100"
 
+	local wire = makeHUDLabel(
+		gui, "Wire",
+		UDim2.fromScale(0.015, 0.122), UDim2.new(0.32, 0, 0.04, 0),
+		16, Enum.TextXAlignment.Left
+	)
+	wire.BackgroundTransparency = 1
+	wire.Text = "WIRE 0 / 5"
+
 	local coins = makeHUDLabel(
 		gui, "Coins",
 		UDim2.fromScale(0.985, 0.015), UDim2.new(0.26, 0, 0.05, 0),
@@ -377,6 +422,7 @@ local function makeHUD(player)
 		info = info,
 		wall = wall,
 		hp = hp,
+		wire = wire,
 		coins = coins,
 		weapon = weaponLabel,
 		message = message,
@@ -416,18 +462,15 @@ end
 
 local function updateHUD()
 	local alive = countAliveZombies()
+	local wires = countAliveWires()
 	for player, hud in pairs(State.hud) do
 		if player.Parent and hud.gui.Parent then
 			if State.phase == "prepare" then
 				hud.wave.Text = "GET READY"
 				hud.info.Text = "THE HORDE ARRIVES SOON"
 			elseif State.phase == "cleared" then
-				if #State.turrets < #TURRET_SLOTS then
-					hud.info.Text = "BUY GUNS, TURRETS AND FORT UPGRADES"
-				else
-					hud.info.Text = "UPGRADE TURRETS AND YOUR GUN"
-				end
 				hud.wave.Text = "WAVE " .. State.wave .. " CLEARED"
+				hud.info.Text = "BUY GUNS, TURRETS, WIRE AND UPGRADES"
 			else
 				hud.wave.Text = "WAVE " .. State.wave
 				hud.info.Text = "ZOMBIES LEFT: " .. alive
@@ -446,6 +489,15 @@ local function updateHUD()
 			else
 				hud.wall.Text = "WALL DESTROYED - REPAIR PAD"
 				hud.wall.TextColor3 = RED
+			end
+
+			hud.wire.Text = "WIRE  " .. wires .. " / " .. #WIRE_SLOTS
+			if wires == #WIRE_SLOTS then
+				hud.wire.TextColor3 = GREEN
+			elseif wires > 0 then
+				hud.wire.TextColor3 = YELLOW
+			else
+				hud.wire.TextColor3 = RED
 			end
 
 			local stats = getStats(player)
@@ -493,7 +545,7 @@ local function tryCharge(player, cost)
 end
 
 ----------------------------------------------------------------
--- FORT
+-- WALL
 ----------------------------------------------------------------
 local function refreshBarrier()
 	local fraction = math.clamp(State.wallHP / State.wallMaxHP, 0, 1)
@@ -502,35 +554,13 @@ local function refreshBarrier()
 			barrier.Transparency = 0
 			barrier.CanCollide = true
 			barrier.CanQuery = true
-			barrier.Color = State.fortColor:Lerp(RED, (1 - fraction) * 0.75)
+			barrier.Color = WOOD:Lerp(RED, (1 - fraction) * 0.75)
 		else
 			barrier.Transparency = 1
 			barrier.CanCollide = false
 			barrier.CanQuery = false
 		end
 	end
-end
-
-local function applyFortVisuals()
-	local tier = FORT_TIERS[State.fortTier]
-	State.wallMaxHP = tier.hp
-	State.fortColor = tier.color
-
-	local specs = {
-		{ size = Vector3.new(116, tier.height, 2), position = Vector3.new(0, tier.height * 0.5, -35) },
-		{ size = Vector3.new(2, tier.height, 42), position = Vector3.new(-58, tier.height * 0.5, -56) },
-		{ size = Vector3.new(2, tier.height, 42), position = Vector3.new(58, tier.height * 0.5, -56) },
-	}
-	for index, barrier in ipairs(State.barriers) do
-		local spec = specs[index]
-		if spec then
-			barrier.Size = spec.size
-			barrier.CFrame = CFrame.new(spec.position)
-			barrier.Material = tier.material
-			barrier.Color = tier.color
-		end
-	end
-	refreshBarrier()
 end
 
 local function damageWall(amount)
@@ -546,6 +576,157 @@ local function damageWall(amount)
 	else
 		refreshBarrier()
 	end
+end
+
+----------------------------------------------------------------
+-- BARBED WIRE
+----------------------------------------------------------------
+local function refreshWire(wire)
+	local fraction = math.clamp(wire.hp / wire.maxHP, 0, 1)
+	for _, part in ipairs(wire.parts) do
+		part.Color = wire.colors[part]:Lerp(RED, (1 - fraction) * 0.7)
+	end
+end
+
+local function refreshWireSign()
+	local sign = State.wireSign
+	if not sign then
+		return
+	end
+	local alive = countAliveWires()
+	if alive < #WIRE_SLOTS then
+		sign.title.Text = "BARBED WIRE"
+		sign.price.Text = CONFIG.wireCost .. " COINS"
+		sign.blurb.Text = "Segment " .. (alive + 1) .. "/" .. #WIRE_SLOTS .. " - cuts and blocks zombies"
+	elseif State.wireLevel < CONFIG.maxWireLevel then
+		sign.title.Text = "REINFORCE WIRE"
+		sign.price.Text = CONFIG.wireUpgradeCost .. " COINS"
+		sign.blurb.Text = "Lvl " .. State.wireLevel .. " -> " .. (State.wireLevel + 1)
+			.. "  (+" .. CONFIG.wireHPPerLevel .. " HP, +" .. CONFIG.wireContactDamagePerLevel .. " damage)"
+	else
+		sign.title.Text = "WIRE MAXED"
+		sign.price.Text = "MAX LEVEL"
+		sign.blurb.Text = "All segments reinforced"
+	end
+end
+
+local function damageWire(wire, amount)
+	if wire.dead then
+		return
+	end
+	wire.hp -= amount
+	if wire.hp <= 0 then
+		wire.dead = true
+		wire.model:Destroy()
+		for index = #State.wires, 1, -1 do
+			if State.wires[index] == wire then
+				table.remove(State.wires, index)
+			end
+		end
+		refreshWireSign()
+	else
+		refreshWire(wire)
+	end
+end
+
+local function buildWireSegment(slotIndex, owner)
+	local position = WIRE_SLOTS[slotIndex]
+	local model = Instance.new("Model")
+	model.Name = "BarbedWire"
+
+	local core = newPart({
+		Name = "WireCore",
+		Size = Vector3.new(22, 3, 0.5),
+		CFrame = CFrame.new(position.X, 1.5, position.Z),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, model)
+
+	local parts = {}
+	local colors = {}
+
+	local function register(part)
+		table.insert(parts, part)
+		colors[part] = part.Color
+		return part
+	end
+
+	for _, offsetX in ipairs({ -10.5, 10.5 }) do
+		register(newPart({
+			Name = "WirePost",
+			Size = Vector3.new(0.45, 3.8, 0.45),
+			CFrame = CFrame.new(position.X + offsetX, 1.9, position.Z),
+			Color = Color3.fromRGB(84, 62, 40),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+		}, model))
+	end
+
+	for _, y in ipairs({ 0.9, 1.9, 2.9 }) do
+		register(newPart({
+			Name = "WireStrand",
+			Size = Vector3.new(22, 0.1, 0.1),
+			CFrame = CFrame.new(position.X, y, position.Z),
+			Color = Color3.fromRGB(160, 165, 175),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = false,
+		}, model))
+	end
+
+	for _, angle in ipairs({ 22, -22 }) do
+		register(newPart({
+			Name = "WireDiagonal",
+			Size = Vector3.new(22, 0.08, 0.08),
+			CFrame = CFrame.new(position.X, 1.9, position.Z) * CFrame.Angles(0, 0, math.rad(angle)),
+			Color = Color3.fromRGB(140, 145, 155),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = false,
+		}, model))
+	end
+
+	model.PrimaryPart = core
+	model.Parent = workspace
+
+	local wire = {
+		slot = slotIndex,
+		owner = owner,
+		core = core,
+		model = model,
+		parts = parts,
+		colors = colors,
+		hp = wireMaxHP(),
+		maxHP = wireMaxHP(),
+		dead = false,
+	}
+	table.insert(State.wires, wire)
+	refreshWireSign()
+	return wire
+end
+
+local function nearestWire(position, radius)
+	local best = nil
+	local bestDistance = nil
+	for _, wire in ipairs(State.wires) do
+		if not wire.dead then
+			local half = wire.core.Size * 0.5
+			local clamped = Vector3.new(
+				math.clamp(position.X, wire.core.Position.X - half.X, wire.core.Position.X + half.X),
+				1.5,
+				wire.core.Position.Z
+			)
+			local distance = (clamped - position).Magnitude
+			if distance <= radius and (not bestDistance or distance < bestDistance) then
+				best = wire
+				bestDistance = distance
+			end
+		end
+	end
+	return best
 end
 
 ----------------------------------------------------------------
@@ -652,7 +833,6 @@ local function coinPopup(position, amount)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(90, 34)
 	billboard.AlwaysOnTop = true
-	billboard.StudsOffset = Vector3.new(0, 0, 0)
 	billboard.Parent = anchor
 
 	local label = Instance.new("TextLabel")
@@ -738,6 +918,7 @@ local function spawnZombie()
 		maxHP = maxHP,
 		speed = speed,
 		lastAttack = 0,
+		wireTick = 0,
 		bobSeed = math.random() * 100,
 		dead = false,
 	}
@@ -745,23 +926,49 @@ local function spawnZombie()
 	State.zombieByModel[model] = zombie
 end
 
-local function nearestBarrierPoint(position)
-	local bestPoint = Vector3.new(0, 1.3, -35)
+local function nearestStructure(position)
+	local bestPoint = nil
 	local bestDistance = math.huge
-	for _, barrier in ipairs(State.barriers) do
-		local half = barrier.Size * 0.5
-		local clamped = Vector3.new(
-			math.clamp(position.X, barrier.Position.X - half.X, barrier.Position.X + half.X),
-			1.3,
-			math.clamp(position.Z, barrier.Position.Z - half.Z, barrier.Position.Z + half.Z)
-		)
-		local distance = (clamped - position).Magnitude
-		if distance < bestDistance then
-			bestDistance = distance
-			bestPoint = clamped
+	local bestKind = nil
+	local bestWire = nil
+
+	for _, wire in ipairs(State.wires) do
+		if not wire.dead then
+			local half = wire.core.Size * 0.5
+			local clamped = Vector3.new(
+				math.clamp(position.X, wire.core.Position.X - half.X, wire.core.Position.X + half.X),
+				1.5,
+				wire.core.Position.Z
+			)
+			local distance = (clamped - position).Magnitude
+			if distance < bestDistance then
+				bestDistance = distance
+				bestPoint = clamped
+				bestKind = "wire"
+				bestWire = wire
+			end
 		end
 	end
-	return bestPoint, bestDistance
+
+	if State.wallAlive then
+		for _, barrier in ipairs(State.barriers) do
+			local half = barrier.Size * 0.5
+			local clamped = Vector3.new(
+				math.clamp(position.X, barrier.Position.X - half.X, barrier.Position.X + half.X),
+				1.3,
+				math.clamp(position.Z, barrier.Position.Z - half.Z, barrier.Position.Z + half.Z)
+			)
+			local distance = (clamped - position).Magnitude
+			if distance < bestDistance then
+				bestDistance = distance
+				bestPoint = clamped
+				bestKind = "wall"
+				bestWire = nil
+			end
+		end
+	end
+
+	return bestPoint, bestDistance, bestKind, bestWire
 end
 
 ----------------------------------------------------------------
@@ -777,7 +984,19 @@ local function spreadDirection(direction, amount)
 	return (base * CFrame.Angles(x, y, 0)).LookVector
 end
 
-local function fireTracer(from, to)
+local function safeLookAt(from, to)
+	local offset = to - from
+	if offset.Magnitude < 0.01 then
+		return CFrame.new(from)
+	end
+	local up = Vector3.new(0, 1, 0)
+	if math.abs(offset.Unit.Y) > 0.98 then
+		up = Vector3.new(1, 0, 0)
+	end
+	return CFrame.lookAt(from, to, up)
+end
+
+local function fireTracer(from, to, color)
 	local distance = (to - from).Magnitude
 	if distance < 0.2 then
 		return
@@ -785,8 +1004,8 @@ local function fireTracer(from, to)
 	local tracer = newPart({
 		Name = "Tracer",
 		Size = Vector3.new(0.12, 0.12, distance),
-		CFrame = CFrame.lookAt(from + (to - from) * 0.5, to),
-		Color = Color3.fromRGB(255, 232, 150),
+		CFrame = safeLookAt(from + (to - from) * 0.5, to),
+		Color = color or Color3.fromRGB(255, 232, 150),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		CanQuery = false,
@@ -853,6 +1072,94 @@ local function equipWeapon(player, weaponId)
 	end
 end
 
+local function explode(player, position, damageMultiplier)
+	local radius = CONFIG.rocketRadius
+	for _, zombie in ipairs(State.zombies) do
+		if not zombie.dead then
+			local zombiePosition = zombie.model:GetPivot().Position
+			local distance = (zombiePosition - position).Magnitude
+			if distance <= radius then
+				local falloff = 1 - 0.45 * (distance / radius)
+				damageZombie(zombie, CONFIG.rocketDamage * damageMultiplier * falloff, player)
+			end
+		end
+	end
+
+	local blast = newPart({
+		Name = "RocketBlast",
+		Size = Vector3.new(2, 2, 2),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(255, 170, 60),
+		Material = Enum.Material.Neon,
+		Shape = Enum.PartType.Ball,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+		Transparency = 0.1,
+	}, workspace)
+
+	local flash = Instance.new("PointLight")
+	flash.Brightness = 6
+	flash.Range = 34
+	flash.Color = Color3.fromRGB(255, 160, 70)
+	flash.Parent = blast
+
+	TweenService:Create(blast, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+		Size = Vector3.new(26, 26, 26),
+		Transparency = 1,
+	}):Play()
+	task.delay(0.5, function()
+		blast:Destroy()
+	end)
+end
+
+local function launchRocket(player, origin, direction, damageMultiplier)
+	local rocket = newPart({
+		Name = "Rocket",
+		Size = Vector3.new(0.5, 0.5, 1.8),
+		CFrame = safeLookAt(origin, origin + direction),
+		Color = Color3.fromRGB(255, 150, 50),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+
+	local light = Instance.new("PointLight")
+	light.Brightness = 2
+	light.Range = 14
+	light.Color = Color3.fromRGB(255, 160, 70)
+	light.Parent = rocket
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local character = player.Character
+	params.FilterDescendantsInstances = character and { character } or {}
+
+	task.spawn(function()
+		local travelled = 0
+		while rocket.Parent and travelled < CONFIG.rocketRange do
+			local step = direction * (CONFIG.rocketSpeed * 0.04)
+			local result = workspace:Raycast(rocket.Position, step, params)
+			if result then
+				explode(player, result.Position, damageMultiplier)
+				rocket:Destroy()
+				return
+			end
+
+			local newPosition = rocket.Position + step
+			rocket.CFrame = safeLookAt(newPosition, newPosition + direction)
+			travelled += step.Magnitude
+			task.wait(0.04)
+		end
+
+		if rocket.Parent then
+			explode(player, rocket.Position, damageMultiplier)
+			rocket:Destroy()
+		end
+	end)
+end
+
 local function shoot(player, aimPoint)
 	if typeof(aimPoint) ~= "Vector3" then
 		return
@@ -883,7 +1190,12 @@ local function shoot(player, aimPoint)
 
 	State.shotCooldown[player] = now
 	local baseDirection = offset.Unit
-	local damage = weapon.damage * (1 + CONFIG.damagePerLevel * (State.damageLevel[player] or 0))
+	local damageMultiplier = 1 + CONFIG.damagePerLevel * (State.damageLevel[player] or 0)
+
+	if weapon.rocket then
+		launchRocket(player, head.Position + baseDirection * 2.5, baseDirection, damageMultiplier)
+		return
+	end
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -898,7 +1210,7 @@ local function shoot(player, aimPoint)
 			local model = result.Instance:FindFirstAncestorOfClass("Model")
 			local zombie = model and State.zombieByModel[model]
 			if zombie and not zombie.dead then
-				damageZombie(zombie, damage, player)
+				damageZombie(zombie, weapon.damage * damageMultiplier, player)
 			end
 		end
 
@@ -965,24 +1277,6 @@ local function buildTurret(position, owner)
 	}
 end
 
-local function refreshFortSign()
-	local sign = State.fortSign
-	if not sign then
-		return
-	end
-	local tier = FORT_TIERS[State.fortTier]
-	local nextTier = FORT_TIERS[State.fortTier + 1]
-	if nextTier then
-		sign.title.Text = "FORTIFY: " .. nextTier.name
-		sign.price.Text = nextTier.upgradeCost .. " COINS"
-		sign.blurb.Text = "Wall HP " .. tier.hp .. " -> " .. nextTier.hp
-	else
-		sign.title.Text = tier.name
-		sign.price.Text = "MAX TIER"
-		sign.blurb.Text = "Fort fully upgraded"
-	end
-end
-
 local function refreshTurretSign()
 	local sign = State.turretSign
 	if not sign then
@@ -995,11 +1289,12 @@ local function refreshTurretSign()
 	elseif State.turretLevel < CONFIG.maxTurretLevel then
 		sign.title.Text = "UPGRADE TURRETS"
 		sign.price.Text = CONFIG.turretUpgradeCost .. " COINS"
-		sign.blurb.Text = "Turret level " .. State.turretLevel .. " -> " .. (State.turretLevel + 1)
+		sign.blurb.Text = "DMG " .. turretDamage() .. " -> " .. (turretDamage() + CONFIG.turretDamagePerLevel)
+			.. "   RNG " .. turretRange() .. " -> " .. (turretRange() + CONFIG.turretRangePerLevel)
 	else
 		sign.title.Text = "TURRETS MAXED"
 		sign.price.Text = "MAX LEVEL"
-		sign.blurb.Text = "Every turret is fully upgraded"
+		sign.blurb.Text = "DMG " .. turretDamage() .. "   RNG " .. turretRange()
 	end
 end
 
@@ -1060,7 +1355,7 @@ local function buyRepair(player)
 			refreshBarrier()
 			announce("WALL REBUILT")
 		else
-			State.wallHP = math.min(State.wallMaxHP, State.wallHP + CONFIG.wallRepairAmount * State.fortTier)
+			State.wallHP = math.min(State.wallMaxHP, State.wallHP + CONFIG.wallRepairAmount)
 			refreshBarrier()
 			notify(player, "WALL REPAIRED")
 		end
@@ -1114,20 +1409,45 @@ local function buyTurret(player)
 	notify(player, "TURRETS ARE MAXED")
 end
 
-local function upgradeFort(player)
-	local nextTier = FORT_TIERS[State.fortTier + 1]
-	if not nextTier then
-		notify(player, "FORT IS MAXED")
+local function buyWire(player)
+	local alive = countAliveWires()
+
+	if alive < #WIRE_SLOTS then
+		if tryCharge(player, CONFIG.wireCost) then
+			local used = {}
+			for _, wire in ipairs(State.wires) do
+				if not wire.dead then
+					used[wire.slot] = true
+				end
+			end
+			for slot = 1, #WIRE_SLOTS do
+				if not used[slot] then
+					buildWireSegment(slot, player)
+					notify(player, "BARBED WIRE BUILT")
+					break
+				end
+			end
+		end
 		return
 	end
-	if tryCharge(player, nextTier.upgradeCost) then
-		State.fortTier += 1
-		State.wallAlive = true
-		State.wallHP = nextTier.hp
-		applyFortVisuals()
-		refreshFortSign()
-		announce("FORT UPGRADED TO " .. nextTier.name)
+
+	if State.wireLevel < CONFIG.maxWireLevel then
+		if tryCharge(player, CONFIG.wireUpgradeCost) then
+			State.wireLevel += 1
+			for _, wire in ipairs(State.wires) do
+				if not wire.dead then
+					wire.maxHP = wireMaxHP()
+					wire.hp = wire.maxHP
+					refreshWire(wire)
+				end
+			end
+			refreshWireSign()
+			notify(player, "WIRE UPGRADED TO LEVEL " .. State.wireLevel)
+		end
+		return
 	end
+
+	notify(player, "WIRE IS MAXED")
 end
 
 ----------------------------------------------------------------
@@ -1229,21 +1549,40 @@ local function buildWorld()
 		end
 	end
 
-	Lighting.ClockTime = 18.2
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(70, 72, 84)
-	Lighting.OutdoorAmbient = Color3.fromRGB(86, 90, 110)
-	Lighting.FogColor = Color3.fromRGB(26, 30, 42)
-	Lighting.FogStart = 90
-	Lighting.FogEnd = 340
+	Lighting.ClockTime = 19
+	Lighting.Brightness = 2.2
+	Lighting.Ambient = Color3.fromRGB(62, 66, 82)
+	Lighting.OutdoorAmbient = Color3.fromRGB(82, 88, 112)
+	Lighting.FogColor = Color3.fromRGB(22, 26, 38)
+	Lighting.FogStart = 80
+	Lighting.FogEnd = 380
 	Lighting.GlobalShadows = true
+
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.32
+	atmosphere.Offset = 0.2
+	atmosphere.Color = Color3.fromRGB(70, 80, 100)
+	atmosphere.Decay = Color3.fromRGB(30, 36, 52)
+	atmosphere.Glare = 0.15
+	atmosphere.Haze = 1.6
+	atmosphere.Parent = Lighting
 
 	newPart({
 		Name = "Ground",
 		Size = Vector3.new(240, 2, 240),
 		CFrame = CFrame.new(0, -1, 0),
-		Color = Color3.fromRGB(34, 42, 36),
+		Color = Color3.fromRGB(32, 40, 34),
 		Material = Enum.Material.Grass,
+	}, workspace)
+
+	newPart({
+		Name = "DirtPath",
+		Size = Vector3.new(16, 0.16, 132),
+		CFrame = CFrame.new(0, 0.08, 28),
+		Color = Color3.fromRGB(62, 54, 40),
+		Material = Enum.Material.Sand,
+		CanCollide = false,
+		CanQuery = false,
 	}, workspace)
 
 	local borderSpecs = {
@@ -1257,17 +1596,17 @@ local function buildWorld()
 			Name = "ForestWall",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = Color3.fromRGB(22, 30, 24),
+			Color = Color3.fromRGB(20, 28, 22),
 			Material = Enum.Material.Grass,
 		}, workspace)
 	end
 
 	newPart({
 		Name = "BaseFloor",
-		Size = Vector3.new(126, 0.3, 74),
-		CFrame = CFrame.new(0, 0.15, -68),
-		Color = Color3.fromRGB(66, 58, 46),
-		Material = Enum.Material.Sand,
+		Size = Vector3.new(126, 0.08, 74),
+		CFrame = CFrame.new(0, 0.04, -68),
+		Color = Color3.fromRGB(58, 44, 32),
+		Material = Enum.Material.WoodPlanks,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
@@ -1282,8 +1621,8 @@ local function buildWorld()
 			Name = "Barrier",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = State.fortColor,
-			Material = FORT_TIERS[1].material,
+			Color = WOOD,
+			Material = Enum.Material.WoodPlanks,
 			CanCollide = true,
 		}, workspace)
 		table.insert(State.barriers, barrier)
@@ -1301,6 +1640,47 @@ local function buildWorld()
 	spawn.Material = Enum.Material.Concrete
 	spawn.Parent = workspace
 
+	-- gate sign above the barricade
+	for _, x in ipairs({ -9, 9 }) do
+		newPart({
+			Name = "SignPost",
+			Size = Vector3.new(0.5, 6.4, 0.5),
+			CFrame = CFrame.new(x, 3.2, -35),
+			Color = Color3.fromRGB(70, 52, 36),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	local signBoard = newPart({
+		Name = "FortSign",
+		Size = Vector3.new(18, 3.4, 0.5),
+		CFrame = CFrame.new(0, 6.6, -35),
+		Color = Color3.fromRGB(52, 38, 26),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	local signGui = Instance.new("BillboardGui")
+	signGui.Size = UDim2.fromOffset(320, 64)
+	signGui.AlwaysOnTop = true
+	signGui.MaxDistance = 220
+	signGui.Parent = signBoard
+	local signLabel = Instance.new("TextLabel")
+	signLabel.Size = UDim2.fromScale(1, 1)
+	signLabel.BackgroundTransparency = 1
+	signLabel.Font = Enum.Font.GothamBlack
+	signLabel.TextScaled = true
+	signLabel.TextColor3 = Color3.fromRGB(255, 226, 160)
+	signLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	signLabel.TextStrokeTransparency = 0.2
+	signLabel.Text = "FORT ZOMBIE"
+	signLabel.Parent = signGui
+	local signLimit = Instance.new("UITextSizeConstraint")
+	signLimit.MaxTextSize = 38
+	signLimit.Parent = signLabel
+
+	-- crates
 	for _, spec in ipairs({
 		{ position = Vector3.new(-22, 0, -54), size = Vector3.new(4, 4, 4) },
 		{ position = Vector3.new(24, 0, -57), size = Vector3.new(4, 4, 4) },
@@ -1317,6 +1697,40 @@ local function buildWorld()
 		}, workspace)
 	end
 
+	-- barrels
+	for _, spot in ipairs({
+		Vector3.new(-31, 0, -47),
+		Vector3.new(33, 0, -44),
+		Vector3.new(-6, 0, -76),
+		Vector3.new(27, 0, -65),
+	}) do
+		newPart({
+			Name = "Barrel",
+			Size = Vector3.new(3.2, 2.4, 2.4),
+			CFrame = CFrame.new(spot.X, 1.6, spot.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(110, 62, 40),
+			Material = Enum.Material.CorrodedMetal,
+			CanCollide = true,
+		}, workspace)
+	end
+
+	-- sandbag cover
+	for _, baseX in ipairs({ -38, 35 }) do
+		for row = 0, 1 do
+			for index = 0, 2 do
+				newPart({
+					Name = "Sandbag",
+					Size = Vector3.new(3, 1.05, 1.5),
+					CFrame = CFrame.new(baseX + index * 3, 0.55 + row * 1.02, -43),
+					Color = Color3.fromRGB(150, 132, 96),
+					Material = Enum.Material.Fabric,
+					CanCollide = true,
+				}, workspace)
+			end
+		end
+	end
+
+	-- campfire
 	local fire = newPart({
 		Name = "Campfire",
 		Size = Vector3.new(3.4, 1.2, 3.4),
@@ -1331,8 +1745,39 @@ local function buildWorld()
 	fireLight.Range = 38
 	fireLight.Color = Color3.fromRGB(255, 150, 60)
 	fireLight.Parent = fire
+	fireLight:SetAttribute("BaseBrightness", 2.4)
 	table.insert(State.fireLights, fireLight)
 
+	-- wall torches
+	for _, x in ipairs({ -52, -26, 26, 52 }) do
+		newPart({
+			Name = "TorchPost",
+			Size = Vector3.new(0.35, 5, 0.35),
+			CFrame = CFrame.new(x, 2.5, -37.4),
+			Color = Color3.fromRGB(70, 52, 36),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		local flame = newPart({
+			Name = "TorchFlame",
+			Size = Vector3.new(0.7, 1, 0.7),
+			CFrame = CFrame.new(x, 5.3, -37.4),
+			Color = Color3.fromRGB(255, 160, 60),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		local torchLight = Instance.new("PointLight")
+		torchLight.Brightness = 1.7
+		torchLight.Range = 28
+		torchLight.Color = Color3.fromRGB(255, 180, 110)
+		torchLight.Parent = flame
+		torchLight:SetAttribute("BaseBrightness", 1.7)
+		table.insert(State.fireLights, torchLight)
+	end
+
+	-- lanterns
 	for _, x in ipairs({ -44, 44 }) do
 		newPart({
 			Name = "LanternPost",
@@ -1359,13 +1804,72 @@ local function buildWorld()
 		lampLight.Parent = lamp
 	end
 
+	-- watchtower
+	for _, offset in ipairs({
+		Vector2.new(-4.2, -4.2),
+		Vector2.new(4.2, -4.2),
+		Vector2.new(-4.2, 4.2),
+		Vector2.new(4.2, 4.2),
+	}) do
+		newPart({
+			Name = "TowerLeg",
+			Size = Vector3.new(0.9, 8, 0.9),
+			CFrame = CFrame.new(offset.X, 4, -101 + offset.Y),
+			Color = Color3.fromRGB(88, 66, 44),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		}, workspace)
+	end
+	newPart({
+		Name = "TowerPlatform",
+		Size = Vector3.new(10, 0.6, 10),
+		CFrame = CFrame.new(0, 8, -101),
+		Color = Color3.fromRGB(104, 78, 50),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
+	}, workspace)
+	for _, spec in ipairs({
+		{ size = Vector3.new(10, 1.6, 0.2), position = Vector3.new(0, 9.1, -105.9) },
+		{ size = Vector3.new(0.2, 1.6, 10), position = Vector3.new(-4.9, 9.1, -101) },
+		{ size = Vector3.new(0.2, 1.6, 10), position = Vector3.new(4.9, 9.1, -101) },
+	}) do
+		newPart({
+			Name = "TowerRail",
+			Size = spec.size,
+			CFrame = CFrame.new(spec.position),
+			Color = Color3.fromRGB(88, 66, 44),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		}, workspace)
+	end
+	local truss = Instance.new("TrussPart")
+	truss.Name = "TowerLadder"
+	truss.Size = Vector3.new(2, 8.6, 2)
+	truss.CFrame = CFrame.new(0, 4.3, -94.6)
+	truss.Anchored = true
+	truss.Color = Color3.fromRGB(76, 80, 90)
+	truss.Material = Enum.Material.Metal
+	truss.Parent = workspace
+	newPart({
+		Name = "TowerLamp",
+		Size = Vector3.new(1, 1.2, 1),
+		CFrame = CFrame.new(4, 9.4, -101),
+		Color = Color3.fromRGB(255, 210, 130),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	-- extra trees
 	local treeSpots = {
 		Vector3.new(-86, 0, 46), Vector3.new(-64, 0, 74), Vector3.new(-38, 0, 108),
 		Vector3.new(76, 0, 58), Vector3.new(92, 0, 22), Vector3.new(50, 0, 104),
 		Vector3.new(-104, 0, -28), Vector3.new(100, 0, -52), Vector3.new(-72, 0, 24),
+		Vector3.new(-108, 0, 88), Vector3.new(106, 0, 96), Vector3.new(64, 0, 112),
+		Vector3.new(-96, 0, 104), Vector3.new(108, 0, 12), Vector3.new(-112, 0, 30),
 	}
 	for _, spot in ipairs(treeSpots) do
-		local height = math.random(9, 15)
+		local height = math.random(9, 16)
 		newPart({
 			Name = "DeadTree",
 			Size = Vector3.new(1.1, height, 1.1),
@@ -1388,9 +1892,40 @@ local function buildWorld()
 		}, workspace)
 	end
 
+	-- bushes
+	for _, spot in ipairs({
+		Vector3.new(-74, 0, 60), Vector3.new(-55, 0, 86), Vector3.new(62, 0, 72),
+		Vector3.new(86, 0, 42), Vector3.new(-90, 0, 8), Vector3.new(98, 0, -30),
+		Vector3.new(-60, 0, 30), Vector3.new(40, 0, 96), Vector3.new(-20, 0, 84),
+		Vector3.new(74, 0, 100),
+	}) do
+		newPart({
+			Name = "Bush",
+			Size = Vector3.new(math.random(3, 5), math.random(1.5, 3), math.random(3, 5)),
+			CFrame = CFrame.new(spot.X, 0.8, spot.Z),
+			Color = Color3.fromRGB(34, 62, 38),
+			Material = Enum.Material.Grass,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+
+	-- pond
+	newPart({
+		Name = "Pond",
+		Size = Vector3.new(22, 0.2, 16),
+		CFrame = CFrame.new(-94, 0.1, 76),
+		Color = Color3.fromRGB(42, 76, 96),
+		Material = Enum.Material.Glass,
+		Transparency = 0.25,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
 	local rockSpots = {
 		Vector3.new(-54, 0, 64), Vector3.new(34, 0, 88), Vector3.new(88, 0, -12),
 		Vector3.new(-94, 0, 6), Vector3.new(12, 0, 110), Vector3.new(-110, 0, 66),
+		Vector3.new(-104, 0, 84), Vector3.new(82, 0, 34),
 	}
 	for _, spot in ipairs(rockSpots) do
 		newPart({
@@ -1542,36 +2077,43 @@ repairPad.title.Text = "REPAIR WALL"
 repairPad.price.Text = CONFIG.repairCost .. " COINS"
 repairPad.blurb.Text = "Rebuilds if destroyed"
 
-local smgPad = makePad(Vector3.new(-36, 0.3, -80), Color3.fromRGB(90, 205, 210), function(player)
+local smgPad = makePad(Vector3.new(-40, 0.3, -80), Color3.fromRGB(90, 205, 210), function(player)
 	buyWeapon(player, "smg")
 end)
 smgPad.title.Text = "SMG"
 smgPad.price.Text = WEAPON_BY_ID.smg.cost .. " COINS"
 smgPad.blurb.Text = "Fast, low damage"
 
-local riflePad = makePad(Vector3.new(-12, 0.3, -80), Color3.fromRGB(150, 130, 240), function(player)
+local riflePad = makePad(Vector3.new(-20, 0.3, -80), Color3.fromRGB(150, 130, 240), function(player)
 	buyWeapon(player, "rifle")
 end)
 riflePad.title.Text = "BATTLE RIFLE"
 riflePad.price.Text = WEAPON_BY_ID.rifle.cost .. " COINS"
 riflePad.blurb.Text = "Hard hits, medium speed"
 
-local shotgunPad = makePad(Vector3.new(12, 0.3, -80), Color3.fromRGB(240, 130, 90), function(player)
+local shotgunPad = makePad(Vector3.new(0, 0.3, -80), Color3.fromRGB(240, 130, 90), function(player)
 	buyWeapon(player, "shotgun")
 end)
 shotgunPad.title.Text = "SHOTGUN"
 shotgunPad.price.Text = WEAPON_BY_ID.shotgun.cost .. " COINS"
 shotgunPad.blurb.Text = "8 pellets per blast"
 
-local minigunPad = makePad(Vector3.new(36, 0.3, -80), Color3.fromRGB(230, 90, 140), function(player)
+local minigunPad = makePad(Vector3.new(20, 0.3, -80), Color3.fromRGB(230, 90, 140), function(player)
 	buyWeapon(player, "minigun")
 end)
 minigunPad.title.Text = "MINIGUN"
 minigunPad.price.Text = WEAPON_BY_ID.minigun.cost .. " COINS"
 minigunPad.blurb.Text = "Endgame bullet hose"
 
-State.fortSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(150, 150, 160), upgradeFort)
-refreshFortSign()
+local rpgPad = makePad(Vector3.new(40, 0.3, -80), Color3.fromRGB(160, 210, 90), function(player)
+	buyWeapon(player, "rpg")
+end)
+rpgPad.title.Text = "RPG"
+rpgPad.price.Text = WEAPON_BY_ID.rpg.cost .. " COINS"
+rpgPad.blurb.Text = "Explosions. Final gun."
+
+State.wireSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(190, 190, 200), buyWire)
+refreshWireSign()
 
 State.turretSign = makePad(Vector3.new(48, 0.3, -88), Color3.fromRGB(255, 120, 80), buyTurret)
 refreshTurretSign()
@@ -1610,7 +2152,8 @@ RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
 
 	for _, light in ipairs(State.fireLights) do
-		light.Brightness = 2.4 + math.noise(now * 2.5) * 0.6
+		local base = light:GetAttribute("BaseBrightness") or 2.2
+		light.Brightness = base + math.noise(now * 2.5) * 0.45
 	end
 
 	-- turrets
@@ -1619,11 +2162,12 @@ RunService.Heartbeat:Connect(function(delta)
 			turret.retargetAt = now + 0.15
 			local best = nil
 			local bestDistance = nil
+			local range = turretRange()
 			for _, zombie in ipairs(State.zombies) do
 				if not zombie.dead then
 					local zombiePosition = zombie.model:GetPivot().Position
 					local distance = (zombiePosition - turret.headPosition).Magnitude
-					if distance < CONFIG.turretRange and (not bestDistance or distance < bestDistance) then
+					if distance < range and (not bestDistance or distance < bestDistance) then
 						best = zombie
 						bestDistance = distance
 					end
@@ -1646,8 +2190,7 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 			if now - turret.lastShot > CONFIG.turretCooldown then
 				turret.lastShot = now
-				local damage = CONFIG.turretBaseDamage + (State.turretLevel - 1) * CONFIG.turretDamagePerLevel
-				damageZombie(target, damage, turret.owner)
+				damageZombie(target, turretDamage(), turret.owner)
 				fireTracer(turret.headPosition + (direction or turret.lastDir) * 2.4, zombiePosition)
 			end
 		end
@@ -1662,7 +2205,7 @@ RunService.Heartbeat:Connect(function(delta)
 		turret.barrel.CFrame = CFrame.lookAt(barrelPosition, barrelPosition + direction)
 	end
 
-	-- zombie movement / attacks
+	-- zombies
 	for index = #State.zombies, 1, -1 do
 		local zombie = State.zombies[index]
 		if zombie.dead then
@@ -1671,6 +2214,19 @@ RunService.Heartbeat:Connect(function(delta)
 		end
 
 		local position = zombie.model:GetPivot().Position
+
+		-- barbed wire contact damage
+		if now >= zombie.wireTick then
+			local wire = nearestWire(position, CONFIG.wireContactRadius)
+			if wire then
+				zombie.wireTick = now + 0.5
+				damageZombie(zombie, wireContactDamage(), wire.owner)
+				if zombie.dead then
+					table.remove(State.zombies, index)
+					continue
+				end
+			end
+		end
 
 		local targetPlayer = nil
 		local targetDistance = nil
@@ -1692,21 +2248,31 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local targetPoint
 		local targetKind
+		local targetWire = nil
 		if targetPlayer then
 			targetPoint = targetPlayer.Character.HumanoidRootPart.Position
 			targetKind = "player"
-		elseif State.wallAlive then
-			targetPoint = nearestBarrierPoint(position)
-			targetKind = "wall"
 		else
-			targetPoint = Vector3.new(0, 2.6, -62)
-			targetKind = "wander"
+			local point, _, kind, wire = nearestStructure(position)
+			if point then
+				targetPoint = point
+				targetKind = kind
+				targetWire = wire
+			else
+				targetPoint = Vector3.new(0, 2.6, -62)
+				targetKind = "wander"
+			end
 		end
 
 		local flat = Vector3.new(targetPoint.X - position.X, 0, targetPoint.Z - position.Z)
 		local distance = flat.Magnitude
 
-		if targetKind == "wall" and distance < 3.5 then
+		if targetKind == "wire" and targetWire and not targetWire.dead and distance < 3.5 then
+			if now - zombie.lastAttack > 1.2 then
+				zombie.lastAttack = now
+				damageWire(targetWire, CONFIG.zombieWireDamage)
+			end
+		elseif targetKind == "wall" and State.wallAlive and distance < 3.5 then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
 				damageWall(CONFIG.zombieWallDamage)

@@ -87,3 +87,57 @@ Turned the prototype into a full earn-and-spend loop.
 - Playtest the new economy curve (SMG at wave 3? fort at wave 8?).
 - Save coins/weapons/best wave with DataStore.
 - Sound pass, special zombie types, boss every 10 waves.
+
+## 2026-12-12 — RPG, barbed wire and map pass (v3)
+
+Replaced the fort-tier upgrade with buyable fortifications and added the
+endgame gun.
+
+**RPG**
+
+- New final weapon at 2,000 coins: fires a real rocket projectile that flies,
+  explodes on impact, and damages every zombie in a 16-stud radius with
+  distance falloff. 1.5s cooldown, 170 center damage before damage upgrades.
+- Two new visual effects: rocket with a point light, and an expanding blast
+  sphere with a flash.
+
+**Fort thing removed**
+
+- Deleted the FORTIFY pad and all fort tiers. The barricade is a fixed 1,000 HP
+  wooden wall again, repairable at the green pad.
+
+**Barbed wire (new fortification)**
+
+- Five physical wire segments across the front of the base, 120 coins each.
+- Each segment has 450 HP, blocks the zombie path (zombies stop and attack it),
+  and deals 6 contact damage every 0.5s to every zombie touching it.
+- Wire kills pay 8 coins to the player who laid the segment.
+- Once all five are up, the same pad reinforces wire up to level 3: +150 HP and
+  +2 contact damage per level, healing existing segments.
+- Dynamic sign switches between BARBED WIRE, REINFORCE WIRE and WIRE MAXED.
+
+**Turret upgrades**
+
+- Each of the five turret levels now upgrades **both** damage (12 -> 36) and
+  range (70 -> 118). Sign shows the next level's DMG and RNG.
+
+**Map pass**
+
+- Night lighting with Atmosphere/fog, a dirt road to the gate, a FORT ZOMBIE
+  sign, four wall torches with flickering point lights, sandbag emplacements,
+  barrels, extra crates and lanterns.
+- New watchtower behind the shop row with a climbable TrussPart, railings and a
+  lamp — a real sniping perch.
+- Pond, more dead trees, bushes and rocks around the field.
+
+**Verification**
+
+- Both scripts compile with the official Luau compiler and analyze with no
+  lint warnings.
+- Place file rebuilt and XML validated (2 scripts).
+- Still needs a manual Studio playtest for feel/balance.
+
+**Next**
+
+- Playtest wire HP/damage and the turret range curve.
+- DataStore save, sound pass, special zombies, boss every 10 waves.
