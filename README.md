@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. Zombies roam the whole 1000 × 1000 map on their own, and stepping into a house, diner, gun shop or church means facing about **10 zombies inside**. Loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -24,11 +24,11 @@ Nothing else to install. No models or assets to import.
 
 ## The loop
 
-1. **Pick a building.** Every building has ~10 zombies inside, activated as you get within ~120 studs.
+1. **Pick a building.** Every building has 4–10 zombies inside (14 at the hospital), scaled to how long you've survived.
 2. **Clear the room.** Fight through the horde, use doorways, don't get surrounded.
 3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
 4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
-5. **Survive the outside.** Ambient zombies roam the map, the global cap is **100 alive at once**, and every kill is replaced **10 seconds later**.
+5. **Survive the outside.** The horde grows with your streak, and every kill is replaced **10 seconds later**.
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
@@ -132,23 +132,25 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 
 ### Inside buildings
 
-- About **10 zombies per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
-- They stay inside the building. If you leave for 180+ studs, they despawn; come back and the building spawns a fresh horde (capacity permitting).
+- Every building holds **4–10 zombies**, spawned when a player is within ~120 studs. The number grows with your survival streak (14 at the hospital).
+- They stay inside the building. If you leave for 180+ studs, they despawn; come back and the building spawns a fresh horde at the current streak level.
 - Fight from the doorway, clear one room at a time, and don't let them surround you.
 
 ### Outside
 
-- Ambient zombies fill the map up to **80 alive**, leaving room for building hordes under the **100 total cap**.
+- The ambient horde starts at **8** and grows by **+2 every 25 seconds** of the longest current survival streak.
 - They chase any player outside a building within 32 studs, wander otherwise, and attack the fort's wire/wall if they come close.
 - They **cannot enter buildings** — houses are safe from the outside horde, but not from the zombies already inside.
 
-### Horde rules (the 100 cap)
+### Survival scaling (no fixed cap)
 
-- **100 zombies maximum alive at once**, inside and outside combined.
-- Ambient fill stops at 80 so buildings always have room.
-- **Every kill queues one replacement 10 seconds later**, up to the cap.
-- When you approach a building and it needs its horde, distant ambient zombies are removed to make room.
-- The HUD shows the live count: `ZOMBIES ALIVE: 84 / 100`.
+- You start with **~8 ambient zombies and 4 per building**.
+- Ambient target grows **+2 every 25s**; building hordes grow **+1 per 45s**, up to 10 (hospital 14).
+- **Every kill queues one replacement 10 seconds later**, no matter what the target is.
+- **If you die, your streak resets.** If nobody else is still alive, the target drops back to the starting size and excess ambient zombies are cleared.
+- In co-op the horde follows the **longest streak among players still in town**, so one death doesn't reset the whole server.
+- The HUD shows your own `SURVIVED m:ss` timer and the live zombie count.
+- There is no gameplay cap; a **350 technical safety ceiling** exists only to protect the server in marathon sessions.
 
 ## The fort
 
@@ -281,5 +283,6 @@ rojo serve
 
 - Balanced for 1–4 players; chaotic with 8.
 - No data saving (session only) — coins, found guns, flashlights and skins reset when you leave.
+- A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
 - Prototype art: everything is Roblox parts built by code.
 - Interior hordes refill via the 10-second kill queue and fresh visits; buildings are not permanently cleared.

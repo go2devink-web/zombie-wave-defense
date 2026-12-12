@@ -29,10 +29,14 @@ local CONFIG = {
 	startingCoins = 100,
 	coinsPerKill = 10,
 
-	zombieCap = 100,
-	ambientSoftCap = 80,
+	hordeSafetyLimit = 350,
+	ambientStart = 8,
+	ambientGrowthInterval = 25,
+	ambientGrowthAmount = 2,
 	ambientSpawnEvery = 1.2,
 	ambientSpawnGroup = 3,
+	interiorStart = 4,
+	interiorGrowthInterval = 45,
 	respawnDelay = 10,
 	skinCost = 500,
 
@@ -257,6 +261,7 @@ local State = {
 	poisonPools = {},
 	pendingRespawns = {},
 	hordePopulated = {},
+	survivalStart = {},
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -555,7 +560,15 @@ local function updateHUD()
 	for player, hud in pairs(State.hud) do
 		if player.Parent and hud.gui.Parent then
 			hud.wave.Text = "ZOMBIE SURVIVAL"
-			hud.info.Text = "ZOMBIES ALIVE: " .. alive .. " / " .. CONFIG.zombieCap
+			if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
+				hud.info.Text = "IN THE LOBBY - SPIN OR RETURN"
+			else
+				local startedAt = State.survivalStart[player]
+				local seconds = startedAt and math.max(0, os.clock() - startedAt) or 0
+				local minutes = math.floor(seconds / 60)
+				local secs = math.floor(seconds % 60)
+				hud.info.Text = string.format("SURVIVED %d:%02d  -  ZOMBIES: %d", minutes, secs, alive)
+			end
 
 			if State.wallAlive then
 				local fraction = math.clamp(State.wallHP / State.wallMaxHP, 0, 1)
@@ -1156,7 +1169,7 @@ local function countZombies(kind)
 end
 
 spawnZombieAt = function(position, kind, building, variant)
-	if countAliveZombies() >= CONFIG.zombieCap then
+	if countAliveZombies() >= CONFIG.hordeSafetyLimit then
 		return nil
 	end
 	variant = variant or "normal"
@@ -1291,41 +1304,7 @@ local function nearestPlayerDistance(position)
 	return nearest
 end
 
-local function makeRoom(count)
-	local needed = countAliveZombies() + count - CONFIG.zombieCap
-	if needed <= 0 then
-		return
-	end
-
-	for _ = 1, needed do
-		local farthest = nil
-		local farthestDistance = -1
-		for _, zombie in ipairs(State.zombies) do
-			if not zombie.dead and zombie.kind == "ambient" then
-				local distance = nearestPlayerDistance(zombie.model:GetPivot().Position)
-				if distance > farthestDistance then
-					farthest = zombie
-					farthestDistance = distance
-				end
-			end
-		end
-
-		if not farthest then
-			break
-		end
-
-		farthest.dead = true
-		State.zombieByModel[farthest.model] = nil
-		farthest.model:Destroy()
-	end
-end
-
 local function spawnInteriorOne(building)
-	makeRoom(1)
-	if countAliveZombies() >= CONFIG.zombieCap then
-		return false
-	end
-
 	local variant
 	if building.mutant then
 		variant = math.random() < 0.45 and "brute" or "runner"
@@ -3244,6 +3223,7 @@ local function returnToTown(player)
 	end
 
 	player.RespawnLocation = State.baseSpawn
+	State.survivalStart[player] = os.clock()
 	local basePosition = State.baseSpawn.Position
 	character:PivotTo(CFrame.lookAt(
 		basePosition + Vector3.new(0, 3, 0),
@@ -4232,6 +4212,7 @@ local function onCharacterAdded(player, character)
 		humanoid.MaxHealth = 100 + bonus
 		humanoid.Health = 100 + bonus
 		humanoid.Died:Connect(function()
+			State.survivalStart[player] = nil
 			if State.lobbySpawn then
 				player.RespawnLocation = State.lobbySpawn
 			end
@@ -4244,9 +4225,12 @@ local function onCharacterAdded(player, character)
 	equipWeapon(player, State.weapon[player])
 
 	if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
+		State.survivalStart[player] = nil
 		task.delay(0.5, function()
 			showMessage(player, "YOU DIED - SPIN FOR A SKIN OR RETURN TO TOWN", 4)
 		end)
+	elseif not State.survivalStart[player] then
+		State.survivalStart[player] = os.clock()
 	end
 end
 
@@ -4285,28 +4269,88 @@ end
 ----------------------------------------------------------------
 -- SURVIVAL SPAWNING
 ----------------------------------------------------------------
+local function maxSurvivalSeconds()
+	local longest = 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		local startedAt = State.survivalStart[player]
+		if startedAt then
+			longest = math.max(longest, os.clock() - startedAt)
+		end
+	end
+	return longest
+end
+
+local function currentAmbientTarget()
+	local steps = math.floor(maxSurvivalSeconds() / CONFIG.ambientGrowthInterval)
+	return math.min(CONFIG.hordeSafetyLimit, CONFIG.ambientStart + steps * CONFIG.ambientGrowthAmount)
+end
+
+local function interiorTargetFor(building)
+	local maxTarget = building.population or CONFIG.interiorPerBuilding
+	local steps = math.floor(maxSurvivalSeconds() / CONFIG.interiorGrowthInterval)
+	return math.min(maxTarget, CONFIG.interiorStart + steps)
+end
+
+local function trimAmbientToTarget(target)
+	local aliveAmbient = countZombies("ambient")
+	if aliveAmbient <= target then
+		return
+	end
+
+	local removeCount = math.min(aliveAmbient - target, CONFIG.ambientSpawnGroup * 2)
+	for _ = 1, removeCount do
+		local farthest = nil
+		local farthestDistance = -1
+		for _, zombie in ipairs(State.zombies) do
+			if not zombie.dead and zombie.kind == "ambient" then
+				local distance = nearestPlayerDistance(zombie.model:GetPivot().Position)
+				if distance > farthestDistance then
+					farthest = zombie
+					farthestDistance = distance
+				end
+			end
+		end
+		if not farthest then
+			break
+		end
+		farthest.dead = true
+		State.zombieByModel[farthest.model] = nil
+		farthest.model:Destroy()
+	end
+end
+
 local function startSurvival()
 	announce("THE TOWN IS OVERRUN - LOOT AND SURVIVE")
 
-	for _ = 1, 15 do
+	for _ = 1, 5 do
 		spawnAmbientZombie()
 	end
 
-	-- Ambient fill stops at 80, leaving room for building hordes under the 100 cap.
+	-- Ambient horde grows with the longest current survival streak, and shrinks on a full wipe.
 	task.spawn(function()
 		while true do
 			task.wait(CONFIG.ambientSpawnEvery)
-			local alive = countAliveZombies()
-			if alive < CONFIG.ambientSoftCap then
-				local missing = CONFIG.ambientSoftCap - alive
+			local target = currentAmbientTarget()
+			local alive = countZombies("ambient")
+			local pendingAmbient = 0
+			for _, entry in ipairs(State.pendingRespawns) do
+				if entry.kind == "ambient" then
+					pendingAmbient += 1
+				end
+			end
+
+			if alive + pendingAmbient < target then
+				local missing = target - alive - pendingAmbient
 				for _ = 1, math.min(CONFIG.ambientSpawnGroup, missing) do
 					spawnAmbientZombie()
 				end
+			elseif alive > target then
+				trimAmbientToTarget(target)
 			end
 		end
 	end)
 
-	-- Buildings spawn their one-time horde when a player approaches.
+	-- Building hordes grow with the survival streak and spawn once per visit.
 	task.spawn(function()
 		while true do
 			task.wait(1)
@@ -4333,7 +4377,7 @@ local function startSurvival()
 					end
 					State.hordePopulated[building] = false
 				elseif nearest <= CONFIG.interiorActivateRange and not State.hordePopulated[building] then
-					local target = building.population or CONFIG.interiorPerBuilding
+					local target = interiorTargetFor(building)
 					local want = target - alive
 					if want > 0 then
 						local spawned = spawnInteriorBatch(building, want)
@@ -4346,7 +4390,7 @@ local function startSurvival()
 		end
 	end)
 
-	-- Every kill queues one replacement 10 seconds later, up to the global cap.
+	-- Every kill queues one replacement 10 seconds later.
 	task.spawn(function()
 		while true do
 			task.wait(1)
@@ -4355,13 +4399,11 @@ local function startSurvival()
 				local entry = State.pendingRespawns[index]
 				if now >= entry.at then
 					table.remove(State.pendingRespawns, index)
-					if countAliveZombies() < CONFIG.zombieCap then
-						if entry.kind == "interior" and entry.building
-							and nearestPlayerToBuilding(entry.building) <= CONFIG.interiorDespawnRange then
-							spawnInteriorOne(entry.building)
-						else
-							spawnAmbientZombie()
-						end
+					if entry.kind == "interior" and entry.building
+						and nearestPlayerToBuilding(entry.building) <= CONFIG.interiorDespawnRange then
+						spawnInteriorOne(entry.building)
+					else
+						spawnAmbientZombie()
 					end
 				end
 			end
@@ -4459,6 +4501,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.looted[player] = nil
 	State.skin[player] = nil
 	State.ownedSkins[player] = nil
+	State.survivalStart[player] = nil
 end)
 
 task.spawn(function()

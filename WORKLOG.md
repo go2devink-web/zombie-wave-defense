@@ -438,3 +438,27 @@ Reworked spawning around one global population, and added the lobby/skin loop.
 - Server compiles; analyzer clean; place rebuilt (145 KB), XML validated.
 - Needs a playtest of the death → lobby → return flow, the 100-population cap,
   10s replacements, spin economy and skin application on all guns.
+
+## 2026-12-12 — Survival-scaled horde, no fixed cap (v13)
+
+Removed the 100-zombie cap and tied the horde to how long players survive.
+
+- **No gameplay cap.** Ambient target starts at **8** and grows by **+2 every
+  25 seconds** of the longest current survival streak.
+- **Building hordes** start at **4**, grow by **+1 every 45 seconds**, and cap at
+  their normal 10 (14 at the hospital).
+- Per-player survival timers: set on spawn/return, cleared on death. The horde
+  uses the **longest active streak**, so one death in co-op doesn't reset it.
+- When every player is down, the target drops back to 8 and excess ambient
+  zombies are cleared (up to 6 per spawn tick).
+- The 10-second kill replacement queue is unchanged; it now reserves ambient
+  population slots so kills are replaced rather than instantly refilled.
+- HUD: `SURVIVED m:ss - ZOMBIES: N`; lobby shows `IN THE LOBBY - SPIN OR RETURN`.
+- Only a **350 technical safety ceiling** remains to protect marathon servers.
+- README updated from cap language to survival scaling.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt (146 KB), XML validated.
+- Needs a playtest to judge the growth pace (8/+2 per 25s) and the 4→10 building
+  ramp, plus a solo death reset and a co-op death without full reset.
