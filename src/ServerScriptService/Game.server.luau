@@ -94,7 +94,6 @@ local WEAPONS = {
 	{
 		id = "pistol",
 		name = "PISTOL",
-		cost = 0,
 		damage = 18,
 		cooldown = 0.28,
 		pellets = 1,
@@ -105,7 +104,6 @@ local WEAPONS = {
 	{
 		id = "smg",
 		name = "SMG",
-		cost = 150,
 		damage = 14,
 		cooldown = 0.10,
 		pellets = 1,
@@ -116,7 +114,6 @@ local WEAPONS = {
 	{
 		id = "rifle",
 		name = "BATTLE RIFLE",
-		cost = 300,
 		damage = 46,
 		cooldown = 0.26,
 		pellets = 1,
@@ -127,7 +124,6 @@ local WEAPONS = {
 	{
 		id = "shotgun",
 		name = "SHOTGUN",
-		cost = 500,
 		damage = 16,
 		cooldown = 0.75,
 		pellets = 8,
@@ -138,7 +134,6 @@ local WEAPONS = {
 	{
 		id = "minigun",
 		name = "MINIGUN",
-		cost = 900,
 		damage = 19,
 		cooldown = 0.055,
 		pellets = 1,
@@ -149,7 +144,6 @@ local WEAPONS = {
 	{
 		id = "rpg",
 		name = "RPG",
-		cost = 2000,
 		damage = 0,
 		cooldown = 1.5,
 		pellets = 1,
@@ -2059,26 +2053,31 @@ local function buyRepair(player)
 	end
 end
 
-local function buyWeapon(player, weaponId)
-	local weapon = WEAPON_BY_ID[weaponId]
-	if not weapon then
-		return
-	end
+local function cycleWeapon(player)
 	State.owned[player] = State.owned[player] or {}
+	local order = { "pistol" }
+	for _, weapon in ipairs(WEAPONS) do
+		if weapon.id ~= "pistol" and State.owned[player][weapon.id] then
+			table.insert(order, weapon.id)
+		end
+	end
 
-	if State.owned[player][weaponId] then
-		State.weapon[player] = weaponId
-		equipWeapon(player, weaponId)
-		notify(player, weapon.name .. " EQUIPPED")
+	if #order == 1 then
+		notify(player, "FIND GUNS IN TOWN - GUN SHOP, WAREHOUSE, CHECKPOINT")
 		return
 	end
 
-	if tryCharge(player, weapon.cost) then
-		State.owned[player][weaponId] = true
-		State.weapon[player] = weaponId
-		equipWeapon(player, weaponId)
-		notify(player, weapon.name .. " UNLOCKED")
+	local current = State.weapon[player] or "pistol"
+	local index = 1
+	for position, id in ipairs(order) do
+		if id == current then
+			index = position
+		end
 	end
+	local nextId = order[(index % #order) + 1]
+	State.weapon[player] = nextId
+	equipWeapon(player, nextId)
+	notify(player, "EQUIPPED " .. WEAPON_BY_ID[nextId].name)
 end
 
 local function buyTurret(player)
@@ -2983,40 +2982,10 @@ repairPad.title.Text = "REPAIR WALL"
 repairPad.price.Text = CONFIG.repairCost .. " COINS"
 repairPad.blurb.Text = "Rebuilds if destroyed"
 
-local smgPad = makePad(Vector3.new(-40, 0.3, -80), Color3.fromRGB(90, 205, 210), function(player)
-	buyWeapon(player, "smg")
-end)
-smgPad.title.Text = "SMG"
-smgPad.price.Text = WEAPON_BY_ID.smg.cost .. " COINS"
-smgPad.blurb.Text = "Fast, low damage"
-
-local riflePad = makePad(Vector3.new(-20, 0.3, -80), Color3.fromRGB(150, 130, 240), function(player)
-	buyWeapon(player, "rifle")
-end)
-riflePad.title.Text = "BATTLE RIFLE"
-riflePad.price.Text = WEAPON_BY_ID.rifle.cost .. " COINS"
-riflePad.blurb.Text = "Hard hits, medium speed"
-
-local shotgunPad = makePad(Vector3.new(0, 0.3, -80), Color3.fromRGB(240, 130, 90), function(player)
-	buyWeapon(player, "shotgun")
-end)
-shotgunPad.title.Text = "SHOTGUN"
-shotgunPad.price.Text = WEAPON_BY_ID.shotgun.cost .. " COINS"
-shotgunPad.blurb.Text = "8 pellets per blast"
-
-local minigunPad = makePad(Vector3.new(20, 0.3, -80), Color3.fromRGB(230, 90, 140), function(player)
-	buyWeapon(player, "minigun")
-end)
-minigunPad.title.Text = "MINIGUN"
-minigunPad.price.Text = WEAPON_BY_ID.minigun.cost .. " COINS"
-minigunPad.blurb.Text = "Endgame bullet hose"
-
-local rpgPad = makePad(Vector3.new(40, 0.3, -80), Color3.fromRGB(160, 210, 90), function(player)
-	buyWeapon(player, "rpg")
-end)
-rpgPad.title.Text = "RPG"
-rpgPad.price.Text = WEAPON_BY_ID.rpg.cost .. " COINS"
-rpgPad.blurb.Text = "Explosions. Final gun."
+local lockerPad = makePad(Vector3.new(0, 0.3, -88), Color3.fromRGB(120, 160, 210), cycleWeapon)
+lockerPad.title.Text = "GUN LOCKER"
+lockerPad.price.Text = "CLICK TO SWAP"
+lockerPad.blurb.Text = "Equip the guns you found in town"
 
 State.wireSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(190, 190, 200), buyWire)
 refreshWireSign()

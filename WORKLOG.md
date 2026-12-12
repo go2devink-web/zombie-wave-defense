@@ -195,3 +195,26 @@ Turned the arena into an 800 × 800 looting map around the fort.
 - Playtest the open-world loop: is 24s enough to loot, are zombies too slow?
 - DataStore save, sound pass, special zombies, boss every 10 waves.
 - More town locations: hospital, school, police station.
+
+## 2026-12-12 — Guns are found only (v5)
+
+Removed the base gun shop; guns now come only from the world.
+
+- Deleted the five weapon pads (SMG, Rifle, Shotgun, Minigun, RPG) and
+  `buyWeapon`, so no gun can be bought with coins anymore.
+- Removed the now-unused `cost` values from the `WEAPONS` table.
+- Added a **GUN LOCKER** pad at the fort, front and centre behind the spawn.
+  Clicking it cycles through the pistol plus every gun the player has found in
+  town and equips the next one, free. If nothing has been found yet it points
+  players at the gun shop, warehouse and checkpoint.
+- Personal upgrades (Damage, Fire Rate, Max Health) and all defensive pads
+  (wire, turret, repair) are unchanged — those are still the coin sinks.
+- Removed the old "weapons for coins" section from the README and updated the
+  loot/tips copy.
+
+**Verification**
+
+- Server compiles with the official Luau compiler; analyzer clean.
+- Place rebuilt (96 KB) and XML validated.
+- Needs a quick Studio check that the locker cycles correctly after finding
+  multiple guns.

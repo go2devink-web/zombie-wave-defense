@@ -24,7 +24,7 @@ Nothing else to install. No models or assets to import.
 
 1. **Wave** — zombies spawn around the town and walk at the fort. Shoot them from behind the barricade. **+8 coins** per kill.
 2. **Wave cleared** — 24 seconds to run out and loot. A wave bonus lands in your coins.
-3. **Spend** — the fort shop sells guns, wire, turrets and personal upgrades. The town gives away food, cash, flashlights and free guns.
+3. **Spend** — the fort pads sell wire, turrets and personal upgrades. Guns are not sold at the fort; they're found for free in town.
 4. Repeat, with more/faster/tougher zombies every wave.
 
 ## The town map (800 × 800)
@@ -66,7 +66,9 @@ Found in the abandoned houses and the church. Picking one up gives you a **perma
 Cash registers and money piles in the shops give **45–80 coins**, once per player per session. Clicking again says "already looted".
 
 ### Free guns
-Gun racks in the gun shop, warehouse and checkpoint unlock a weapon **for free** and equip it. They persist through respawns and can be clicked again to re-equip. The base shop still sells the same guns for coins if you'd rather not make the trip.
+Gun racks in the gun shop, warehouse and checkpoint unlock a weapon **for free** and equip it. They persist through respawns. There is no gun shop at the fort anymore — the town is the only place to get guns.
+
+Once you own several, the **GUN LOCKER** pad at the fort cycles through your pistol and every gun you've found, equipping the next one each click.
 
 ## The fort
 
@@ -74,7 +76,7 @@ Gun racks in the gun shop, warehouse and checkpoint unlock a weapon **for free**
 - **Barbed wire**: 5 segments, 120 coins each. Blocks zombies, 450 HP each, deals contact damage to every zombie touching it. Reinforce up to level 3.
 - **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**.
 - **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
-- **Weapons for coins**: Pistol (free), SMG 150, Battle Rifle 300, Shotgun 500, Minigun 900, RPG 2,000.
+- **Gun Locker**: cycles through the pistol and every gun you've found in town, always free.
 
 ## The zombies
 
@@ -101,14 +103,16 @@ Gun racks in the gun shop, warehouse and checkpoint unlock a weapon **for free**
 | Cash stash | 45–80, once per player |
 | Start | 100 |
 
+Coins are for **fort upgrades, wire, turrets and personal buffs** — never for guns.
+
 ## Tips that actually work
 
 1. **Loot first, defend second.** The diner and houses are close; cash and a flashlight early pay off all run.
-2. **Grab the free guns.** The gun shop's rifle/shotgun beats saving 800 coins.
+2. **Grab the free guns.** The gun shop's rifle and shotgun are big early upgrades.
 3. **The warehouse minigun and checkpoint RPG are worth the run** — do them in the 24s loot window or between waves while turrets hold the line.
 4. **Medkits are the best food** (+60) and the church has two.
 5. **Hide in a building** if a wave catches you far from the fort — zombies won't follow inside.
-6. **Upgrade wire and turrets** with the coins you don't spend on guns.
+6. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
 
 ## Tuning the game
 
@@ -116,7 +120,7 @@ Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
 - `CONFIG` — economy, waves, zombie scaling, wire, turrets, rocket, food respawn.
-- `WEAPONS` — gun stats and costs.
+- `WEAPONS` - gun stats and looks (guns are found, not bought).
 - `FOOD_DEFS` — food names and heal amounts.
 - `buildWorld()` — every building, road, prop and loot spawn position.
 - `TURRET_SLOTS` / `WIRE_SLOTS` — fort defense positions.
