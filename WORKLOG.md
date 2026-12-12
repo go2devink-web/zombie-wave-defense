@@ -394,3 +394,47 @@ Expanded the common zombie roster. Regular stays the baseline.
 - Server compiles; analyzer clean; place rebuilt, XML validated.
 - Needs a playtest to check spitter pool damage/visual size, sprinter bursts,
   crawler visibility and the 10% conversion rate.
+
+## 2026-12-12 — 100 cap, 10s respawns, death lobby and gun skins (v12)
+
+Reworked spawning around one global population, and added the lobby/skin loop.
+
+**Spawning**
+
+- Global cap: **100 zombies alive at once**, interiors and ambient combined.
+- Ambient fill stops at **80** so building hordes always have room.
+- **Every kill queues a replacement 10 seconds later**; the pending queue spawns
+  it in the same context when possible (same building if a player is still near,
+  otherwise outdoors), up to the cap.
+- Buildings now spawn their horde **once per visit**; they no longer refill on a
+  30s timer. Replacements come from the 10s kill queue.
+- When a building horde needs space at the cap, `makeRoom()` removes the ambient
+  zombies farthest from players to free slots.
+- HUD shows `ZOMBIES ALIVE: N / 100`.
+
+**Death lobby**
+
+- Two spawns now exist: the fort and a floating lobby at (0, 250, -700).
+- When you die, `RespawnLocation` switches to the lobby; you respawn there after
+  the normal 4 seconds. Coins are kept.
+- The lobby has SKIN SPIN, SKIN LOCKER and RETURN TO TOWN pads, neon rails/lights
+  and a rotating display gun.
+- RETURN TO TOWN teleports you to the fort at full health with a 2s forcefield
+  and switches future respawns back to the fort.
+
+**Gun skins**
+
+- 8 skins: Gold, Ice, Lava, Jade, Shadow, Candy, Circuit, Rust.
+- SKIN SPIN costs **500 coins** and rolls only skins you do not own yet; all
+  owned means no charge.
+- SKIN LOCKER cycles owned skins for free.
+- Skins recolor the equipped gun handle and apply automatically to every new
+  gun and after respawns.
+- HUD now shows `SKIN: <name>` under the weapon.
+- Skin ownership is per session; no DataStore yet.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt (145 KB), XML validated.
+- Needs a playtest of the death → lobby → return flow, the 100-population cap,
+  10s replacements, spin economy and skin application on all guns.

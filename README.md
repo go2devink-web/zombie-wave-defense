@@ -28,7 +28,7 @@ Nothing else to install. No models or assets to import.
 2. **Clear the room.** Fight through the horde, use doorways, don't get surrounded.
 3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
 4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
-5. **Survive the outside.** ~55 ambient zombies roam the map and respawn forever. Some wander into the fort and attack the wire and walls.
+5. **Survive the outside.** Ambient zombies roam the map, the global cap is **100 alive at once**, and every kill is replaced **10 seconds later**.
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
@@ -88,7 +88,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - **14 mutants guard the interior** instead of normal zombies.
 - Loot: **5 medkits**, a flashlight, a **free SMG rack**, and a **100-coin cash stash**.
 - Beds, an operating table, blood stains and flickering ward lights set the scene.
-- The horde is a mix of the two mutant types below. It refills like other buildings if you keep clearing it.
+- The horde is a mix of the two mutant types below. Kills are replaced on the same 10-second timer as other buildings, and a new visit spawns a fresh horde.
 - A few **ambient mutants also roam outside the hospital**, so the approach isn't safe either.
 
 ### Mutant types
@@ -133,14 +133,22 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 ### Inside buildings
 
 - About **10 zombies per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
-- They stay inside the building. If you leave for 180+ studs, they despawn; come back and the building refills (30-second respawn cooldown while you're near).
+- They stay inside the building. If you leave for 180+ studs, they despawn; come back and the building spawns a fresh horde (capacity permitting).
 - Fight from the doorway, clear one room at a time, and don't let them surround you.
 
 ### Outside
 
-- **~55 ambient zombies** roam the map, constantly respawning to keep the number up.
+- Ambient zombies fill the map up to **80 alive**, leaving room for building hordes under the **100 total cap**.
 - They chase any player outside a building within 32 studs, wander otherwise, and attack the fort's wire/wall if they come close.
 - They **cannot enter buildings** — houses are safe from the outside horde, but not from the zombies already inside.
+
+### Horde rules (the 100 cap)
+
+- **100 zombies maximum alive at once**, inside and outside combined.
+- Ambient fill stops at 80 so buildings always have room.
+- **Every kill queues one replacement 10 seconds later**, up to the cap.
+- When you approach a building and it needs its horde, distant ambient zombies are removed to make room.
+- The HUD shows the live count: `ZOMBIES ALIVE: 84 / 100`.
 
 ## The fort
 
@@ -149,6 +157,22 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**. Turrets ignore zombies indoors.
 - **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
 - **Gun Locker**: cycles through the pistol and every gun you've found in town, always free.
+
+## Death lobby and gun skins
+
+When you die, you respawn in a floating **lobby** after 4 seconds instead of at the fort. **Coins are kept.**
+
+| Lobby pad | What it does |
+|---|---|
+| **SKIN SPIN** | 500 coins → a random gun skin you don't own yet |
+| **SKIN LOCKER** | Free — cycles through the skins you own |
+| **RETURN TO TOWN** | Teleports you back to the fort at full health with a 2-second forcefield |
+
+- **8 skins**: Gold, Ice, Lava, Jade, Shadow, Candy, Circuit and Rust.
+- A skin recolors the gun you're holding and every gun you pick up afterwards. It survives respawns.
+- Once you own all 8, the spin pad refuses to charge you.
+- Skins are per-session; there is no DataStore saving yet.
+- The HUD top-right shows your current gun and skin.
 
 ## Loot guide
 
@@ -187,7 +211,9 @@ Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store,
 | Cash stash | 45–100, once per player |
 | Start | 100 |
 
-Coins are for **fort defenses and personal upgrades** — never for guns.
+Coins are for **fort defenses, personal upgrades and lobby skin spins** — never for guns.
+
+Lobby **SKIN SPIN** costs **500 coins**. The **SKIN LOCKER** is free.
 
 ## Tips that actually work
 
@@ -202,6 +228,8 @@ Coins are for **fort defenses and personal upgrades** — never for guns.
 9. **Hide in a building from ambient zombies** — but clear the residents first.
 10. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
 11. **Repair the fort** if a wandering horde chews through it.
+12. **Save 500 coins for a lobby spin.** A new skin applies to every gun you use afterwards.
+13. **Death sends you to the lobby**, but you keep your coins — spin or click RETURN TO TOWN.
 
 ## Tuning the game
 
@@ -252,6 +280,6 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- No data saving (session only).
+- No data saving (session only) — coins, found guns, flashlights and skins reset when you leave.
 - Prototype art: everything is Roblox parts built by code.
-- Interior hordes refill over time; buildings are not permanently cleared.
+- Interior hordes refill via the 10-second kill queue and fresh visits; buildings are not permanently cleared.
