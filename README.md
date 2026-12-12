@@ -1,10 +1,12 @@
-# Zombie Wave Defense
+﻿# Zombie Town Survival
 
-A Roblox co-op shooter with a **giant open looting map that is rebuilt in new places every server**. Defend the fort from endless zombie waves, then run out between waves to loot the town: a diner, abandoned houses, gun shops, a gas station, a church, a warehouse and a military checkpoint.
+An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, and every building is packed with zombies.**
 
-Eat food to heal, grab a flashlight, crack cash stashes, and find free guns — including the RPG at the far checkpoint. Coins from kills still buy upgrades, wire and turrets at the fort.
+No waves. Zombies roam the whole 1000 Ã— 1000 map on their own, and stepping into a house, diner, gun shop or church means facing about **10 zombies inside**. Loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
 
-![genre](https://img.shields.io/badge/genre-open--world%20wave%20shooter-ff6b52)
+> The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is now wave-free survival.
+
+![genre](https://img.shields.io/badge/genre-open--world%20survival-ff6b52)
 ![players](https://img.shields.io/badge/players-1--8-ff6b52)
 ![map](https://img.shields.io/badge/map-1000%20x%201000-6ffadd)
 
@@ -14,7 +16,7 @@ Eat food to heal, grab a flashlight, crack cash stashes, and find free guns — 
 
 1. Download **[ZombieWaveDefense.rbxlx](ZombieWaveDefense.rbxlx)** from this repo.
 2. Double click it. Roblox Studio opens with the whole game inside.
-3. Press **Play** (F5). The whole town, fort, loot and HUD build themselves at run time.
+3. Press **Play** (F5). The town, fort, zombies and loot build themselves at run time.
 
 Nothing else to install. No models or assets to import.
 
@@ -22,14 +24,19 @@ Nothing else to install. No models or assets to import.
 
 ## The loop
 
-1. **Wave** — zombies spawn around the town and walk at the fort. Shoot them from behind the barricade. **+8 coins** per kill.
-2. **Wave cleared** — 24 seconds to run out and loot. A wave bonus lands in your coins.
-3. **Spend** — the fort pads sell wire, turrets and personal upgrades. Guns are not sold at the fort; they're found for free in town.
-4. Repeat, with more/faster/tougher zombies every wave.
+1. **Pick a building.** Every building has ~10 zombies inside, activated as you get within ~120 studs.
+2. **Clear the room.** Fight through the horde, use doorways, don't get surrounded.
+3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
+4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
+5. **Survive the outside.** ~55 ambient zombies roam the map and respawn forever. Some wander into the fort and attack the wire and walls.
 
-## The town map (1000 × 1000, 24 buildings)
+There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
-| Place | Where | What's inside |
+## The town map (1000 Ã— 1000, 24 buildings)
+
+**Every server rolls a new town.** The nine landmarks below stay put â€” the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse and checkpoint. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The black market is never in the same place twice.
+
+| Landmark | Where | What's inside |
 |---|---|---|
 | **Diner** | East of the fort | 2 burgers, 2 sodas, lit interior |
 | **Abandoned House A** | West | canned food, flashlight, 45-coin stash |
@@ -41,11 +48,7 @@ Nothing else to install. No models or assets to import.
 | **Warehouse** | Northeast | free Minigun rack, medkit, 80-coin stash |
 | **Military Checkpoint** | Far north | **free RPG rack**, medkit, tents and sandbags |
 
-Roads connect the fort to the town, with streetlights, parked cars, a lake, dead trees, rocks and a lit signpost at the gate. Every shop and house has a large glowing sign over it.
-
-**Every server rolls a new town.** The nine landmarks below stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse and checkpoint. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The layout is different every time, and the black market is never in the same place twice.
-
-### 5 house types (random spots each server)
+### 5 random house types
 
 | House | Inside |
 |---|---|
@@ -55,7 +58,7 @@ Roads connect the fort to the town, with streetlights, parked cars, a lake, dead
 | **Farmhouse** | canned food, medkit, flashlight, 50-coin stash, porch columns |
 | **Ruined Mansion** | medkit, flashlight, 60-coin stash, rubble and broken columns |
 
-### 5 shop types (random spots each server)
+### 5 random shop types
 
 | Shop | Inside |
 |---|---|
@@ -65,7 +68,7 @@ Roads connect the fort to the town, with streetlights, parked cars, a lake, dead
 | **Liquor Store** | 4 sodas, 45-coin stash |
 | **Clothing Store** | soda, medkit, flashlight, 50-coin stash |
 
-### 5 new gun shop types (random spots each server, plus the original Gun Shop)
+### 5 random gun shop types (plus the original Gun Shop)
 
 | Shop | Guns | Extras |
 |---|---|---|
@@ -75,12 +78,35 @@ Roads connect the fort to the town, with streetlights, parked cars, a lake, dead
 | **Black Market** | **RPG** | 80-coin stash |
 | **Pawn Shop** | SMG, Shotgun | 65-coin stash |
 
-All 15 extra buildings have interiors, windows, awnings or peaked roofs and a big sign over the door. Since they move, use the signs to navigate — there are no fixed roads to them.
+All 15 extra buildings have interiors, windows, awnings or peaked roofs and a big sign over the door. Follow the glowing signs â€” there are no fixed roads to them.
+
+## The zombies
+
+**Inside buildings**
+
+- About **10 per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
+- **34â€“48 HP**, speed 7, 9 damage per hit. Ten of them is a real fight.
+- They stay inside the building. If you leave for 200+ studs, they despawn; come back and the building refills (30-second respawn cooldown while you're near).
+- Fight from the doorway, clear one room at a time, and don't let them surround you.
+
+**Outside**
+
+- **~55 ambient zombies** roam the map, constantly respawning to keep the number up.
+- **48â€“66 HP**, speed 8.5, 12 damage per hit.
+- They chase any player outside a building within 32 studs, wander otherwise, and attack the fort's wire/wall if they come close.
+- They **cannot enter buildings** â€” houses are safe from the outside horde, but not from the zombies already inside.
+
+## The fort
+
+- Three wooden walls, **1,000 shared HP**, repaired at the **REPAIR WALL** pad (60 coins).
+- **Barbed wire**: 5 segments, 120 coins each. Blocks ambient zombies, 450 HP each, deals contact damage to every zombie touching it. Reinforce up to level 3.
+- **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**. Turrets ignore zombies indoors.
+- **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
+- **Gun Locker**: cycles through the pistol and every gun you've found in town, always free.
 
 ## Loot guide
 
 ### Food (click to eat)
-Food is a physical item on tables, counters and altars. Walk up and click it.
 
 | Food | Heal |
 |---|---|
@@ -89,77 +115,50 @@ Food is a physical item on tables, counters and altars. Walk up and click it.
 | Burger | +30 HP |
 | Medkit | +60 HP |
 
-- You can't eat at full health.
-- Eaten food **respawns after 45 seconds**, so the diner is worth revisiting.
-- Food is per item for the whole server — first come, first served.
+Food respawns after 45 seconds. You can't eat at full health.
 
 ### Flashlights
-Found in the abandoned houses and the church. Picking one up gives you a **permanent headlamp** (range 46) that survives respawns. The map is dark — this is the best quality-of-life find in the game.
+Found in the abandoned houses, hardware store, clothing store and church. A flashlight gives you a **permanent headlamp** that survives respawns â€” the best quality-of-life find in the game.
 
 ### Cash stashes
-Cash registers and money piles in the shops give **45–80 coins**, once per player per session. Clicking again says "already looted".
+Cash registers and money piles give **45â€“80 coins**, once per player per session.
 
 ### Free guns
-Gun racks in the original gun shop, the five new gun shops, the warehouse and the checkpoint unlock a weapon **for free** and equip it. They persist through respawns. There is no gun shop at the fort anymore — the town is the only place to get guns.
-
-Once you own several, the **GUN LOCKER** pad at the fort cycles through your pistol and every gun you've found, equipping the next one each click.
-
-## The fort
-
-- Three wooden walls, **1,000 shared HP**, repaired at the **REPAIR WALL** pad (60 coins).
-- **Barbed wire**: 5 segments, 120 coins each. Blocks zombies, 450 HP each, deals contact damage to every zombie touching it. Reinforce up to level 3.
-- **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**.
-- **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
-- **Gun Locker**: cycles through the pistol and every gun you've found in town, always free.
-
-## The zombies
-
-| Wave | Zombies | HP each | Speed |
-|---|---|---|---|
-| 1 | 5 | 39 | 10.4 |
-| 5 | 13 | 75 | 12.0 |
-| 10 | 23 | 120 | 14.0 |
-| 15 | 32 | 165 | 16.0 |
-
-- They spawn around the town and walk at the nearest wire or wall, or at any player outside a building within 30 studs.
-- **Buildings are hiding spots**: zombies lose track of players who are inside a house or shop. Use them to wait out a wave or heal.
-- They can't jump, so the barricade still stops them.
-- Wire is always their first target when it's in the way.
+Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market and pawn shop unlock a weapon **for free** and equip it. No gun is sold at the fort â€” the town is the only place to get guns.
 
 ## Coins
 
 | Source | Payout |
 |---|---|
-| Zombie kill | +8 |
-| Wave cleared | 15 + 4 × wave |
-| Turret kill | +8 to the turret builder |
-| Wire kill | +8 to the wire owner |
-| Cash stash | 45–80, once per player |
+| Zombie kill | +10 |
+| Turret kill | +10 to the turret builder |
+| Wire kill | +10 to the wire owner |
+| Cash stash | 45â€“80, once per player |
 | Start | 100 |
 
-Coins are for **fort upgrades, wire, turrets and personal buffs** — never for guns.
+Coins are for **fort defenses and personal upgrades** â€” never for guns.
 
 ## Tips that actually work
 
-1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.
-2. **Loot first, defend second.** The fixed diner and houses are close; cash and a flashlight early pay off all run.
-3. **Grab the free guns.** The original gun shop's rifle and shotgun are big early upgrades.
-4. **The warehouse minigun and checkpoint RPG are worth the run** — do them in the 24s loot window or between waves while turrets hold the line.
-5. **Medkits are the best food** (+60) and the church has two.
-6. **Hide in a building** if a wave catches you far from the fort — zombies won't follow inside.
+1. **Follow the glowing signs.** The 15 extra buildings â€” and the black market RPG â€” spawn somewhere new every server.
+2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
+3. **Grab the free guns early.** The original gun shop's rifle and shotgun carry the early game.
+4. **Food is your health bar.** Every building has some; medkits are +60.
+5. **The warehouse minigun and checkpoint RPG are worth the fight.**
+6. **Hide in a building from ambient zombies** â€” but clear the residents first.
 7. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
+8. **Repair the fort** if a wandering horde chews through it.
 
 ## Tuning the game
 
 Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
-- `CONFIG` — economy, waves, zombie scaling, wire, turrets, rocket, food respawn.
-- `WEAPONS` - gun stats and looks (guns are found, not bought).
-- `FOOD_DEFS` — food names and heal amounts.
-- `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
-- `buildWorld()` — roads, fixed landmarks, random placement rules, random nature and loot.
-- `TURRET_SLOTS` / `WIRE_SLOTS` — fort defense positions.
+- `CONFIG` â€” ambient/interior zombie counts and stats, coins, wire, turrets, rocket, food respawn.
+- `WEAPONS` â€” gun stats and looks (guns are found, not bought).
+- `FOOD_DEFS` â€” food names and heal amounts.
+- `NEW_TOWN` / `FALLBACK_LOTS` â€” the 15 random buildings, their sizes and backup spots.
+- `buildWorld()` â€” roads, fixed landmarks, random placement rules, random nature and loot.
 
 Change a number, rebuild, press Play.
 
@@ -169,7 +168,7 @@ Change a number, rebuild, press Play.
 ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
-src/ServerScriptService/Game.server.luau        everything: map, waves, AI, loot, shop
+src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops
 src/StarterPlayer/StarterPlayerScripts/Client.client.luau  aiming + firing input
 ```
 
@@ -189,16 +188,16 @@ rojo serve
 
 ## Roadmap
 
-- [ ] Sound: gunshots, RPG boom, zombie groans, diner bell, flashlight click
-- [ ] Save coins, guns, flashlight and best wave with a DataStore
-- [ ] More town: hospital, school, police station, sewers
-- [ ] Special zombies and a boss every 10 waves
-- [ ] Place-your-own turret mode
+- [ ] Sound: gunshots, zombie groans, RPG boom, flashlight click
+- [ ] Save coins, guns, flashlight and kills with a DataStore
+- [ ] Special zombies: runners, tanks, screamers that call nearby rooms
+- [ ] More town: hospital, school, police HQ, sewers
 - [ ] Mobile fire button
 
 ## Known limits
 
-- Balanced for 1–4 players, chaotic with 8.
+- Balanced for 1â€“4 players; chaotic with 8.
 - No data saving (session only).
 - Prototype art: everything is Roblox parts built by code.
-- Food and cash do not save; respawns reset when the server restarts.
+- Interior hordes refill over time; buildings are not permanently cleared.
+

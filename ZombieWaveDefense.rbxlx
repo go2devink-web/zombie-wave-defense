@@ -19,15 +19,15 @@
 			<Properties>
 				<string name="Name">Game</string>
 				<ProtectedString name="Source"><![CDATA[--[[
-	ZOMBIE WAVE DEFENSE - OPEN WORLD UPDATE
+	ZOMBIE TOWN SURVIVAL - OPEN WORLD UPDATE
 	One server script that builds the whole game, then runs it.
 
-	The fort is still the thing you defend, but the world around it is now a
-	big looting map: roads, houses, a diner, a gun shop, a gas station, a
-	church, a warehouse, a military checkpoint, food, flashlights, cash and
-	free guns. Zombies keep attacking the fort every wave.
+	The fort is the safehouse, and the whole town is infested: every building
+	spawns a horde of about ten zombies when a player gets close, while ambient
+	zombies roam the map and respawn forever. Loot food, flashlights, cash and
+	free guns, then survive.
 
-	Everything worth tuning lives in CONFIG / WEAPONS / WIRE_SLOTS below.
+	Everything worth tuning lives in CONFIG / WEAPONS / NEW_TOWN below.
 ]]
 
 local Players = game:GetService("Players")
@@ -47,28 +47,31 @@ math.randomseed(os.time())
 ----------------------------------------------------------------
 local CONFIG = {
 	startingCoins = 100,
-	coinsPerKill = 8,
-	waveBonusBase = 15,
-	waveBonusPerWave = 4,
+	coinsPerKill = 10,
 
-	firstWaveDelay = 15,
-	betweenWaves = 24,
-	spawnInterval = 1.05,
-	spawnIntervalMin = 0.4,
+	ambientTarget = 55,
+	ambientSpawnEvery = 1.2,
+	ambientSpawnGroup = 3,
 
-	baseZombieHP = 30,
-	zombieHPPerWave = 9,
-	baseZombieSpeed = 10,
-	zombieSpeedPerWave = 0.4,
-	maxZombieSpeed = 17,
-	maxZombiesAlive = 30,
-	zombieDamage = 14,
+	interiorPerBuilding = 10,
+	interiorActivateRange = 120,
+	interiorDespawnRange = 200,
+	interiorRespawnCooldown = 30,
+	interiorHP = 34,
+	interiorHPBonus = 14,
+	interiorSpeed = 7,
+	interiorDamage = 9,
+
+	ambientHP = 48,
+	ambientHPBonus = 18,
+	ambientSpeed = 8.5,
+	ambientDamage = 12,
+
 	zombieWallDamage = 4,
 	zombieWireDamage = 8,
-	zombieAggroRange = 30,
+	zombieAggroRange = 32,
 
 	wallMaxHP = 1000,
-	wallRepairPerWave = 120,
 	wallRepairAmount = 350,
 
 	gunRange = 300,
@@ -216,9 +219,6 @@ local ZOMBIE_SKIN = Color3.fromRGB(118, 138, 92)
 local ZOMBIE_LEG = Color3.fromRGB(64, 76, 58)
 
 local State = {
-	wave = 0,
-	phase = "prepare",
-
 	wallHP = CONFIG.wallMaxHP,
 	wallMaxHP = CONFIG.wallMaxHP,
 	wallAlive = true,
@@ -233,6 +233,7 @@ local State = {
 	wires = {},
 	wireLevel = 1,
 	buildings = {},
+	mobCooldown = {},
 
 	owned = {},
 	weapon = {},
@@ -462,7 +463,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "LOOT HOUSES AND SHOPS  -  FOOD HEALS  -  EARN COINS BY KILLING"
+	hint.Text = "LOOT BUILDINGS - EVERY HOUSE HAS A HORDE INSIDE"
 
 	State.hud[player] = {
 		gui = gui,
@@ -513,16 +514,8 @@ local function updateHUD()
 	local wires = countAliveWires()
 	for player, hud in pairs(State.hud) do
 		if player.Parent and hud.gui.Parent then
-			if State.phase == "prepare" then
-				hud.wave.Text = "GET READY"
-				hud.info.Text = "THE HORDE ARRIVES SOON"
-			elseif State.phase == "cleared" then
-				hud.wave.Text = "WAVE " .. State.wave .. " CLEARED"
-				hud.info.Text = "LOOT HOUSES AND SHOPS BEFORE THE NEXT WAVE"
-			else
-				hud.wave.Text = "WAVE " .. State.wave
-				hud.info.Text = "ZOMBIES LEFT: " .. alive
-			end
+			hud.wave.Text = "ZOMBIE SURVIVAL"
+			hud.info.Text = "ZOMBIES ALIVE: " .. alive
 
 			if State.wallAlive then
 				local fraction = math.clamp(State.wallHP / State.wallMaxHP, 0, 1)
@@ -945,21 +938,29 @@ local function damageZombie(zombie, amount, player)
 	end
 end
 
-local function spawnZombie()
-	if countAliveZombies() >= CONFIG.maxZombiesAlive then
-		return
+local function randRange(a, b)
+	return a + math.random() * (b - a)
+end
+
+local function countZombies(kind)
+	local count = 0
+	for _, zombie in ipairs(State.zombies) do
+		if not zombie.dead and zombie.kind == kind then
+			count += 1
+		end
 	end
+	return count
+end
 
-	local base = State.spawnPoints[math.random(#State.spawnPoints)]
-	local spawnX = math.clamp(base.X + math.random(-10, 10), -360, 360)
-	local spawnZ = math.clamp(base.Z + math.random(-10, 10), -360, 360)
-
-	local maxHP = CONFIG.baseZombieHP + State.wave * CONFIG.zombieHPPerWave
-	local speed = math.min(CONFIG.maxZombieSpeed, CONFIG.baseZombieSpeed + State.wave * CONFIG.zombieSpeedPerWave)
+local function spawnZombieAt(position, kind, building)
+	local interior = kind == "interior"
+	local maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
+		+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
+	local speed = interior and CONFIG.interiorSpeed or CONFIG.ambientSpeed
 
 	local model, torso, parts, colors = buildZombieModel()
 	model.Parent = workspace
-	model:PivotTo(CFrame.new(spawnX, 2.6, spawnZ))
+	model:PivotTo(CFrame.new(position.X, 2.6, position.Z))
 
 	local zombie = {
 		model = model,
@@ -969,13 +970,115 @@ local function spawnZombie()
 		hp = maxHP,
 		maxHP = maxHP,
 		speed = speed,
+		kind = kind,
+		building = building,
+		damage = interior and CONFIG.interiorDamage or CONFIG.ambientDamage,
 		lastAttack = 0,
 		wireTick = 0,
+		wanderTarget = nil,
+		wanderAt = 0,
 		bobSeed = math.random() * 100,
 		dead = false,
 	}
 	table.insert(State.zombies, zombie)
 	State.zombieByModel[model] = zombie
+	return zombie
+end
+
+local function randomInteriorPoint(building)
+	for _ = 1, 8 do
+		local point = Vector3.new(
+			randRange(building.innerMinX + 1, building.innerMaxX - 1),
+			0,
+			randRange(building.innerMinZ + 1, building.innerMaxZ - 1)
+		)
+		local tooClose = false
+		for _, player in ipairs(Players:GetPlayers()) do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and (root.Position - point).Magnitude < 5 then
+				tooClose = true
+				break
+			end
+		end
+		if not tooClose then
+			return point
+		end
+	end
+	return Vector3.new(
+		randRange(building.innerMinX + 1, building.innerMaxX - 1),
+		0,
+		randRange(building.innerMinZ + 1, building.innerMaxZ - 1)
+	)
+end
+
+local function spawnInteriorBatch(building, count)
+	for _ = 1, count do
+		spawnZombieAt(randomInteriorPoint(building), "interior", building)
+	end
+end
+
+local function isOutdoorClear(position)
+	if math.abs(position.X) > 460 or math.abs(position.Z) > 460 then
+		return false
+	end
+	if insideBuilding(position) then
+		return false
+	end
+	if position.X > -78 and position.X < 78 and position.Z > -118 and position.Z < -16 then
+		return false
+	end
+	if position.X > -368 and position.X < -262 and position.Z > 18 and position.Z < 104 then
+		return false
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - position).Magnitude < 45 then
+			return false
+		end
+	end
+	return true
+end
+
+local function randomOutdoorPoint()
+	if #State.buildings > 0 then
+		for _ = 1, 10 do
+			local building = State.buildings[math.random(#State.buildings)]
+			local side = math.random(4)
+			local x, z
+			if side == 1 then
+				x = randRange(building.minX, building.maxX)
+				z = building.maxZ + randRange(7, 22)
+			elseif side == 2 then
+				x = randRange(building.minX, building.maxX)
+				z = building.minZ - randRange(7, 22)
+			elseif side == 3 then
+				x = building.minX - randRange(7, 22)
+				z = randRange(building.minZ, building.maxZ)
+			else
+				x = building.maxX + randRange(7, 22)
+				z = randRange(building.minZ, building.maxZ)
+			end
+			local point = Vector3.new(x, 0, z)
+			if isOutdoorClear(point) then
+				return point
+			end
+		end
+	end
+
+	for _ = 1, 60 do
+		local point = Vector3.new(math.random(-450, 450), 0, math.random(-450, 450))
+		if isOutdoorClear(point) then
+			return point
+		end
+	end
+	local base = State.spawnPoints[math.random(#State.spawnPoints)]
+	return Vector3.new(base.X + math.random(-10, 10), 0, base.Z + math.random(-10, 10))
+end
+
+local function spawnAmbientZombie()
+	spawnZombieAt(randomOutdoorPoint(), "ambient", nil)
 end
 
 local function nearestStructure(position)
@@ -1436,10 +1539,16 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	}, workspace)
 
 	table.insert(State.buildings, {
+		cx = cx,
+		cz = cz,
 		minX = cx - halfW - 1,
 		maxX = cx + halfW + 1,
 		minZ = cz - halfD - 1,
 		maxZ = cz + halfD + 1,
+		innerMinX = cx - halfW + 1.4,
+		innerMaxX = cx + halfW - 1.4,
+		innerMinZ = cz - halfD + 1.4,
+		innerMaxZ = cz + halfD - 1.4,
 	})
 end
 
@@ -3355,11 +3464,6 @@ local function setupPlayer(player)
 	kills.Value = 0
 	kills.Parent = leaderstats
 
-	local wave = Instance.new("IntValue")
-	wave.Name = "Wave"
-	wave.Value = State.wave
-	wave.Parent = leaderstats
-
 	leaderstats.Parent = player
 
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
@@ -3372,59 +3476,79 @@ local function setupPlayer(player)
 	end
 
 	makeHUD(player)
-	showMessage(player, "DEFEND THE BASE - LOOT THE TOWN", 3)
+	showMessage(player, "LOOT THE TOWN - SURVIVE THE HORDE", 3)
 end
 
 ----------------------------------------------------------------
--- ROUNDS
+-- SURVIVAL SPAWNING
 ----------------------------------------------------------------
-local function startWaves()
-	task.wait(4)
-	announce("DEFEND THE BASE!")
-	task.wait(CONFIG.firstWaveDelay)
+local function startSurvival()
+	announce("THE TOWN IS OVERRUN - LOOT AND SURVIVE")
 
-	while true do
-		while #Players:GetPlayers() == 0 do
-			task.wait(2)
-		end
-
-		State.wave += 1
-		State.phase = "wave"
-		for _, player in ipairs(Players:GetPlayers()) do
-			local stats = getStats(player)
-			if stats then
-				stats.Wave.Value = State.wave
-			end
-		end
-		announce("WAVE " .. State.wave .. " INCOMING")
-		task.wait(3)
-
-		local total = math.min(32, 3 + State.wave * 2)
-		local interval = math.max(CONFIG.spawnIntervalMin, CONFIG.spawnInterval - State.wave * 0.05)
-		for _ = 1, total do
-			spawnZombie()
-			task.wait(interval)
-		end
-
-		while countAliveZombies() > 0 do
-			task.wait(0.4)
-		end
-
-		local bonus = CONFIG.waveBonusBase + State.wave * CONFIG.waveBonusPerWave
-		for _, player in ipairs(Players:GetPlayers()) do
-			local stats = getStats(player)
-			if stats then
-				stats.Coins.Value += bonus
-			end
-		end
-
-		State.wallHP = math.min(State.wallMaxHP, State.wallHP + CONFIG.wallRepairPerWave)
-		refreshBarrier()
-		State.phase = "cleared"
-		announce("WAVE " .. State.wave .. " CLEARED  -  +" .. bonus .. " COINS")
-		task.wait(CONFIG.betweenWaves)
-		State.phase = "prepare"
+	for _ = 1, 15 do
+		spawnAmbientZombie()
 	end
+
+	task.spawn(function()
+		while true do
+			task.wait(CONFIG.ambientSpawnEvery)
+			local missing = CONFIG.ambientTarget - countZombies("ambient")
+			if missing > 0 then
+				for _ = 1, math.min(CONFIG.ambientSpawnGroup, missing) do
+					spawnAmbientZombie()
+				end
+			end
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = os.clock()
+			for _, building in ipairs(State.buildings) do
+				local nearest = math.huge
+				for _, player in ipairs(Players:GetPlayers()) do
+					local character = player.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart")
+					if root then
+						local dx = root.Position.X - building.cx
+						local dz = root.Position.Z - building.cz
+						local distance = math.sqrt(dx * dx + dz * dz)
+						if distance < nearest then
+							nearest = distance
+						end
+					end
+				end
+
+				local alive = 0
+				for _, zombie in ipairs(State.zombies) do
+					if not zombie.dead and zombie.building == building then
+						alive += 1
+					end
+				end
+
+				if nearest > CONFIG.interiorDespawnRange then
+					if alive > 0 then
+						for index = #State.zombies, 1, -1 do
+							local zombie = State.zombies[index]
+							if zombie.building == building and not zombie.dead then
+								zombie.dead = true
+								State.zombieByModel[zombie.model] = nil
+								zombie.model:Destroy()
+								table.remove(State.zombies, index)
+							end
+						end
+					end
+					State.mobCooldown[building] = 0
+				elseif nearest <= CONFIG.interiorActivateRange and alive < CONFIG.interiorPerBuilding then
+					if now >= (State.mobCooldown[building] or 0) then
+						spawnInteriorBatch(building, CONFIG.interiorPerBuilding - alive)
+						State.mobCooldown[building] = now + CONFIG.interiorRespawnCooldown
+					end
+				end
+			end
+		end
+	end)
 end
 
 ----------------------------------------------------------------
@@ -3493,7 +3617,7 @@ task.spawn(function()
 	end
 end)
 
-task.spawn(startWaves)
+task.spawn(startSurvival)
 
 RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
@@ -3511,7 +3635,7 @@ RunService.Heartbeat:Connect(function(delta)
 			local bestDistance = nil
 			local range = turretRange()
 			for _, zombie in ipairs(State.zombies) do
-				if not zombie.dead then
+				if not zombie.dead and zombie.kind ~= "interior" then
 					local zombiePosition = zombie.model:GetPivot().Position
 					local distance = (zombiePosition - turret.headPosition).Magnitude
 					if distance < range and (not bestDistance or distance < bestDistance) then
@@ -3562,7 +3686,7 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local position = zombie.model:GetPivot().Position
 
-		if now >= zombie.wireTick then
+		if zombie.kind == "ambient" and now >= zombie.wireTick then
 			local wire = nearestWire(position, CONFIG.wireContactRadius)
 			if wire then
 				zombie.wireTick = now + 0.5
@@ -3576,15 +3700,17 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local targetPlayer = nil
 		local targetDistance = nil
+		local aggroRange = zombie.kind == "interior" and 30 or CONFIG.zombieAggroRange
 		for _, player in ipairs(Players:GetPlayers()) do
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if humanoid and humanoid.Health > 0 and root then
-				local hidden = (State.wallAlive and insideBase(root.Position)) or insideBuilding(root.Position)
+				local hidden = zombie.kind ~= "interior"
+					and ((State.wallAlive and insideBase(root.Position)) or insideBuilding(root.Position))
 				if not hidden then
 					local distance = (root.Position - position).Magnitude
-					if distance < CONFIG.zombieAggroRange and (not targetDistance or distance < targetDistance) then
+					if distance < aggroRange and (not targetDistance or distance < targetDistance) then
 						targetPlayer = player
 						targetDistance = distance
 					end
@@ -3592,20 +3718,37 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 		end
 
-		local targetPoint
-		local targetKind
+		local targetPoint = nil
+		local targetKind = nil
 		local targetWire = nil
+
 		if targetPlayer then
 			targetPoint = targetPlayer.Character.HumanoidRootPart.Position
 			targetKind = "player"
+		elseif zombie.kind == "interior" then
+			local building = zombie.building
+			if not zombie.wanderTarget or now >= zombie.wanderAt then
+				zombie.wanderTarget = Vector3.new(
+					randRange(building.innerMinX + 1.5, building.innerMaxX - 1.5),
+					2.6,
+					randRange(building.innerMinZ + 1.5, building.innerMaxZ - 1.5)
+				)
+				zombie.wanderAt = now + math.random(3, 7)
+			end
+			targetPoint = zombie.wanderTarget
+			targetKind = "wander"
 		else
-			local point, _, kind, wire = nearestStructure(position)
-			if point then
+			local point, structureDistance, kind, wire = nearestStructure(position)
+			if point and structureDistance < 95 then
 				targetPoint = point
 				targetKind = kind
 				targetWire = wire
 			else
-				targetPoint = Vector3.new(0, 2.6, -62)
+				if not zombie.wanderTarget or now >= zombie.wanderAt then
+					zombie.wanderTarget = randomOutdoorPoint()
+					zombie.wanderAt = now + math.random(5, 10)
+				end
+				targetPoint = zombie.wanderTarget
 				targetKind = "wander"
 			end
 		end
@@ -3628,31 +3771,51 @@ RunService.Heartbeat:Connect(function(delta)
 				zombie.lastAttack = now
 				local targetCharacter = targetPlayer.Character
 				local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
-				if targetHumanoid and targetHumanoid.Health > 0 then
-					targetHumanoid:TakeDamage(CONFIG.zombieDamage)
+				local canHit = true
+				if zombie.kind == "interior" and targetCharacter then
+					local root = targetCharacter:FindFirstChild("HumanoidRootPart")
+					local b = zombie.building
+					canHit = root ~= nil
+						and root.Position.X > b.minX - 1 and root.Position.X < b.maxX + 1
+						and root.Position.Z > b.minZ - 1 and root.Position.Z < b.maxZ + 1
+				end
+				if canHit and targetHumanoid and targetHumanoid.Health > 0 then
+					targetHumanoid:TakeDamage(zombie.damage)
 				end
 			end
 		elseif distance > 0.5 then
 			local direction = flat.Unit
 			local step = math.min(zombie.speed * delta, distance)
-			local newPosition = nil
-			local moveDirection = direction
-			for _, angle in ipairs({ 0, 0.65, -0.65, 1.35, -1.35 }) do
-				local candidateDirection = angle == 0 and direction or rotateFlat(direction, angle)
-				local candidate = position + candidateDirection * step
-				if not insideBuilding(candidate) then
-					newPosition = candidate
-					moveDirection = candidateDirection
-					break
-				end
-			end
 
-			if newPosition then
-				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
+			if zombie.kind == "interior" then
+				local b = zombie.building
+				local newX = math.clamp(position.X + direction.X * step, b.innerMinX + 0.8, b.innerMaxX - 0.8)
+				local newZ = math.clamp(position.Z + direction.Z * step, b.innerMinZ + 0.8, b.innerMaxZ - 0.8)
+				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.1
 				zombie.model:PivotTo(CFrame.lookAt(
-					Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z),
-					Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z) + moveDirection
+					Vector3.new(newX, 2.6 + bob, newZ),
+					Vector3.new(newX, 2.6 + bob, newZ) + direction
 				))
+			else
+				local newPosition = nil
+				local moveDirection = direction
+				for _, angle in ipairs({ 0, 0.65, -0.65, 1.35, -1.35 }) do
+					local candidateDirection = angle == 0 and direction or rotateFlat(direction, angle)
+					local candidate = position + candidateDirection * step
+					if not insideBuilding(candidate) then
+						newPosition = candidate
+						moveDirection = candidateDirection
+						break
+					end
+				end
+
+				if newPosition then
+					local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
+					zombie.model:PivotTo(CFrame.lookAt(
+						Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z),
+						Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z) + moveDirection
+					))
+				end
 			end
 		end
 	end

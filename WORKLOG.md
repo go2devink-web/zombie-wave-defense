@@ -310,3 +310,31 @@ The map layout is now different on every server start.
 - Server compiles; place rebuilt (112 KB), XML validated.
 - Needs a playtest to confirm the larger map still feels populated and the fog
   doesn't hide landmarks too early.
+
+## 2026-12-12 — No waves, zombie-packed buildings (v9)
+
+Pivoted from wave defense to continuous survival/looting.
+
+- Removed the wave loop, wave HUD, wave leaderstat, wave bonuses, automatic wall
+  repairs and the "wave cleared" announcements.
+- **Interior hordes**: every building spawns ~10 zombies when a player is within
+  120 studs. 34–48 HP, speed 7, 9 damage. They are clamped inside the building,
+  chase anyone inside, and can't hit through walls. They despawn when no player
+  is within 200 studs; if you stay, missing zombies refill after 30 seconds.
+- **Ambient zombies**: target population 55, spawning 3 at a time every 1.2s at
+  random outdoor spots (biased around buildings, and away from
+  players/buildings/fort/lake). 48–66 HP, speed 8.5, 12 damage. They wander,
+  chase players outside within 32 studs, avoid entering buildings, and attack
+  the fort's wire/wall when close.
+- Turrets now ignore interior zombies; barbed-wire contact damage only applies
+  to ambient zombies.
+- Coins per kill raised to 10; no wave bonuses.
+- HUD now reads ZOMBIE SURVIVAL / ZOMBIES ALIVE, and the leaderboard shows only
+  Coins and Kills.
+- README rewritten as "Zombie Town Survival" (place file keeps its old name).
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt (116 KB), XML validated.
+- Needs a playtest for interior horde density, refill timing, ambient population
+  and how survivable the fort feels without waves.
