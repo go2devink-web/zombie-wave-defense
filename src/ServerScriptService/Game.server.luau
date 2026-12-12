@@ -47,6 +47,28 @@ local CONFIG = {
 	ambientSpeed = 8.5,
 	ambientDamage = 12,
 
+	crawlerChance = 0.10,
+	crawlerHP = 20,
+	crawlerSpeed = 5.5,
+	crawlerDamage = 5,
+	crawlerCoins = 5,
+
+	sprinterHP = 38,
+	sprinterSpeed = 6.5,
+	sprinterBurstSpeed = 11,
+	sprinterDamage = 9,
+	sprinterCoins = 12,
+
+	spitterHP = 60,
+	spitterSpeed = 4.5,
+	spitterDamage = 8,
+	spitterCoins = 15,
+	spitterRange = 65,
+	spitterCooldown = 3.5,
+	poisonDamage = 4,
+	poisonDuration = 6,
+	poisonRadius = 8,
+
 	zombieWallDamage = 4,
 	zombieWireDamage = 8,
 	zombieAggroRange = 32,
@@ -215,6 +237,7 @@ local State = {
 	buildings = {},
 	mobCooldown = {},
 	hospitalCenter = nil,
+	poisonPools = {},
 
 	owned = {},
 	weapon = {},
@@ -757,7 +780,11 @@ end
 local function buildZombieModel(variant)
 	variant = variant or "normal"
 	local model = Instance.new("Model")
-	model.Name = variant == "brute" and "BruteZombie" or (variant == "runner" and "RunnerZombie" or "Zombie")
+	model.Name = variant == "brute" and "BruteZombie"
+		or (variant == "runner" and "RunnerZombie"
+		or (variant == "crawler" and "CrawlerZombie"
+		or (variant == "sprinter" and "SprinterZombie"
+		or (variant == "spitter" and "SpitterZombie" or "Zombie"))))
 	local parts = {}
 	local colors = {}
 
@@ -822,6 +849,100 @@ local function buildZombieModel(variant)
 		}, model)
 		table.insert(parts, eye)
 		colors[eye] = Color3.fromRGB(255, 220, 70)
+	elseif variant == "crawler" then
+		torso = add("Torso", Vector3.new(1.5, 0.7, 2.0), Vector3.new(0, 0, 0), Color3.fromRGB(84, 108, 72))
+		add("Head", Vector3.new(0.9, 0.9, 0.9), Vector3.new(0, 0.25, -1.15), Color3.fromRGB(104, 128, 84))
+		add("ArmL", Vector3.new(0.4, 0.4, 1.3), Vector3.new(-0.85, 0.0, -0.75), Color3.fromRGB(84, 108, 72))
+		add("ArmR", Vector3.new(0.4, 0.4, 1.3), Vector3.new(0.85, 0.0, -0.75), Color3.fromRGB(84, 108, 72))
+		add("LegL", Vector3.new(0.55, 0.55, 1.0), Vector3.new(-0.5, -0.05, 0.9), Color3.fromRGB(64, 84, 56))
+		add("LegR", Vector3.new(0.55, 0.55, 1.0), Vector3.new(0.5, -0.05, 0.9), Color3.fromRGB(64, 84, 56))
+
+		local eyeColor = Color3.fromRGB(255, 40, 30)
+		for _, x in ipairs({ -0.22, 0.22 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.14, 0.14, 0.12),
+				CFrame = CFrame.new(x, 0.3, -1.62),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
+	elseif variant == "sprinter" then
+		torso = add("Torso", Vector3.new(1.4, 1.7, 0.8), Vector3.new(0, 0, 0), Color3.fromRGB(78, 104, 70))
+		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.35, 0), Color3.fromRGB(96, 124, 82))
+		add("ArmL", Vector3.new(0.4, 1.6, 0.4), Vector3.new(-0.9, -0.1, 0), Color3.fromRGB(78, 104, 70))
+		add("ArmR", Vector3.new(0.4, 1.6, 0.4), Vector3.new(0.9, -0.1, 0), Color3.fromRGB(78, 104, 70))
+		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.45, -1.75, 0), Color3.fromRGB(58, 78, 52))
+		add("LegR", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0.45, -1.75, 0), Color3.fromRGB(58, 78, 52))
+
+		local eyeColor = Color3.fromRGB(255, 150, 60)
+		for _, x in ipairs({ -0.23, 0.23 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.16, 0.16, 0.13),
+				CFrame = CFrame.new(x, 1.42, -0.52),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
+	elseif variant == "spitter" then
+		torso = add("Torso", Vector3.new(2.0, 1.8, 1.2), Vector3.new(0, 0, 0), Color3.fromRGB(88, 130, 76))
+		add("Head", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.5, 0), Color3.fromRGB(104, 150, 88))
+		add("ArmL", Vector3.new(0.5, 1.6, 0.5), Vector3.new(-1.2, -0.1, 0), Color3.fromRGB(88, 130, 76))
+		add("ArmR", Vector3.new(0.5, 1.6, 0.5), Vector3.new(1.2, -0.1, 0), Color3.fromRGB(88, 130, 76))
+		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.55, -1.75, 0), Color3.fromRGB(66, 98, 58))
+		add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.55, -1.75, 0), Color3.fromRGB(66, 98, 58))
+
+		local mouthColor = Color3.fromRGB(90, 230, 90)
+		local mouth = newPart({
+			Name = "Mouth",
+			Size = Vector3.new(0.7, 0.45, 0.2),
+			CFrame = CFrame.new(0, 1.35, -0.6),
+			Color = mouthColor,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+		}, model)
+		table.insert(parts, mouth)
+		colors[mouth] = mouthColor
+
+		local sacColor = Color3.fromRGB(70, 190, 80)
+		local sac = newPart({
+			Name = "PoisonSac",
+			Size = Vector3.new(1.0, 1.0, 1.0),
+			CFrame = CFrame.new(0, 0.2, 0.85),
+			Color = sacColor,
+			Material = Enum.Material.Neon,
+			Transparency = 0.25,
+			CanCollide = false,
+			CanQuery = false,
+			Shape = Enum.PartType.Ball,
+		}, model)
+		table.insert(parts, sac)
+		colors[sac] = sacColor
+
+		local eyeColor = Color3.fromRGB(255, 220, 70)
+		for _, x in ipairs({ -0.25, 0.25 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.16, 0.16, 0.13),
+				CFrame = CFrame.new(x, 1.55, -0.58),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
 	else
 		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), ZOMBIE_TORSO)
 		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), ZOMBIE_SKIN)
@@ -936,6 +1057,8 @@ local function coinPopup(position, amount)
 	floatingText(position, "+" .. amount, GOLD)
 end
 
+local spawnZombieAt
+
 local function killZombie(zombie, player)
 	if zombie.dead then
 		return
@@ -954,6 +1077,10 @@ local function killZombie(zombie, player)
 			stats.Kills.Value += 1
 			coinPopup(position, reward)
 		end
+	end
+
+	if zombie.variant ~= "crawler" and math.random() < CONFIG.crawlerChance then
+		spawnZombieAt(position, zombie.kind, zombie.building, "crawler")
 	end
 end
 
@@ -982,7 +1109,7 @@ local function countZombies(kind)
 	return count
 end
 
-local function spawnZombieAt(position, kind, building, variant)
+spawnZombieAt = function(position, kind, building, variant)
 	variant = variant or "normal"
 	local interior = kind == "interior"
 	local maxHP
@@ -1000,6 +1127,21 @@ local function spawnZombieAt(position, kind, building, variant)
 		speed = 12.8
 		damage = 8
 		coinValue = 15
+	elseif variant == "crawler" then
+		maxHP = CONFIG.crawlerHP
+		speed = CONFIG.crawlerSpeed
+		damage = CONFIG.crawlerDamage
+		coinValue = CONFIG.crawlerCoins
+	elseif variant == "sprinter" then
+		maxHP = CONFIG.sprinterHP
+		speed = CONFIG.sprinterSpeed
+		damage = CONFIG.sprinterDamage
+		coinValue = CONFIG.sprinterCoins
+	elseif variant == "spitter" then
+		maxHP = CONFIG.spitterHP
+		speed = CONFIG.spitterSpeed
+		damage = CONFIG.spitterDamage
+		coinValue = CONFIG.spitterCoins
 	else
 		maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
 			+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
@@ -1009,7 +1151,12 @@ local function spawnZombieAt(position, kind, building, variant)
 	end
 
 	local model, torso, parts, colors = buildZombieModel(variant)
-	local baseY = interior and 2.9 or 2.6
+	local baseY
+	if variant == "crawler" then
+		baseY = interior and 0.7 or 0.4
+	else
+		baseY = interior and 2.9 or 2.6
+	end
 	model.Parent = workspace
 	model:PivotTo(CFrame.new(position.X, baseY, position.Z))
 
@@ -1027,6 +1174,10 @@ local function spawnZombieAt(position, kind, building, variant)
 		damage = damage,
 		coinValue = coinValue,
 		baseY = baseY,
+		sprintSpeed = variant == "sprinter" and CONFIG.sprinterBurstSpeed or nil,
+		nextSprint = 0,
+		sprintUntil = 0,
+		lastSpit = 0,
 		lastAttack = 0,
 		wireTick = 0,
 		wanderTarget = nil,
@@ -1066,11 +1217,23 @@ local function randomInteriorPoint(building)
 	)
 end
 
+local function randomCommonVariant()
+	local roll = math.random()
+	if roll < 0.15 then
+		return "sprinter"
+	elseif roll < 0.30 then
+		return "spitter"
+	end
+	return "normal"
+end
+
 local function spawnInteriorBatch(building, count)
 	for _ = 1, count do
 		local variant = "normal"
 		if building.mutant then
 			variant = math.random() < 0.45 and "brute" or "runner"
+		else
+			variant = randomCommonVariant()
 		end
 		spawnZombieAt(randomInteriorPoint(building), "interior", building, variant)
 	end
@@ -1142,9 +1305,112 @@ local function spawnAmbientZombie()
 		local flat = Vector3.new(point.X - State.hospitalCenter.X, 0, point.Z - State.hospitalCenter.Z)
 		if flat.Magnitude < 110 and math.random() < 0.6 then
 			variant = math.random() < 0.45 and "brute" or "runner"
+		else
+			variant = randomCommonVariant()
 		end
+	else
+		variant = randomCommonVariant()
 	end
 	spawnZombieAt(point, "ambient", nil, variant)
+end
+
+local function createPoisonPool(position)
+	local filter = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(filter, player.Character)
+		end
+	end
+	for _, zombie in ipairs(State.zombies) do
+		if not zombie.dead then
+			table.insert(filter, zombie.model)
+		end
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = filter
+	local result = workspace:Raycast(position + Vector3.new(0, 2, 0), Vector3.new(0, -10, 0), params)
+	local groundY = result and result.Position.Y or position.Y
+
+	local poolPart = newPart({
+		Name = "PoisonPool",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.12, CONFIG.poisonRadius * 2, CONFIG.poisonRadius * 2),
+		CFrame = CFrame.new(position.X, groundY + 0.08, position.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(80, 200, 90),
+		Material = Enum.Material.Neon,
+		Transparency = 0.45,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+
+	table.insert(State.poisonPools, {
+		part = poolPart,
+		position = Vector3.new(position.X, groundY, position.Z),
+		radius = CONFIG.poisonRadius,
+		expiresAt = os.clock() + CONFIG.poisonDuration,
+	})
+end
+
+local function firePoisonBall(zombie, targetPlayer)
+	local character = targetPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+
+	local origin = zombie.model:GetPivot().Position + Vector3.new(0, 0.8, 0)
+	local target = root.Position
+
+	local ball = newPart({
+		Name = "PoisonBall",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1, 1, 1),
+		CFrame = CFrame.new(origin),
+		Color = Color3.fromRGB(110, 240, 110),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+
+	local light = Instance.new("PointLight")
+	light.Brightness = 2
+	light.Range = 12
+	light.Color = Color3.fromRGB(90, 220, 100)
+	light.Parent = ball
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { zombie.model }
+
+	task.spawn(function()
+		while ball.Parent do
+			local offset = target - ball.Position
+			local distance = offset.Magnitude
+			if distance < 2 then
+				break
+			end
+
+			local step = offset.Unit * math.min(3, distance)
+			local result = workspace:Raycast(ball.Position, step, params)
+			if result then
+				createPoisonPool(result.Position)
+				ball:Destroy()
+				return
+			end
+
+			ball.CFrame = CFrame.new(ball.Position + step)
+			task.wait(0.05)
+		end
+
+		if ball.Parent then
+			createPoisonPool(ball.Position)
+			ball:Destroy()
+		end
+	end)
 end
 
 local function nearestStructure(position)
@@ -3724,6 +3990,35 @@ local function startSurvival()
 			end
 		end
 	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local now = os.clock()
+			for index = #State.poisonPools, 1, -1 do
+				local pool = State.poisonPools[index]
+				if now >= pool.expiresAt then
+					pool.part:Destroy()
+					table.remove(State.poisonPools, index)
+				else
+					for _, player in ipairs(Players:GetPlayers()) do
+						local character = player.Character
+						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if humanoid and humanoid.Health > 0 and root then
+							local flat = Vector3.new(
+								root.Position.X - pool.position.X,
+								0,
+								root.Position.Z - pool.position.Z
+							)
+							if flat.Magnitude < pool.radius and math.abs(root.Position.Y - pool.position.Y) < 5 then
+								humanoid:TakeDamage(CONFIG.poisonDamage)
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
 end
 
 ----------------------------------------------------------------
@@ -3928,6 +4223,13 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 		end
 
+		if zombie.variant == "spitter" and targetPlayer and targetDistance
+			and targetDistance < CONFIG.spitterRange
+			and now - (zombie.lastSpit or 0) > CONFIG.spitterCooldown then
+			zombie.lastSpit = now
+			firePoisonBall(zombie, targetPlayer)
+		end
+
 		local flat = Vector3.new(targetPoint.X - position.X, 0, targetPoint.Z - position.Z)
 		local distance = flat.Magnitude
 
@@ -3960,7 +4262,17 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 		elseif distance > 0.5 then
 			local direction = flat.Unit
-			local step = math.min(zombie.speed * delta, distance)
+			local moveSpeed = zombie.speed
+			if zombie.variant == "sprinter" and targetKind == "player" then
+				if now >= (zombie.nextSprint or 0) then
+					zombie.sprintUntil = now + 1.8
+					zombie.nextSprint = now + 5
+				end
+				if now < (zombie.sprintUntil or 0) then
+					moveSpeed = zombie.sprintSpeed or CONFIG.sprinterBurstSpeed
+				end
+			end
+			local step = math.min(moveSpeed * delta, distance)
 
 			if zombie.kind == "interior" then
 				local b = zombie.building

@@ -99,22 +99,46 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 | **3-Leg Runner** | three legs, one big yellow eye, pale green | 40–55 | **12.8 (fast)** | 8 | **15** |
 
 - The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
-- The runner moves faster than a normal zombie and is hard to outrun in a straight line; use doors and corners.
+- The runner moves faster than any other zombie in the game (12.8) and is hard to outrun in a straight line; use doors and corners.
 - Normal buildings do **not** spawn mutants — only the hospital and its surroundings.
 
 ## The zombies
 
-**Inside buildings**
+### Common types
 
-- About **10 normal zombies per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
-- **34–48 HP**, speed 7, 9 damage per hit.
+| Zombie | HP | Speed | Damage | Coins | Notes |
+|---|---|---|---|---|---|
+| **Regular** | 34–48 inside / 48–66 outside | 7 inside / 8.5 outside | 9 / 12 | 10 | the standard shambler |
+| **Sprinter** | 38 | 6.5 walk, **11 sprint burst** | 9 | 12 | bursts for 1.8s every ~5s while chasing |
+| **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler corpse** |
+| **Spitter** | 60 | 4.5 | 8 melee + poison | 15 | spits poison from up to 65 studs |
+
+**Spawn mix:** normal buildings roll roughly **70% regular, 15% sprinter, 15% spitter**; ambient zombies use a similar mix. Crawlers are never placed directly — they come from deaths.
+
+> The hospital's **3-Leg Runner (12.8 speed) is still the fastest zombie in the game**, ahead of the sprinter's 11-stud burst.
+
+### Spitter poison
+
+- Spits a glowing green ball at players up to 65 studs away (3.5s cooldown).
+- On impact it leaves a **green poison pool 8 studs across for 6 seconds**.
+- Standing in it does **4 damage every 0.5s** (8 damage per second) — get out.
+- Poison only hurts players; other zombies can stand in it safely.
+
+### Crawlers
+
+- When **any non-crawler zombie dies**, there is a **10% chance** a crawler rises from the body.
+- They are low to the ground, hard to spot, and can appear indoors or outdoors depending on where the zombie died.
+- 20 HP, speed 5.5, 5 damage, 5 coins — easy to finish if you see them.
+
+### Inside buildings
+
+- About **10 zombies per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
 - They stay inside the building. If you leave for 180+ studs, they despawn; come back and the building refills (30-second respawn cooldown while you're near).
 - Fight from the doorway, clear one room at a time, and don't let them surround you.
 
-**Outside**
+### Outside
 
 - **~55 ambient zombies** roam the map, constantly respawning to keep the number up.
-- **48–66 HP**, speed 8.5, 12 damage per hit.
 - They chase any player outside a building within 32 studs, wander otherwise, and attack the fort's wire/wall if they come close.
 - They **cannot enter buildings** — houses are safe from the outside horde, but not from the zombies already inside.
 
@@ -152,7 +176,10 @@ Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store,
 
 | Source | Payout |
 |---|---|
-| Normal zombie kill | +10 |
+| Regular zombie kill | +10 |
+| Sprinter kill | +12 |
+| Crawler kill | +5 |
+| Spitter kill | +15 |
 | 3-Leg Runner kill | +15 |
 | 4-Arm Brute kill | +30 |
 | Turret kill | same reward to the turret builder |
@@ -170,9 +197,11 @@ Coins are for **fort defenses and personal upgrades** — never for guns.
 4. **Food is your health bar.** Every building has some; medkits are +60.
 5. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle or minigun; the brutes are bullet sponges and hit for 20.
 6. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
-7. **Hide in a building from ambient zombies** — but clear the residents first.
-8. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
-9. **Repair the fort** if a wandering horde chews through it.
+7. **Watch for spitter pools.** The green circle hurts; sidestep it instead of fighting in it.
+8. **Finish crawlers.** They're tiny and easy to miss after a big fight.
+9. **Hide in a building from ambient zombies** — but clear the residents first.
+10. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
+11. **Repair the fort** if a wandering horde chews through it.
 
 ## Tuning the game
 

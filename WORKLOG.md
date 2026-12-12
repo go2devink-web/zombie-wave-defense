@@ -366,3 +366,31 @@ Added a fixed mutant hospital and two mutant zombie types.
 - Server compiles; analyzer clean; place rebuilt, XML validated.
 - Needs a playtest for hospital difficulty (14 mutants vs. a pistol) and mutant
   speed/damage balance.
+
+## 2026-12-12 — Sprinter, crawler and spitter (v11)
+
+Expanded the common zombie roster. Regular stays the baseline.
+
+- **Sprinter**: lean orange-eyed rig. 38 HP, walks at 6.5, bursts to **11** for
+  1.8s every ~5s while chasing, 9 damage, 12 coins. Deliberately **slower than
+  the 3-leg runner (12.8)** per the design note.
+- **Crawler**: new low-profile rig (body on the floor, arms forward, legs
+  dragging). 20 HP, speed 5.5, 5 damage, 5 coins. Every non-crawler death has a
+  **10% chance** to spawn a crawler from the body; it inherits indoors/outdoors
+  and the building it died in.
+- **Spitter**: bloated green rig with a neon mouth and poison sac. 60 HP, speed
+  4.5, 8 melee damage, 15 coins. Every 3.5s it spits a glowing poison ball at a
+  player up to 65 studs away; impact creates an **8-stud green pool for 6s**
+  that deals **4 damage every 0.5s**. Pools only hurt players.
+- Normal buildings now roll **70% regular / 15% sprinter / 15% spitter**;
+  ambient zombies use the same mix, except near the hospital where mutants
+  still take over. Crawlers are exclusively corpse-spawned.
+- Poison pools are damage-ticked in their own task and cleaned up on expiry.
+- README updated with type stats, spawn mix, poison/crawler rules and the new
+  coin payouts.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest to check spitter pool damage/visual size, sprinter bursts,
+  crawler visibility and the 10% conversion rate.
