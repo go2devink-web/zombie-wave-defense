@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
+local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400
@@ -66,6 +67,10 @@ end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Q then
+		swapEvent:FireServer()
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1

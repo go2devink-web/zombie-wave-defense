@@ -462,3 +462,31 @@ Removed the 100-zombie cap and tied the horde to how long players survive.
 - Server compiles; analyzer clean; place rebuilt (146 KB), XML validated.
 - Needs a playtest to judge the growth pace (8/+2 per 25s) and the 4→10 building
   ramp, plus a solo death reset and a co-op death without full reset.
+
+## 2026-12-12 — Two-gun loadout, auto-best and floor drops (v14)
+
+- You start with a **Pistol**; each player carries at most **2 guns**.
+- Added explicit weapon ranks for "better" comparisons:
+  Pistol → SMG → Shotgun → Rifle → Minigun → RPG.
+- `acquireWeapon()`:
+  - already carrying it → equip it;
+  - one slot free → keep it, equip the better of the two;
+  - both slots full → keep the better two, drop the worst of the three on the
+    floor; if the new gun is worse than both, the new gun drops instead.
+- Dropped guns become physical floor pickups with a billboard and ClickDetector,
+  takeable by anyone, and despawn after 60 seconds. They use the dropper's skin
+  color.
+- Gun racks now call `acquireWeapon`; the hospital SMG rack and all others use
+  the two-slot rules.
+- **Q swaps** between carried guns via a new `SwapGun` RemoteEvent and client
+  input; the **GUN LOCKER** pad at the fort does the same.
+- HUD adds `STOWED: <other gun>` under the current gun and skin; hint line is
+  now `Q SWAP GUN - HOLD CLICK / TAP TO FIRE`.
+- Removed the old unlimited `State.owned` list and the old locker-cycles-everything
+  behavior.
+
+**Verification**
+
+- Server + client compile; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest: pick up a third gun, confirm the worst drops as a clickable
+  pickup; press Q to swap; respawn and confirm the two-gun loadout persists.

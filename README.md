@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, carry two guns, loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -158,7 +158,8 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - **Barbed wire**: 5 segments, 120 coins each. Blocks ambient zombies, 450 HP each, deals contact damage to every zombie touching it. Reinforce up to level 3.
 - **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**. Turrets ignore zombies indoors.
 - **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
-- **Gun Locker**: cycles through the pistol and every gun you've found in town, always free.
+- **Two-gun loadout**: start with a pistol and carry up to two guns. Picking up a third keeps the better two and drops the worst on the floor. **Q swaps** between the two you carry.
+- **Gun Locker**: cycles between the two guns you're carrying, always free.
 
 ## Death lobby and gun skins
 
@@ -196,7 +197,18 @@ Found in the abandoned houses, hardware store, clothing store, church and hospit
 Cash registers and money piles give **45–100 coins**, once per player per session.
 
 ### Free guns
-Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop and hospital unlock a weapon **for free** and equip it. No gun is sold at the fort — the town is the only place to get guns.
+Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop and hospital give a weapon **for free**. No gun is sold at the fort — the town is the only place to get guns.
+
+## Guns: two at a time
+
+- You start with a **Pistol** and can carry **2 guns**.
+- Better order: **Pistol → SMG → Shotgun → Rifle → Minigun → RPG**.
+- With one slot open, the new gun is kept and the better of your two auto-equips.
+- With both slots full, the **worst of the three is dropped on the floor** — unless the new gun is the worst, in which case the new one drops.
+- The better gun always auto-equips after a pickup.
+- **Q swaps** between the two carried guns. The **GUN LOCKER** pad at the fort does the same.
+- Dropped guns become physical floor pickups anyone can grab. They despawn after 60 seconds.
+- The HUD shows the equipped gun, `STOWED: <other gun>`, and your skin.
 
 ## Coins
 
@@ -221,17 +233,18 @@ Lobby **SKIN SPIN** costs **500 coins**. The **SKIN LOCKER** is free.
 
 1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
-3. **Grab the free guns early.** The original gun shop's rifle and shotgun carry the early game.
-4. **Food is your health bar.** Every building has some; medkits are +60.
-5. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle or minigun; the brutes are bullet sponges and hit for 20.
-6. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
-7. **Watch for spitter pools.** The green circle hurts; sidestep it instead of fighting in it.
-8. **Finish crawlers.** They're tiny and easy to miss after a big fight.
-9. **Hide in a building from ambient zombies** — but clear the residents first.
-10. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
-11. **Repair the fort** if a wandering horde chews through it.
-12. **Save 500 coins for a lobby spin.** A new skin applies to every gun you use afterwards.
-13. **Death sends you to the lobby**, but you keep your coins — spin or click RETURN TO TOWN.
+3. **Grab the free guns early.** You start with a pistol and can carry two — an SMG or shotgun is a big step up.
+4. **Q swaps your two guns.** The better one auto-equips when you pick up a third; the worst drops.
+5. **Food is your health bar.** Every building has some; medkits are +60.
+6. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle or minigun; the brutes are bullet sponges and hit for 20.
+7. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
+8. **Watch for spitter pools.** The green circle hurts; sidestep it instead of fighting in it.
+9. **Finish crawlers.** They're tiny and easy to miss after a big fight.
+10. **Hide in a building from ambient zombies** — but clear the residents first.
+11. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
+12. **Repair the fort** if a wandering horde chews through it.
+13. **Save 500 coins for a lobby spin.** A new skin applies to every gun you use afterwards.
+14. **Death sends you to the lobby**, but you keep your coins — spin or click RETURN TO TOWN.
 
 ## Tuning the game
 

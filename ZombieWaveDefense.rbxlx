@@ -213,6 +213,15 @@ for _, weapon in ipairs(WEAPONS) do
 	WEAPON_BY_ID[weapon.id] = weapon
 end
 
+local WEAPON_RANKS = {
+	pistol = 1,
+	smg = 2,
+	shotgun = 3,
+	rifle = 4,
+	minigun = 5,
+	rpg = 6,
+}
+
 local FOOD_DEFS = {
 	burger = { name = "BURGER", heal = 30 },
 	soda = { name = "SODA", heal = 15 },
@@ -289,7 +298,7 @@ local State = {
 	skin = {},
 	ownedSkins = {},
 
-	owned = {},
+	loadout = {},
 	weapon = {},
 	damageLevel = {},
 	fireLevel = {},
@@ -495,6 +504,16 @@ local function makeHUD(player)
 	skinLabel.TextColor3 = GOLD
 	skinLabel.Text = "SKIN: NONE"
 
+	local stowedLabel = makeHUDLabel(
+		gui, "Stowed",
+		UDim2.fromScale(0.985, 0.147), UDim2.new(0.26, 0, 0.035, 0),
+		15, Enum.TextXAlignment.Right
+	)
+	stowedLabel.AnchorPoint = Vector2.new(1, 0)
+	stowedLabel.BackgroundTransparency = 1
+	stowedLabel.TextColor3 = Color3.fromRGB(180, 186, 198)
+	stowedLabel.Text = "STOWED: -"
+
 	local message = makeHUDLabel(
 		gui, "Message",
 		UDim2.fromScale(0.5, 0.3), UDim2.new(0.9, 0, 0.085, 0),
@@ -527,7 +546,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "LOOT BUILDINGS - EVERY HOUSE HAS A HORDE INSIDE"
+	hint.Text = "Q SWAP GUN  -  HOLD CLICK / TAP TO FIRE"
 
 	State.hud[player] = {
 		gui = gui,
@@ -539,6 +558,7 @@ local function makeHUD(player)
 		coins = coins,
 		weapon = weaponLabel,
 		skin = skinLabel,
+		stowed = stowedLabel,
 		message = message,
 		messageToken = 0,
 	}
@@ -623,6 +643,14 @@ local function updateHUD()
 			local skin = SKIN_BY_ID[State.skin[player]]
 			hud.skin.Text = "SKIN: " .. (skin and skin.name or "NONE")
 			hud.skin.TextColor3 = skin and skin.color or Color3.fromRGB(170, 176, 190)
+
+			local stowedWeapon = nil
+			for _, carriedId in ipairs(State.loadout[player] or {}) do
+				if carriedId ~= State.weapon[player] then
+					stowedWeapon = WEAPON_BY_ID[carriedId]
+				end
+			end
+			hud.stowed.Text = "STOWED: " .. (stowedWeapon and stowedWeapon.name or "-")
 
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -1691,6 +1719,191 @@ local function equipWeapon(player, weaponId)
 	end
 end
 
+local function weaponRank(weaponId)
+	return WEAPON_RANKS[weaponId] or 0
+end
+
+local function loadoutHas(loadout, weaponId)
+	for _, carried in ipairs(loadout) do
+		if carried == weaponId then
+			return true
+		end
+	end
+	return false
+end
+
+local function bestCarried(loadout)
+	local best = "pistol"
+	local bestRank = 0
+	for _, weaponId in ipairs(loadout) do
+		local rank = weaponRank(weaponId)
+		if rank > bestRank then
+			best = weaponId
+			bestRank = rank
+		end
+	end
+	return best
+end
+
+local acquireWeapon
+
+local function dropWeaponPickup(weaponId, player)
+	local weapon = WEAPON_BY_ID[weaponId]
+	if not weapon then
+		return
+	end
+
+	local skin = SKIN_BY_ID[State.skin[player]]
+	local color = skin and skin.color or weapon.color
+	local material = skin and skin.material or Enum.Material.Metal
+
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local origin
+	if root then
+		origin = root.Position + root.CFrame.LookVector * 3
+	else
+		origin = State.baseSpawn.Position + Vector3.new(0, 0, 3)
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = character and { character } or {}
+	local result = workspace:Raycast(origin + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), params)
+	local groundY = result and result.Position.Y or origin.Y
+
+	local model = Instance.new("Model")
+	model.Name = "DroppedGun"
+
+	local body = newPart({
+		Name = "DroppedGunBody",
+		Size = Vector3.new(2.4, 0.35, 0.35),
+		CFrame = CFrame.new(origin.X, groundY + 1, origin.Z),
+		Color = color,
+		Material = material,
+		CanCollide = false,
+		CanQuery = true,
+		CastShadow = true,
+	}, model)
+
+	newPart({
+		Name = "DroppedGunGrip",
+		Size = Vector3.new(0.35, 0.85, 0.35),
+		CFrame = body.CFrame * CFrame.new(0.9, -0.55, 0),
+		Color = color,
+		Material = material,
+		CanCollide = false,
+		CanQuery = false,
+	}, model)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(180, 54)
+	billboard.StudsOffset = Vector3.new(0, 2, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 40
+	billboard.Parent = body
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.6, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 255, 255)
+	title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	title.TextStrokeTransparency = 0.2
+	title.Text = weapon.name
+	title.Parent = billboard
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 18
+	titleLimit.Parent = title
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0.35, 0)
+	sub.Position = UDim2.fromScale(0, 0.6)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(255, 215, 120)
+	sub.Text = "CLICK TO TAKE"
+	sub.Parent = billboard
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 12
+	subLimit.Parent = sub
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 12
+	click.Parent = body
+	click.MouseClick:Connect(function(taker)
+		if not model.Parent then
+			return
+		end
+		local loadout = State.loadout[taker]
+		if loadout and loadoutHas(loadout, weaponId) then
+			notify(taker, "YOU ALREADY CARRY THAT GUN")
+			return
+		end
+		model:Destroy()
+		acquireWeapon(taker, weaponId)
+	end)
+
+	model.Parent = workspace
+
+	task.delay(60, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+end
+
+acquireWeapon = function(player, weaponId)
+	local weapon = WEAPON_BY_ID[weaponId]
+	if not weapon then
+		return
+	end
+
+	State.loadout[player] = State.loadout[player] or { "pistol" }
+	local loadout = State.loadout[player]
+
+	if loadoutHas(loadout, weaponId) then
+		State.weapon[player] = weaponId
+		equipWeapon(player, weaponId)
+		notify(player, weapon.name .. " EQUIPPED")
+		return
+	end
+
+	if #loadout >= 2 then
+		local worstIndex = 1
+		local worstRank = weaponRank(loadout[1])
+		for index = 2, #loadout do
+			local rank = weaponRank(loadout[index])
+			if rank < worstRank then
+				worstIndex = index
+				worstRank = rank
+			end
+		end
+
+		if weaponRank(weaponId) <= worstRank then
+			dropWeaponPickup(weaponId, player)
+			local best = bestCarried(loadout)
+			State.weapon[player] = best
+			equipWeapon(player, best)
+			notify(player, "DROPPED " .. weapon.name .. " - IT'S WORSE THAN YOUR GUNS")
+			return
+		end
+
+		local droppedId = loadout[worstIndex]
+		table.remove(loadout, worstIndex)
+		dropWeaponPickup(droppedId, player)
+		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name)
+	end
+
+	table.insert(loadout, weaponId)
+	local best = bestCarried(loadout)
+	State.weapon[player] = best
+	equipWeapon(player, best)
+	notify(player, "NOW CARRYING " .. WEAPON_BY_ID[best].name)
+end
+
 local function explode(player, position, damageMultiplier)
 	local radius = CONFIG.rocketRadius
 	for _, zombie in ipairs(State.zombies) do
@@ -2485,11 +2698,7 @@ local function makeGunRack(weaponId, position)
 	click.MaxActivationDistance = 12
 	click.Parent = stand
 	click.MouseClick:Connect(function(player)
-		State.owned[player] = State.owned[player] or {}
-		State.owned[player][weaponId] = true
-		State.weapon[player] = weaponId
-		equipWeapon(player, weaponId)
-		notify(player, "FOUND " .. weapon.name .. "!")
+		acquireWeapon(player, weaponId)
 	end)
 end
 
@@ -2981,27 +3190,20 @@ local function buyRepair(player)
 end
 
 local function cycleWeapon(player)
-	State.owned[player] = State.owned[player] or {}
-	local order = { "pistol" }
-	for _, weapon in ipairs(WEAPONS) do
-		if weapon.id ~= "pistol" and State.owned[player][weapon.id] then
-			table.insert(order, weapon.id)
-		end
-	end
-
-	if #order == 1 then
-		notify(player, "FIND GUNS IN TOWN - GUN SHOP, WAREHOUSE, CHECKPOINT")
+	local loadout = State.loadout[player]
+	if not loadout or #loadout < 2 then
+		notify(player, "CARRY 2 GUNS TO SWAP")
 		return
 	end
 
-	local current = State.weapon[player] or "pistol"
+	local current = State.weapon[player] or loadout[1]
 	local index = 1
-	for position, id in ipairs(order) do
+	for position, id in ipairs(loadout) do
 		if id == current then
 			index = position
 		end
 	end
-	local nextId = order[(index % #order) + 1]
+	local nextId = loadout[(index % #loadout) + 1]
 	State.weapon[player] = nextId
 	equipWeapon(player, nextId)
 	notify(player, "EQUIPPED " .. WEAPON_BY_ID[nextId].name)
@@ -4241,7 +4443,14 @@ local function onCharacterAdded(player, character)
 	if State.flashlight[player] then
 		attachFlashlight(player)
 	end
-	State.weapon[player] = State.weapon[player] or "pistol"
+
+	State.loadout[player] = State.loadout[player] or { "pistol" }
+	if #State.loadout[player] == 0 then
+		State.loadout[player] = { "pistol" }
+	end
+	if not State.weapon[player] or not loadoutHas(State.loadout[player], State.weapon[player]) then
+		State.weapon[player] = bestCarried(State.loadout[player])
+	end
 	equipWeapon(player, State.weapon[player])
 
 	if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
@@ -4490,7 +4699,7 @@ repairPad.blurb.Text = "Rebuilds if destroyed"
 local lockerPad = makePad(Vector3.new(0, 0.3, -88), Color3.fromRGB(120, 160, 210), cycleWeapon)
 lockerPad.title.Text = "GUN LOCKER"
 lockerPad.price.Text = "CLICK TO SWAP"
-lockerPad.blurb.Text = "Equip the guns you found in town"
+lockerPad.blurb.Text = "Swap your two carried guns"
 
 State.wireSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(190, 190, 200), buyWire)
 refreshWireSign()
@@ -4502,6 +4711,11 @@ local shootEvent = Instance.new("RemoteEvent")
 shootEvent.Name = "Shoot"
 shootEvent.Parent = ReplicatedStorage
 shootEvent.OnServerEvent:Connect(shoot)
+
+local swapEvent = Instance.new("RemoteEvent")
+swapEvent.Name = "SwapGun"
+swapEvent.Parent = ReplicatedStorage
+swapEvent.OnServerEvent:Connect(cycleWeapon)
 
 Players.PlayerAdded:Connect(setupPlayer)
 for _, player in ipairs(Players:GetPlayers()) do
@@ -4515,8 +4729,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.fireLevel[player] = nil
 	State.hpLevel[player] = nil
 	State.buyCooldown[player] = nil
-	State.owned[player] = nil
 	State.weapon[player] = nil
+	State.loadout[player] = nil
 	State.flashlight[player] = nil
 	State.looted[player] = nil
 	State.skin[player] = nil
@@ -4786,6 +5000,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
+local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400
@@ -4839,6 +5054,10 @@ end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Q then
+		swapEvent:FireServer()
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
