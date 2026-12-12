@@ -1,8 +1,8 @@
 # Zombie Wave Defense
 
-A Roblox co-op shooter prototype: **you and your friends hold a wooden fort while the horde gets bigger, faster and tougher every wave.**
+A Roblox co-op shooter prototype with a full progression loop: **kill zombies → earn coins → buy better guns, build auto-turrets, and upgrade your wooden barricade into a stone wall, then an iron fort.**
 
-Night map, red-eyed blocky zombies, one rifle, and four glowing upgrade pads. The barricade is the only thing between the zombies and your spawn. Repair it, upgrade your gun, and see how many waves you survive.
+Night map, red-eyed blocky zombies, endless scaling waves, and a shop row of glowing pads behind the spawn. Every coin you earn comes from something you killed.
 
 ![genre](https://img.shields.io/badge/genre-co--op%20wave%20shooter-ff6b52)
 ![players](https://img.shields.io/badge/players-1--8-ff6b52)
@@ -13,51 +13,77 @@ Night map, red-eyed blocky zombies, one rifle, and four glowing upgrade pads. Th
 
 1. Download **[ZombieWaveDefense.rbxlx](ZombieWaveDefense.rbxlx)** from this repo.
 2. Double click it. Roblox Studio opens with the whole game inside.
-3. Press **Play** (F5). That's it — the map, zombies, rifle, shop and HUD all build themselves when the game starts.
+3. Press **Play** (F5). That's it — the map, zombies, guns, shop and HUD all build themselves when the game starts.
 
 Nothing else to install. No models or assets to import.
 
 > Studio asks you to sign in the first time. That is Roblox, not this project.
 
-## What a run looks like
+## The loop in one line
 
-| Phase | What happens |
+Zombies walk at the fort. You shoot them from behind the wall. Every kill drops **+8 coins** over the body. Between waves you spend those coins on the glowing pads behind you — better guns, turrets, fort upgrades, or personal buffs.
+
+## Coins
+
+| Source | Payout |
 |---|---|
-| **Prep** (~10s) | You spawn behind the barricade with a rifle and 60 coins. Buy something or get ready. |
-| **Wave** | Zombies spawn at the edge of the map and walk at the fort. Shoot them before they chew through the wall. |
-| **Cleared** (~8s) | Every wave pays a coin bonus, the wall gets a small patch-up, and the upgrade pads are waiting. |
-| **Next wave** | More zombies, more HP, more speed. It never stops. |
+| Zombie kill | **+8 coins** (floating popup) |
+| Wave cleared | **15 + 4 × wave** coins |
+| Turret kill | **+8 coins to the player who built the turret** |
+| Start of the game | 100 coins |
 
-The HUD keeps the score: wave number, zombies left, wall HP, your HP and your coins.
+Coins are per session and shown top-right, plus on the leaderboard.
 
-## The barricade
+## The fort (build a better house)
 
-Three wooden walls (front and two sides) share **one health pool** — 1000 HP total.
+The base is three walls sharing one health pool. The **FORTIFY** pad on the left upgrades it permanently for everyone in the server:
 
-- Every zombie hit does **4 damage**, about once per second each.
-- The walls change colour as they take damage: brown → rust → red.
-- At 0 HP the walls vanish and zombies walk straight into the base.
-- The **Repair Wall** pad (60 coins) puts 350 HP back, or rebuilds the whole wall for free if it was destroyed.
-
-Standing behind the wall is safe. Stepping outside is not — zombies within 20 studs will chase you instead of the wall.
-
-## The rifle
-
-- Given automatically on spawn and equipped for you.
-- **Hold click or tap** to keep firing. Aim with the crosshair (the game is first person).
-- **18 damage** per shot, about **3.5 shots per second** to start. Any zombie dies in 3 hits at wave 1.
-- Shots are blocked by walls and crates — shoot over the barricade, not through it.
-
-### Upgrades (glowing pads behind the spawn)
-
-| Pad | Cost | What it does | Max |
+| Tier | Wall HP | Upgrade cost | Look |
 |---|---|---|---|
-| **Damage +6** | 60 | +6 damage per shot | 6 levels |
-| **Fire Rate** | 60 | -0.03s between shots | 4 levels |
-| **Max Health +25** | 50 | +25 max HP and heals you | 4 levels |
-| **Repair Wall** | 60 | +350 wall HP, or rebuilds it | — |
+| **Wooden Barricade** | 1000 | — | brown planks |
+| **Stone Wall** | 2600 | 350 coins | grey stone, taller |
+| **Iron Fort** | 6000 | 900 coins | dark metal, tallest |
 
-Upgrades are **per player**, so everyone builds their own loadout. Walk up to a pad and click it.
+- Zombies do **4 damage per hit**, about once per second each.
+- Walls change colour as they take damage and vanish at 0 HP.
+- **Repair Wall** pad (60 coins): +350 HP × tier, and fully rebuilds the wall if it was destroyed.
+- Each wave clear patches the wall for 120 HP automatically.
+- Upgrading the fort instantly rebuilds it at full HP in the new material.
+
+## Guns (buy better weapons)
+
+Walk to a weapon pad and click it. If you own that gun, clicking equips it again for free.
+
+| Pad | Cost | Damage | Fire rate | Notes |
+|---|---|---|---|---|
+| **Pistol** | free | 18 | 0.28s | starting gun |
+| **SMG** | 150 | 14 | 0.10s | high DPS, a bit sprayy |
+| **Battle Rifle** | 300 | 46 | 0.26s | hard hits, very accurate |
+| **Shotgun** | 500 | 16 × 8 pellets | 0.75s | melts anything close |
+| **Minigun** | 900 | 19 | 0.055s | endgame bullet hose |
+
+- Guns are per player and persist through respawns.
+- Aim with the crosshair, **hold click or tap** to fire.
+- All guns use the same damage / fire-rate upgrades, so a maxed minigun is a monster.
+
+### Personal upgrades (right row of pads)
+
+| Pad | Cost | Effect | Max |
+|---|---|---|---|
+| **Damage +12%** | 80 | +12% damage per level | 6 levels |
+| **Fire Rate** | 80 | 4% faster per level | 5 levels |
+| **Max Health +25** | 60 | +25 max HP and a heal | 4 levels |
+| **Repair Wall** | 60 | +350 HP × fort tier | — |
+
+## Turrets
+
+The **BUILD TURRET** pad on the right side builds a team turret at one of four mounts around the base.
+
+- **250 coins** per turret, **4 turrets max**.
+- Once all four are built, the same pad **upgrades every turret** for 300 coins, up to level 5.
+- Turret damage is **12 + 6 per level**, range 75 studs, fires every 0.55 seconds.
+- Turrets sweep for targets on their own, rotate to track zombies, and fire neon tracers.
+- **Turret kills pay 8 coins to the player who built that turret** — they pay for themselves.
 
 ## The zombies
 
@@ -69,32 +95,30 @@ Upgrades are **per player**, so everyone builds their own loadout. Walk up to a 
 | 15 | 32 | 165 | 10.5 |
 
 - Blocky bodies with glowing red eyes — visible at night, easy to spot.
-- They walk straight at the nearest wall, or at any player who strays outside.
+- They walk straight at the nearest wall point, or at any player who strays outside.
 - They can't jump, so the barricade genuinely blocks them.
-- No pathfinding, no cheap hits through walls.
-
-## Coins
-
-- **Start with 60** — enough for one upgrade before wave 1.
-- **+6 per kill.**
-- **+12 + 3 × wave** for clearing a wave (wave 5 pays 27).
-- Coins are per session. There is no saving yet (see Roadmap).
+- No pathfinding tricks and no cheap hits through walls.
 
 ## Tips that actually work
 
-1. **Buy damage first.** Killing zombies before they reach the wall beats repairing it.
-2. **Repair between waves, not during.** The pad is behind the spawn; leaving mid-wave costs you shooting time.
-3. **Spread out along the wall.** Zombies attack the nearest point, so a wide firing line keeps the wall alive longer.
-4. **Don't stand outside.** Zombies ignore the wall to chase you, and two of them will end you fast.
-5. **Aim at the torso.** The gun is a raycast — if the crosshair is on it, it dies.
+1. **Buy the SMG early.** 150 coins turns wave 2–3 into easy money.
+2. **A turret pays itself back.** Place it before wave 5 and let it farm while you upgrade.
+3. **Fortify before wave 8.** Stone's 2600 HP is cheaper than losing the base repeatedly.
+4. **Repair between waves, not during.** The repair pad is behind the spawn.
+5. **Stay inside the walls** unless you want every zombie in range to chase you instead of the wall.
+6. **Damage upgrade applies to every gun** — buy it before the big weapon.
 
 ## Tuning the game
 
-Almost every number lives in `CONFIG` at the top of
+Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
-zombie HP/speed scaling, wave size, wall HP, gun damage, cooldown, upgrade costs and limits, coin payouts, spawn pacing and the starting coins.
 
-Change a number, rebuild the place, press Play.
+- `CONFIG` — economy, zombie scaling, wave pacing, upgrade costs/limits, turret stats.
+- `WEAPONS` — every gun: cost, damage, cooldown, pellets, spread, look.
+- `FORT_TIERS` — wall HP, upgrade cost, material and height per fort tier.
+- `TURRET_SLOTS` — where the four turrets stand.
+
+Change a number, rebuild, press Play.
 
 ## Project layout
 
@@ -102,7 +126,7 @@ Change a number, rebuild the place, press Play.
 ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
-src/ServerScriptService/Game.server.luau        all game logic + map builder
+src/ServerScriptService/Game.server.luau        map, waves, AI, shop, turrets
 src/StarterPlayer/StarterPlayerScripts/Client.client.luau  aiming + firing input
 ```
 
@@ -114,25 +138,22 @@ python build\build_rbxlx.py
 
 ### Rojo (optional)
 
-If you have Rojo installed:
-
 ```powershell
 rojo serve
 ```
 
-...then connect from the Rojo Studio plugin. Same source, live sync, no rebuild step.
+...then connect with the Rojo Studio plugin. Same source, live sync.
 
 ## Roadmap
 
-- [ ] Sound: gunshots, zombie groans, wave stinger
-- [ ] Save coins and best wave with a DataStore
-- [ ] A second weapon (shotgun / turret) on another pad
-- [ ] Special zombies (fast runner, tank) every 5th wave
-- [ ] Boss wave every 10
-- [ ] Mobile-friendly fire button (currently tap anywhere fires)
+- [ ] Sound: gunshots, zombie groans, turret chatter, wave stinger
+- [ ] Save coins, owned guns and best wave with a DataStore
+- [ ] Special zombies (runner, tank) and a boss every 10 waves
+- [ ] Place-your-own turret mode instead of fixed mounts
+- [ ] Mobile fire button (tap anywhere already fires)
 
 ## Known limits
 
-- Balanced for 1–4 players in a fresh server; it gets chaotic (in a good way) with 8.
+- Balanced for 1–4 players; chaos with 8.
 - No data saving, no game passes, no monetisation.
-- Prototype art: everything is Roblox parts, built by code at run time.
+- Prototype art: every model is Roblox parts, built by code at run time.

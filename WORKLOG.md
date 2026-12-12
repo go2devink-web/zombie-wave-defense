@@ -43,3 +43,47 @@ Studio place plus a Rojo-friendly source tree.
 - Add sound (gunshot, zombie groan, wave stinger).
 - Add DataStore for coins + best wave.
 - Add a second weapon pad and special zombie types.
+
+## 2026-12-12 — Progression update (v2)
+
+Turned the prototype into a full earn-and-spend loop.
+
+**Coins**
+
+- Kill payout raised to 8 and made visible: floating `+8` popup over every kill.
+- Wave bonus is now 15 + 4 × wave; starting coins raised to 100 so the first
+  purchase happens immediately.
+
+**Better houses (fort tiers)**
+
+- Wood (1000 HP) → Stone (2600 HP, 350 coins) → Iron Fort (6000 HP, 900 coins).
+- FORTIFY pad rebuilds the wall at full HP in the new material; wall height,
+  material and colour change per tier.
+- Repairs scale with tier (+350 × tier), HUD tracks the current max.
+
+**Better guns**
+
+- Five weapons: Pistol (free), SMG (150), Battle Rifle (300), Shotgun (500,
+  8 pellets), Minigun (900).
+- Weapon pads buy once, then re-click to equip; guns persist across respawns.
+- Damage and fire-rate upgrades now apply percentage bonuses to every gun.
+
+**Turrets**
+
+- BUILD TURRET pad: 250 coins per turret, 4 mounts, then 300-coin team upgrades
+  up to level 5.
+- Turrets scan for targets, rotate, fire tracers, deal 12 + 6/level damage, and
+  pay their 8-coin kills to the builder.
+- Dynamic signs update the price/state as turrets are built and upgraded.
+
+**Verification**
+
+- Both scripts compile with the official Luau compiler.
+- Place file rebuilt and XML validated.
+- Still needs a manual Studio playtest for balance.
+
+**Next**
+
+- Playtest the new economy curve (SMG at wave 3? fort at wave 8?).
+- Save coins/weapons/best wave with DataStore.
+- Sound pass, special zombie types, boss every 10 waves.

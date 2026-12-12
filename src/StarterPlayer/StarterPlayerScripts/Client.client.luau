@@ -14,7 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 
-local FIRE_INTERVAL = 0.08
+local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400
 
 local holding = false
@@ -22,7 +22,7 @@ local lastShot = 0
 
 local function toolEquipped()
 	local character = player.Character
-	return character ~= nil and character:FindFirstChild("Rifle") ~= nil
+	return character ~= nil and character:FindFirstChild("Gun") ~= nil
 end
 
 local function aimPoint()

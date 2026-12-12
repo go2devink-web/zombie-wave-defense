@@ -2,9 +2,9 @@
 	ZOMBIE WAVE DEFENSE
 	One server script that builds the whole game, then runs it.
 
-	The map, the zombies, the rifle, the upgrade pads and the HUD are all
-	created at run time, so the place file only has to carry the scripts.
-	Everything worth tuning lives in CONFIG below.
+	Progression: kill zombies -> earn coins -> buy better guns, build turrets,
+	upgrade the fort from wood to stone to iron, and buy personal upgrades.
+	Everything worth tuning lives in CONFIG / WEAPONS / FORT_TIERS below.
 ]]
 
 local Players = game:GetService("Players")
@@ -17,16 +17,16 @@ Players.RespawnTime = 4
 Players.CharacterAutoLoads = true
 
 ----------------------------------------------------------------
--- CONFIG: the knobs you'd actually want to turn
+-- CONFIG
 ----------------------------------------------------------------
 local CONFIG = {
-	startingCoins = 60,
-	coinsPerKill = 6,
-	waveBonusBase = 12,
-	waveBonusPerWave = 3,
+	startingCoins = 100,
+	coinsPerKill = 8,
+	waveBonusBase = 15,
+	waveBonusPerWave = 4,
 
 	firstWaveDelay = 10,
-	betweenWaves = 8,
+	betweenWaves = 10,
 	spawnInterval = 1.05,
 	spawnIntervalMin = 0.4,
 
@@ -39,23 +39,129 @@ local CONFIG = {
 	zombieDamage = 14,
 	zombieWallDamage = 4,
 
-	baseDamage = 18,
-	baseCooldown = 0.28,
-	cooldownStep = 0.03,
-	minCooldown = 0.12,
 	gunRange = 300,
+	minCooldown = 0.045,
+	damagePerLevel = 0.12,
+	firePerLevel = 0.04,
+
+	damageCost = 80,
+	fireCost = 80,
+	healthCost = 60,
+	repairCost = 60,
 	maxDamageLevel = 6,
-	maxFireLevel = 4,
+	maxFireLevel = 5,
 	maxHealthLevel = 4,
 
-	wallMaxHP = 1000,
 	wallRepairPerWave = 120,
 	wallRepairAmount = 350,
 
-	damageCost = 60,
-	fireCost = 60,
-	healthCost = 50,
-	repairCost = 60,
+	turretCost = 250,
+	turretUpgradeCost = 300,
+	maxTurretLevel = 5,
+	turretBaseDamage = 12,
+	turretDamagePerLevel = 6,
+	turretRange = 75,
+	turretCooldown = 0.55,
+}
+
+----------------------------------------------------------------
+-- CONTENT TABLES
+----------------------------------------------------------------
+local FORT_TIERS = {
+	{
+		name = "WOODEN BARRICADE",
+		hp = 1000,
+		upgradeCost = 350,
+		color = Color3.fromRGB(104, 78, 50),
+		material = Enum.Material.WoodPlanks,
+		height = 2.6,
+	},
+	{
+		name = "STONE WALL",
+		hp = 2600,
+		upgradeCost = 900,
+		color = Color3.fromRGB(120, 120, 126),
+		material = Enum.Material.Slate,
+		height = 3.2,
+	},
+	{
+		name = "IRON FORT",
+		hp = 6000,
+		upgradeCost = nil,
+		color = Color3.fromRGB(86, 92, 104),
+		material = Enum.Material.CorrodedMetal,
+		height = 3.8,
+	},
+}
+
+local WEAPONS = {
+	{
+		id = "pistol",
+		name = "PISTOL",
+		cost = 0,
+		damage = 18,
+		cooldown = 0.28,
+		pellets = 1,
+		spread = 0,
+		handleSize = Vector3.new(0.3, 0.3, 1.4),
+		color = Color3.fromRGB(48, 50, 58),
+	},
+	{
+		id = "smg",
+		name = "SMG",
+		cost = 150,
+		damage = 14,
+		cooldown = 0.10,
+		pellets = 1,
+		spread = 0.025,
+		handleSize = Vector3.new(0.28, 0.34, 1.9),
+		color = Color3.fromRGB(58, 62, 72),
+	},
+	{
+		id = "rifle",
+		name = "BATTLE RIFLE",
+		cost = 300,
+		damage = 46,
+		cooldown = 0.26,
+		pellets = 1,
+		spread = 0.006,
+		handleSize = Vector3.new(0.32, 0.32, 2.4),
+		color = Color3.fromRGB(38, 44, 52),
+	},
+	{
+		id = "shotgun",
+		name = "SHOTGUN",
+		cost = 500,
+		damage = 16,
+		cooldown = 0.75,
+		pellets = 8,
+		spread = 0.10,
+		handleSize = Vector3.new(0.36, 0.36, 2.2),
+		color = Color3.fromRGB(78, 60, 42),
+	},
+	{
+		id = "minigun",
+		name = "MINIGUN",
+		cost = 900,
+		damage = 19,
+		cooldown = 0.055,
+		pellets = 1,
+		spread = 0.035,
+		handleSize = Vector3.new(0.55, 0.55, 2.8),
+		color = Color3.fromRGB(66, 70, 80),
+	},
+}
+
+local WEAPON_BY_ID = {}
+for _, weapon in ipairs(WEAPONS) do
+	WEAPON_BY_ID[weapon.id] = weapon
+end
+
+local TURRET_SLOTS = {
+	Vector3.new(-46, 0, -46),
+	Vector3.new(46, 0, -46),
+	Vector3.new(-46, 0, -70),
+	Vector3.new(46, 0, -70),
 }
 
 local GOLD = Color3.fromRGB(255, 214, 110)
@@ -67,14 +173,15 @@ local RED = Color3.fromRGB(255, 95, 85)
 local ZOMBIE_TORSO = Color3.fromRGB(92, 112, 82)
 local ZOMBIE_SKIN = Color3.fromRGB(118, 138, 92)
 local ZOMBIE_LEG = Color3.fromRGB(64, 76, 58)
-local WOOD = Color3.fromRGB(104, 78, 50)
 
 local State = {
 	wave = 0,
 	phase = "prepare",
-	statusText = "DEFEND THE BASE",
 
-	wallHP = CONFIG.wallMaxHP,
+	fortTier = 1,
+	wallHP = FORT_TIERS[1].hp,
+	wallMaxHP = FORT_TIERS[1].hp,
+	fortColor = FORT_TIERS[1].color,
 	wallAlive = true,
 
 	zombies = {},
@@ -82,13 +189,19 @@ local State = {
 	spawnPoints = {},
 	barriers = {},
 	fireLights = {},
+	turrets = {},
+	turretLevel = 1,
 
-	shotCooldown = {},
+	owned = {},
+	weapon = {},
 	damageLevel = {},
 	fireLevel = {},
 	hpLevel = {},
+	shotCooldown = {},
 	buyCooldown = {},
 
+	fortSign = nil,
+	turretSign = nil,
 	hud = {},
 }
 
@@ -112,11 +225,6 @@ local function getStats(player)
 		return folder
 	end
 	return nil
-end
-
-local function cooldownFor(player)
-	local level = State.fireLevel[player] or 0
-	return math.max(CONFIG.minCooldown, CONFIG.baseCooldown - level * CONFIG.cooldownStep)
 end
 
 local function countAliveZombies()
@@ -219,6 +327,16 @@ local function makeHUD(player)
 	coins.AnchorPoint = Vector2.new(1, 0)
 	coins.TextColor3 = GOLD
 
+	local weaponLabel = makeHUDLabel(
+		gui, "Weapon",
+		UDim2.fromScale(0.985, 0.072), UDim2.new(0.26, 0, 0.04, 0),
+		17, Enum.TextXAlignment.Right
+	)
+	weaponLabel.AnchorPoint = Vector2.new(1, 0)
+	weaponLabel.BackgroundTransparency = 1
+	weaponLabel.TextColor3 = Color3.fromRGB(214, 220, 230)
+	weaponLabel.Text = "PISTOL"
+
 	local message = makeHUDLabel(
 		gui, "Message",
 		UDim2.fromScale(0.5, 0.3), UDim2.new(0.9, 0, 0.085, 0),
@@ -251,7 +369,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "AIM WITH THE CROSSHAIR  -  HOLD CLICK / TAP TO FIRE"
+	hint.Text = "COINS COME FROM KILLS  -  SPEND THEM ON THE GLOWING PADS"
 
 	State.hud[player] = {
 		gui = gui,
@@ -260,6 +378,7 @@ local function makeHUD(player)
 		wall = wall,
 		hp = hp,
 		coins = coins,
+		weapon = weaponLabel,
 		message = message,
 		messageToken = 0,
 	}
@@ -303,16 +422,20 @@ local function updateHUD()
 				hud.wave.Text = "GET READY"
 				hud.info.Text = "THE HORDE ARRIVES SOON"
 			elseif State.phase == "cleared" then
+				if #State.turrets < #TURRET_SLOTS then
+					hud.info.Text = "BUY GUNS, TURRETS AND FORT UPGRADES"
+				else
+					hud.info.Text = "UPGRADE TURRETS AND YOUR GUN"
+				end
 				hud.wave.Text = "WAVE " .. State.wave .. " CLEARED"
-				hud.info.Text = "SPEND COINS AT THE GLOWING PADS"
 			else
 				hud.wave.Text = "WAVE " .. State.wave
 				hud.info.Text = "ZOMBIES LEFT: " .. alive
 			end
 
 			if State.wallAlive then
-				local fraction = math.clamp(State.wallHP / CONFIG.wallMaxHP, 0, 1)
-				hud.wall.Text = string.format("WALL  %d / %d", math.max(0, math.ceil(State.wallHP)), CONFIG.wallMaxHP)
+				local fraction = math.clamp(State.wallHP / State.wallMaxHP, 0, 1)
+				hud.wall.Text = string.format("WALL  %d / %d", math.max(0, math.ceil(State.wallHP)), State.wallMaxHP)
 				if fraction > 0.6 then
 					hud.wall.TextColor3 = GREEN
 				elseif fraction > 0.3 then
@@ -327,6 +450,9 @@ local function updateHUD()
 
 			local stats = getStats(player)
 			hud.coins.Text = "COINS  " .. (stats and stats.Coins.Value or 0)
+
+			local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+			hud.weapon.Text = weapon.name
 
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -344,23 +470,67 @@ local function updateHUD()
 	end
 end
 
+local function notify(player, text)
+	showMessage(player, text, 1.6)
+end
+
+local function tryCharge(player, cost)
+	local stats = getStats(player)
+	if not stats then
+		return false
+	end
+	local now = os.clock()
+	if (State.buyCooldown[player] or 0) > now then
+		return false
+	end
+	State.buyCooldown[player] = now + 0.35
+	if stats.Coins.Value < cost then
+		notify(player, "NEED " .. cost .. " COINS")
+		return false
+	end
+	stats.Coins.Value -= cost
+	return true
+end
+
 ----------------------------------------------------------------
--- THE BARRICADE
+-- FORT
 ----------------------------------------------------------------
 local function refreshBarrier()
-	local fraction = math.clamp(State.wallHP / CONFIG.wallMaxHP, 0, 1)
+	local fraction = math.clamp(State.wallHP / State.wallMaxHP, 0, 1)
 	for _, barrier in ipairs(State.barriers) do
 		if State.wallAlive then
 			barrier.Transparency = 0
 			barrier.CanCollide = true
 			barrier.CanQuery = true
-			barrier.Color = WOOD:Lerp(Color3.fromRGB(150, 40, 30), 1 - fraction)
+			barrier.Color = State.fortColor:Lerp(RED, (1 - fraction) * 0.75)
 		else
 			barrier.Transparency = 1
 			barrier.CanCollide = false
 			barrier.CanQuery = false
 		end
 	end
+end
+
+local function applyFortVisuals()
+	local tier = FORT_TIERS[State.fortTier]
+	State.wallMaxHP = tier.hp
+	State.fortColor = tier.color
+
+	local specs = {
+		{ size = Vector3.new(116, tier.height, 2), position = Vector3.new(0, tier.height * 0.5, -35) },
+		{ size = Vector3.new(2, tier.height, 42), position = Vector3.new(-58, tier.height * 0.5, -56) },
+		{ size = Vector3.new(2, tier.height, 42), position = Vector3.new(58, tier.height * 0.5, -56) },
+	}
+	for index, barrier in ipairs(State.barriers) do
+		local spec = specs[index]
+		if spec then
+			barrier.Size = spec.size
+			barrier.CFrame = CFrame.new(spec.position)
+			barrier.Material = tier.material
+			barrier.Color = tier.color
+		end
+	end
+	refreshBarrier()
 end
 
 local function damageWall(amount)
@@ -468,6 +638,50 @@ local function popEffect(position)
 	end)
 end
 
+local function coinPopup(position, amount)
+	local anchor = newPart({
+		Name = "CoinPopup",
+		Size = Vector3.new(0.2, 0.2, 0.2),
+		CFrame = CFrame.new(position + Vector3.new(0, 2.5, 0)),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(90, 34)
+	billboard.AlwaysOnTop = true
+	billboard.StudsOffset = Vector3.new(0, 0, 0)
+	billboard.Parent = anchor
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = GOLD
+	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	label.TextStrokeTransparency = 0.2
+	label.Text = "+" .. amount
+	label.Parent = billboard
+
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 22
+	limit.Parent = label
+
+	TweenService:Create(billboard, TweenInfo.new(0.7), {
+		StudsOffset = Vector3.new(0, 4, 0),
+	}):Play()
+	TweenService:Create(label, TweenInfo.new(0.7), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+	task.delay(0.8, function()
+		anchor:Destroy()
+	end)
+end
+
 local function killZombie(zombie, player)
 	if zombie.dead then
 		return
@@ -483,6 +697,7 @@ local function killZombie(zombie, player)
 		if stats then
 			stats.Coins.Value += CONFIG.coinsPerKill
 			stats.Kills.Value += 1
+			coinPopup(position, CONFIG.coinsPerKill)
 		end
 	end
 end
@@ -550,8 +765,18 @@ local function nearestBarrierPoint(position)
 end
 
 ----------------------------------------------------------------
--- THE RIFLE
+-- GUNS
 ----------------------------------------------------------------
+local function spreadDirection(direction, amount)
+	if amount <= 0 then
+		return direction
+	end
+	local x = (math.random() * 2 - 1) * amount
+	local y = (math.random() * 2 - 1) * amount
+	local base = CFrame.lookAt(Vector3.zero, direction)
+	return (base * CFrame.Angles(x, y, 0)).LookVector
+end
+
 local function fireTracer(from, to)
 	local distance = (to - from).Magnitude
 	if distance < 0.2 then
@@ -574,27 +799,38 @@ local function fireTracer(from, to)
 	end)
 end
 
-local function giveGun(player, character)
-	if character:FindFirstChild("Rifle") then
+local function equipWeapon(player, weaponId)
+	local weapon = WEAPON_BY_ID[weaponId] or WEAPON_BY_ID.pistol
+	local character = player.Character
+	if not character then
 		return
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		humanoid = character:WaitForChild("Humanoid", 5)
-	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
 
+	local existing = character:FindFirstChild("Gun")
+	if existing then
+		existing:Destroy()
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack then
+		local stale = backpack:FindFirstChild("Gun")
+		if stale then
+			stale:Destroy()
+		end
+	end
+
 	local tool = Instance.new("Tool")
-	tool.Name = "Rifle"
+	tool.Name = "Gun"
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
 
 	newPart({
 		Name = "Handle",
-		Size = Vector3.new(0.3, 0.3, 1.8),
-		Color = Color3.fromRGB(48, 50, 58),
+		Size = weapon.handleSize,
+		Color = weapon.color,
 		Material = Enum.Material.Metal,
 		CanCollide = false,
 		Massless = true,
@@ -602,13 +838,15 @@ local function giveGun(player, character)
 		CastShadow = true,
 	}, tool)
 
-	local backpack = player:FindFirstChildOfClass("Backpack")
 	if backpack then
 		tool.Parent = backpack
 		if humanoid.Health > 0 then
 			pcall(function()
 				humanoid:EquipTool(tool)
 			end)
+			if tool.Parent ~= character then
+				tool.Parent = character
+			end
 		end
 	else
 		tool.Parent = character
@@ -620,7 +858,7 @@ local function shoot(player, aimPoint)
 		return
 	end
 	local character = player.Character
-	if not character or not character:FindFirstChild("Rifle") then
+	if not character or not character:FindFirstChild("Gun") then
 		return
 	end
 	local head = character:FindFirstChild("Head")
@@ -629,8 +867,12 @@ local function shoot(player, aimPoint)
 		return
 	end
 
+	local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+	local fireLevel = State.fireLevel[player] or 0
+	local cooldown = math.max(CONFIG.minCooldown, weapon.cooldown * (1 - CONFIG.firePerLevel * fireLevel))
+
 	local now = os.clock()
-	if now - (State.shotCooldown[player] or 0) < cooldownFor(player) then
+	if now - (State.shotCooldown[player] or 0) < cooldown then
 		return
 	end
 
@@ -640,119 +882,162 @@ local function shoot(player, aimPoint)
 	end
 
 	State.shotCooldown[player] = now
-	local direction = offset.Unit
+	local baseDirection = offset.Unit
+	local damage = weapon.damage * (1 + CONFIG.damagePerLevel * (State.damageLevel[player] or 0))
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 
-	local result = workspace:Raycast(head.Position, direction * CONFIG.gunRange, params)
-	local hitPosition = result and result.Position or (head.Position + direction * CONFIG.gunRange)
+	for pellet = 1, weapon.pellets do
+		local direction = spreadDirection(baseDirection, weapon.spread)
+		local result = workspace:Raycast(head.Position, direction * CONFIG.gunRange, params)
+		local hitPosition = result and result.Position or (head.Position + direction * CONFIG.gunRange)
 
-	if result then
-		local model = result.Instance:FindFirstAncestorOfClass("Model")
-		local zombie = model and State.zombieByModel[model]
-		if zombie and not zombie.dead then
-			local damage = CONFIG.baseDamage + (State.damageLevel[player] or 0) * 6
-			damageZombie(zombie, damage, player)
+		if result then
+			local model = result.Instance:FindFirstAncestorOfClass("Model")
+			local zombie = model and State.zombieByModel[model]
+			if zombie and not zombie.dead then
+				damageZombie(zombie, damage, player)
+			end
+		end
+
+		if pellet <= 3 then
+			fireTracer(head.Position + direction * 2, hitPosition)
 		end
 	end
-
-	fireTracer(head.Position + direction * 2, hitPosition)
 end
 
 ----------------------------------------------------------------
--- UPGRADE PADS
+-- TURRETS
 ----------------------------------------------------------------
-local SHOP_ITEMS = {
-	repair = {
-		name = "REPAIR WALL",
-		blurb = "+" .. CONFIG.wallRepairAmount .. " HP - rebuilds if broken",
-		cost = CONFIG.repairCost,
-		color = Color3.fromRGB(70, 190, 100),
-	},
-	damage = {
-		name = "DAMAGE +6",
-		blurb = "More damage per shot",
-		cost = CONFIG.damageCost,
-		color = Color3.fromRGB(220, 85, 60),
-	},
-	fire = {
-		name = "FIRE RATE",
-		blurb = "Shoot faster",
-		cost = CONFIG.fireCost,
-		color = Color3.fromRGB(230, 170, 50),
-	},
-	health = {
-		name = "MAX HEALTH +25",
-		blurb = "Heals you on purchase",
-		cost = CONFIG.healthCost,
-		color = Color3.fromRGB(80, 145, 225),
-	},
-}
+local function buildTurret(position, owner)
+	local base = newPart({
+		Name = "TurretBase",
+		Size = Vector3.new(2.8, 3.2, 2.8),
+		CFrame = CFrame.new(position.X, 1.6, position.Z),
+		Color = Color3.fromRGB(52, 56, 64),
+		Material = Enum.Material.CorrodedMetal,
+		CanCollide = true,
+	}, workspace)
 
-local function notify(player, text)
-	showMessage(player, text, 1.6)
+	local headPosition = Vector3.new(position.X, 4.1, position.Z)
+	local head = newPart({
+		Name = "TurretHead",
+		Size = Vector3.new(2.1, 1.5, 2.1),
+		CFrame = CFrame.new(headPosition),
+		Color = Color3.fromRGB(150, 158, 170),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	}, workspace)
+
+	local barrel = newPart({
+		Name = "TurretBarrel",
+		Size = Vector3.new(0.38, 0.38, 2.6),
+		CFrame = CFrame.new(headPosition),
+		Color = Color3.fromRGB(30, 32, 38),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	}, workspace)
+
+	local statusLight = newPart({
+		Name = "TurretLight",
+		Size = Vector3.new(0.5, 0.5, 0.5),
+		CFrame = CFrame.new(headPosition + Vector3.new(0, 1.1, 0)),
+		Color = Color3.fromRGB(255, 90, 60),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	return {
+		owner = owner,
+		base = base,
+		head = head,
+		barrel = barrel,
+		light = statusLight,
+		headPosition = headPosition,
+		lastDir = Vector3.new(0, 0, -1),
+		angle = 0,
+		lastShot = 0,
+		retargetAt = 0,
+		target = nil,
+	}
 end
 
-local function purchase(player, key)
-	local stats = getStats(player)
-	if not stats then
+local function refreshFortSign()
+	local sign = State.fortSign
+	if not sign then
 		return
 	end
-	local now = os.clock()
-	if (State.buyCooldown[player] or 0) > now then
-		return
+	local tier = FORT_TIERS[State.fortTier]
+	local nextTier = FORT_TIERS[State.fortTier + 1]
+	if nextTier then
+		sign.title.Text = "FORTIFY: " .. nextTier.name
+		sign.price.Text = nextTier.upgradeCost .. " COINS"
+		sign.blurb.Text = "Wall HP " .. tier.hp .. " -> " .. nextTier.hp
+	else
+		sign.title.Text = tier.name
+		sign.price.Text = "MAX TIER"
+		sign.blurb.Text = "Fort fully upgraded"
 	end
-	State.buyCooldown[player] = now + 0.4
+end
 
-	local item = SHOP_ITEMS[key]
-	if not item then
+local function refreshTurretSign()
+	local sign = State.turretSign
+	if not sign then
 		return
 	end
-	if stats.Coins.Value < item.cost then
-		notify(player, "NEED " .. item.cost .. " COINS")
-		return
+	if #State.turrets < #TURRET_SLOTS then
+		sign.title.Text = "BUILD TURRET"
+		sign.price.Text = CONFIG.turretCost .. " COINS"
+		sign.blurb.Text = "Auto-gun  (" .. #State.turrets .. "/" .. #TURRET_SLOTS .. " built)"
+	elseif State.turretLevel < CONFIG.maxTurretLevel then
+		sign.title.Text = "UPGRADE TURRETS"
+		sign.price.Text = CONFIG.turretUpgradeCost .. " COINS"
+		sign.blurb.Text = "Turret level " .. State.turretLevel .. " -> " .. (State.turretLevel + 1)
+	else
+		sign.title.Text = "TURRETS MAXED"
+		sign.price.Text = "MAX LEVEL"
+		sign.blurb.Text = "Every turret is fully upgraded"
 	end
+end
 
-	if key == "damage" and (State.damageLevel[player] or 0) >= CONFIG.maxDamageLevel then
+----------------------------------------------------------------
+-- PURCHASES
+----------------------------------------------------------------
+local function buyDamage(player)
+	local level = State.damageLevel[player] or 0
+	if level >= CONFIG.maxDamageLevel then
 		notify(player, "DAMAGE IS MAXED")
 		return
 	end
-	if key == "fire" and (State.fireLevel[player] or 0) >= CONFIG.maxFireLevel then
+	if tryCharge(player, CONFIG.damageCost) then
+		State.damageLevel[player] = level + 1
+		notify(player, "DAMAGE +12%  (LEVEL " .. (level + 1) .. ")")
+	end
+end
+
+local function buyFire(player)
+	local level = State.fireLevel[player] or 0
+	if level >= CONFIG.maxFireLevel then
 		notify(player, "FIRE RATE IS MAXED")
 		return
 	end
-	if key == "health" and (State.hpLevel[player] or 0) >= CONFIG.maxHealthLevel then
+	if tryCharge(player, CONFIG.fireCost) then
+		State.fireLevel[player] = level + 1
+		notify(player, "FIRE RATE UP  (LEVEL " .. (level + 1) .. ")")
+	end
+end
+
+local function buyHealth(player)
+	local level = State.hpLevel[player] or 0
+	if level >= CONFIG.maxHealthLevel then
 		notify(player, "HEALTH IS MAXED")
 		return
 	end
-	if key == "repair" and State.wallAlive and State.wallHP >= CONFIG.wallMaxHP then
-		notify(player, "WALL IS ALREADY FULL")
-		return
-	end
-
-	stats.Coins.Value -= item.cost
-
-	if key == "repair" then
-		if not State.wallAlive then
-			State.wallAlive = true
-			State.wallHP = CONFIG.wallMaxHP
-			refreshBarrier()
-			announce("WALL REBUILT")
-		else
-			State.wallHP = math.min(CONFIG.wallMaxHP, State.wallHP + CONFIG.wallRepairAmount)
-			refreshBarrier()
-			notify(player, "WALL REPAIRED")
-		end
-	elseif key == "damage" then
-		State.damageLevel[player] = (State.damageLevel[player] or 0) + 1
-		notify(player, "DAMAGE LEVEL " .. (State.damageLevel[player] + 1))
-	elseif key == "fire" then
-		State.fireLevel[player] = (State.fireLevel[player] or 0) + 1
-		notify(player, "FIRE RATE LEVEL " .. (State.fireLevel[player] + 1))
-	elseif key == "health" then
-		State.hpLevel[player] = (State.hpLevel[player] or 0) + 1
+	if tryCharge(player, CONFIG.healthCost) then
+		State.hpLevel[player] = level + 1
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
@@ -763,13 +1048,97 @@ local function purchase(player, key)
 	end
 end
 
-local function makeShopPad(key, position)
-	local item = SHOP_ITEMS[key]
+local function buyRepair(player)
+	if State.wallAlive and State.wallHP >= State.wallMaxHP then
+		notify(player, "WALL IS ALREADY FULL")
+		return
+	end
+	if tryCharge(player, CONFIG.repairCost) then
+		if not State.wallAlive then
+			State.wallAlive = true
+			State.wallHP = State.wallMaxHP
+			refreshBarrier()
+			announce("WALL REBUILT")
+		else
+			State.wallHP = math.min(State.wallMaxHP, State.wallHP + CONFIG.wallRepairAmount * State.fortTier)
+			refreshBarrier()
+			notify(player, "WALL REPAIRED")
+		end
+	end
+end
+
+local function buyWeapon(player, weaponId)
+	local weapon = WEAPON_BY_ID[weaponId]
+	if not weapon then
+		return
+	end
+	State.owned[player] = State.owned[player] or {}
+
+	if State.owned[player][weaponId] then
+		State.weapon[player] = weaponId
+		equipWeapon(player, weaponId)
+		notify(player, weapon.name .. " EQUIPPED")
+		return
+	end
+
+	if tryCharge(player, weapon.cost) then
+		State.owned[player][weaponId] = true
+		State.weapon[player] = weaponId
+		equipWeapon(player, weaponId)
+		notify(player, weapon.name .. " UNLOCKED")
+	end
+end
+
+local function buyTurret(player)
+	if #State.turrets < #TURRET_SLOTS then
+		if tryCharge(player, CONFIG.turretCost) then
+			local slot = TURRET_SLOTS[#State.turrets + 1]
+			local turret = buildTurret(slot, player)
+			table.insert(State.turrets, turret)
+			refreshTurretSign()
+			notify(player, "TURRET BUILT")
+			announce("A TURRET IS ONLINE")
+		end
+		return
+	end
+
+	if State.turretLevel < CONFIG.maxTurretLevel then
+		if tryCharge(player, CONFIG.turretUpgradeCost) then
+			State.turretLevel += 1
+			refreshTurretSign()
+			notify(player, "TURRETS UPGRADED TO LEVEL " .. State.turretLevel)
+		end
+		return
+	end
+
+	notify(player, "TURRETS ARE MAXED")
+end
+
+local function upgradeFort(player)
+	local nextTier = FORT_TIERS[State.fortTier + 1]
+	if not nextTier then
+		notify(player, "FORT IS MAXED")
+		return
+	end
+	if tryCharge(player, nextTier.upgradeCost) then
+		State.fortTier += 1
+		State.wallAlive = true
+		State.wallHP = nextTier.hp
+		applyFortVisuals()
+		refreshFortSign()
+		announce("FORT UPGRADED TO " .. nextTier.name)
+	end
+end
+
+----------------------------------------------------------------
+-- SHOP PADS
+----------------------------------------------------------------
+local function makePad(position, color, onBuy)
 	local pad = newPart({
-		Name = "Shop_" .. key,
+		Name = "ShopPad",
 		Size = Vector3.new(7, 0.6, 7),
 		CFrame = CFrame.new(position),
-		Color = item.color,
+		Color = color,
 		Material = Enum.Material.Neon,
 		Transparency = 0.1,
 		CanCollide = true,
@@ -780,7 +1149,7 @@ local function makeShopPad(key, position)
 	billboard.Size = UDim2.fromOffset(210, 100)
 	billboard.StudsOffset = Vector3.new(0, 3.4, 0)
 	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 80
+	billboard.MaxDistance = 90
 	billboard.Parent = pad
 
 	local frame = Instance.new("Frame")
@@ -794,18 +1163,18 @@ local function makeShopPad(key, position)
 	corner.Parent = frame
 
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = item.color
+	stroke.Color = color
 	stroke.Thickness = 2
 	stroke.Parent = frame
 
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, -12, 0.46, 0)
+	title.Size = UDim2.new(1, -12, 0.44, 0)
 	title.Position = UDim2.fromOffset(6, 6)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(255, 255, 255)
-	title.Text = item.name
+	title.Text = ""
 	title.Parent = frame
 	local titleLimit = Instance.new("UITextSizeConstraint")
 	titleLimit.MaxTextSize = 22
@@ -813,25 +1182,25 @@ local function makeShopPad(key, position)
 
 	local price = Instance.new("TextLabel")
 	price.Size = UDim2.new(1, -12, 0.28, 0)
-	price.Position = UDim2.new(0, 6, 0.44, 0)
+	price.Position = UDim2.new(0, 6, 0.43, 0)
 	price.BackgroundTransparency = 1
 	price.Font = Enum.Font.GothamBlack
 	price.TextScaled = true
 	price.TextColor3 = GOLD
-	price.Text = item.cost .. " COINS"
+	price.Text = ""
 	price.Parent = frame
 	local priceLimit = Instance.new("UITextSizeConstraint")
 	priceLimit.MaxTextSize = 20
 	priceLimit.Parent = price
 
 	local blurb = Instance.new("TextLabel")
-	blurb.Size = UDim2.new(1, -12, 0.22, 0)
+	blurb.Size = UDim2.new(1, -12, 0.24, 0)
 	blurb.Position = UDim2.new(0, 6, 0.72, 0)
 	blurb.BackgroundTransparency = 1
 	blurb.Font = Enum.Font.Gotham
 	blurb.TextScaled = true
 	blurb.TextColor3 = Color3.fromRGB(180, 186, 198)
-	blurb.Text = item.blurb
+	blurb.Text = ""
 	blurb.Parent = frame
 	local blurbLimit = Instance.new("UITextSizeConstraint")
 	blurbLimit.MaxTextSize = 13
@@ -840,9 +1209,14 @@ local function makeShopPad(key, position)
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 18
 	click.Parent = pad
-	click.MouseClick:Connect(function(player)
-		purchase(player, key)
-	end)
+	click.MouseClick:Connect(onBuy)
+
+	return {
+		pad = pad,
+		title = title,
+		price = price,
+		blurb = blurb,
+	}
 end
 
 ----------------------------------------------------------------
@@ -908,8 +1282,8 @@ local function buildWorld()
 			Name = "Barrier",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = WOOD,
-			Material = Enum.Material.WoodPlanks,
+			Color = State.fortColor,
+			Material = FORT_TIERS[1].material,
 			CanCollide = true,
 		}, workspace)
 		table.insert(State.barriers, barrier)
@@ -992,7 +1366,7 @@ local function buildWorld()
 	}
 	for _, spot in ipairs(treeSpots) do
 		local height = math.random(9, 15)
-		local tree = newPart({
+		newPart({
 			Name = "DeadTree",
 			Size = Vector3.new(1.1, height, 1.1),
 			CFrame = CFrame.new(spot.X, height * 0.5, spot.Z)
@@ -1012,7 +1386,6 @@ local function buildWorld()
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
-		tree.CanQuery = false
 	end
 
 	local rockSpots = {
@@ -1048,11 +1421,14 @@ end
 -- PLAYERS
 ----------------------------------------------------------------
 local function onCharacterAdded(player, character)
-	local humanoid = character:WaitForChild("Humanoid")
-	local bonus = (State.hpLevel[player] or 0) * 25
-	humanoid.MaxHealth = 100 + bonus
-	humanoid.Health = 100 + bonus
-	giveGun(player, character)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid then
+		local bonus = (State.hpLevel[player] or 0) * 25
+		humanoid.MaxHealth = 100 + bonus
+		humanoid.Health = 100 + bonus
+	end
+	State.weapon[player] = State.weapon[player] or "pistol"
+	equipWeapon(player, State.weapon[player])
 end
 
 local function setupPlayer(player)
@@ -1132,7 +1508,7 @@ local function startWaves()
 			end
 		end
 
-		State.wallHP = math.min(CONFIG.wallMaxHP, State.wallHP + CONFIG.wallRepairPerWave)
+		State.wallHP = math.min(State.wallMaxHP, State.wallHP + CONFIG.wallRepairPerWave)
 		refreshBarrier()
 		State.phase = "cleared"
 		announce("WAVE " .. State.wave .. " CLEARED  -  +" .. bonus .. " COINS")
@@ -1146,10 +1522,59 @@ end
 ----------------------------------------------------------------
 buildWorld()
 
-makeShopPad("repair", Vector3.new(-27, 0.3, -84))
-makeShopPad("damage", Vector3.new(-9, 0.3, -84))
-makeShopPad("fire", Vector3.new(9, 0.3, -84))
-makeShopPad("health", Vector3.new(27, 0.3, -84))
+local damagePad = makePad(Vector3.new(-30, 0.3, -94), Color3.fromRGB(220, 85, 60), buyDamage)
+damagePad.title.Text = "DAMAGE +12%"
+damagePad.price.Text = CONFIG.damageCost .. " COINS"
+damagePad.blurb.Text = "Level " .. CONFIG.maxDamageLevel .. " max"
+
+local firePad = makePad(Vector3.new(-10, 0.3, -94), Color3.fromRGB(230, 170, 50), buyFire)
+firePad.title.Text = "FIRE RATE"
+firePad.price.Text = CONFIG.fireCost .. " COINS"
+firePad.blurb.Text = "Shoot 4% faster per level"
+
+local healthPad = makePad(Vector3.new(10, 0.3, -94), Color3.fromRGB(80, 145, 225), buyHealth)
+healthPad.title.Text = "MAX HEALTH +25"
+healthPad.price.Text = CONFIG.healthCost .. " COINS"
+healthPad.blurb.Text = "Heals you too"
+
+local repairPad = makePad(Vector3.new(30, 0.3, -94), Color3.fromRGB(70, 190, 100), buyRepair)
+repairPad.title.Text = "REPAIR WALL"
+repairPad.price.Text = CONFIG.repairCost .. " COINS"
+repairPad.blurb.Text = "Rebuilds if destroyed"
+
+local smgPad = makePad(Vector3.new(-36, 0.3, -80), Color3.fromRGB(90, 205, 210), function(player)
+	buyWeapon(player, "smg")
+end)
+smgPad.title.Text = "SMG"
+smgPad.price.Text = WEAPON_BY_ID.smg.cost .. " COINS"
+smgPad.blurb.Text = "Fast, low damage"
+
+local riflePad = makePad(Vector3.new(-12, 0.3, -80), Color3.fromRGB(150, 130, 240), function(player)
+	buyWeapon(player, "rifle")
+end)
+riflePad.title.Text = "BATTLE RIFLE"
+riflePad.price.Text = WEAPON_BY_ID.rifle.cost .. " COINS"
+riflePad.blurb.Text = "Hard hits, medium speed"
+
+local shotgunPad = makePad(Vector3.new(12, 0.3, -80), Color3.fromRGB(240, 130, 90), function(player)
+	buyWeapon(player, "shotgun")
+end)
+shotgunPad.title.Text = "SHOTGUN"
+shotgunPad.price.Text = WEAPON_BY_ID.shotgun.cost .. " COINS"
+shotgunPad.blurb.Text = "8 pellets per blast"
+
+local minigunPad = makePad(Vector3.new(36, 0.3, -80), Color3.fromRGB(230, 90, 140), function(player)
+	buyWeapon(player, "minigun")
+end)
+minigunPad.title.Text = "MINIGUN"
+minigunPad.price.Text = WEAPON_BY_ID.minigun.cost .. " COINS"
+minigunPad.blurb.Text = "Endgame bullet hose"
+
+State.fortSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(150, 150, 160), upgradeFort)
+refreshFortSign()
+
+State.turretSign = makePad(Vector3.new(48, 0.3, -88), Color3.fromRGB(255, 120, 80), buyTurret)
+refreshTurretSign()
 
 local shootEvent = Instance.new("RemoteEvent")
 shootEvent.Name = "Shoot"
@@ -1168,6 +1593,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.fireLevel[player] = nil
 	State.hpLevel[player] = nil
 	State.buyCooldown[player] = nil
+	State.owned[player] = nil
+	State.weapon[player] = nil
 end)
 
 task.spawn(function()
@@ -1186,6 +1613,56 @@ RunService.Heartbeat:Connect(function(delta)
 		light.Brightness = 2.4 + math.noise(now * 2.5) * 0.6
 	end
 
+	-- turrets
+	for _, turret in ipairs(State.turrets) do
+		if now >= turret.retargetAt then
+			turret.retargetAt = now + 0.15
+			local best = nil
+			local bestDistance = nil
+			for _, zombie in ipairs(State.zombies) do
+				if not zombie.dead then
+					local zombiePosition = zombie.model:GetPivot().Position
+					local distance = (zombiePosition - turret.headPosition).Magnitude
+					if distance < CONFIG.turretRange and (not bestDistance or distance < bestDistance) then
+						best = zombie
+						bestDistance = distance
+					end
+				end
+			end
+			turret.target = best
+		end
+
+		local target = turret.target
+		local direction
+		if target and not target.dead then
+			local zombiePosition = target.model:GetPivot().Position
+			local flat = Vector3.new(
+				zombiePosition.X - turret.headPosition.X,
+				0,
+				zombiePosition.Z - turret.headPosition.Z
+			)
+			if flat.Magnitude > 0.1 then
+				direction = flat.Unit
+			end
+			if now - turret.lastShot > CONFIG.turretCooldown then
+				turret.lastShot = now
+				local damage = CONFIG.turretBaseDamage + (State.turretLevel - 1) * CONFIG.turretDamagePerLevel
+				damageZombie(target, damage, turret.owner)
+				fireTracer(turret.headPosition + (direction or turret.lastDir) * 2.4, zombiePosition)
+			end
+		end
+
+		if not direction then
+			turret.angle += delta * 0.7
+			direction = Vector3.new(math.cos(turret.angle), 0, math.sin(turret.angle))
+		end
+		turret.lastDir = direction
+		turret.head.CFrame = CFrame.lookAt(turret.headPosition, turret.headPosition + direction)
+		local barrelPosition = turret.headPosition + direction * 1.3
+		turret.barrel.CFrame = CFrame.lookAt(barrelPosition, barrelPosition + direction)
+	end
+
+	-- zombie movement / attacks
 	for index = #State.zombies, 1, -1 do
 		local zombie = State.zombies[index]
 		if zombie.dead then
