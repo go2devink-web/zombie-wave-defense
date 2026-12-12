@@ -229,6 +229,20 @@ Coins are for **fort defenses, personal upgrades and lobby skin spins** — neve
 
 Lobby **SKIN SPIN** costs **500 coins**. The **SKIN LOCKER** is free.
 
+## Leaderboards
+
+Two live top-5 boards sit on the left side of the screen:
+
+| Board | Ranks players by |
+|---|---|
+| **MOST COINS** | current coin balance |
+| **LONGEST SURVIVAL** | best uninterrupted survival streak this session |
+
+- Both refresh every second.
+- The normal Roblox player list also shows a **Best Survival** column next to Coins.
+- Best survival is your longest streak, so dying doesn't erase it — only being overtaken does.
+- Leaderboards show players currently in the server (no DataStore yet).
+
 ## Tips that actually work
 
 1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.

@@ -271,6 +271,7 @@ local State = {
 	pendingRespawns = {},
 	hordePopulated = {},
 	survivalStart = {},
+	bestSurvival = {},
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -528,6 +529,67 @@ local function makeHUD(player)
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
 	hint.Text = "Q SWAP GUN  -  HOLD CLICK / TAP TO FIRE"
 
+	local board = Instance.new("Frame")
+	board.Name = "Leaderboards"
+	board.Position = UDim2.fromScale(0.015, 0.2)
+	board.Size = UDim2.fromScale(0.24, 0.38)
+	board.BackgroundTransparency = 1
+	board.Parent = gui
+
+	local function makeBoardPanel(topScale, title, accent)
+		local panel = Instance.new("Frame")
+		panel.Position = UDim2.fromScale(0, topScale)
+		panel.Size = UDim2.fromScale(1, 0.49)
+		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+		panel.BackgroundTransparency = 0.38
+		panel.BorderSizePixel = 0
+		panel.Parent = board
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = panel
+
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 8)
+		padding.PaddingRight = UDim.new(0, 8)
+		padding.PaddingTop = UDim.new(0, 4)
+		padding.PaddingBottom = UDim.new(0, 4)
+		padding.Parent = panel
+
+		local header = Instance.new("TextLabel")
+		header.Size = UDim2.new(1, 0, 0.18, 0)
+		header.BackgroundTransparency = 1
+		header.Font = Enum.Font.GothamBlack
+		header.TextScaled = true
+		header.TextXAlignment = Enum.TextXAlignment.Left
+		header.TextColor3 = accent
+		header.Text = title
+		header.Parent = panel
+		local headerLimit = Instance.new("UITextSizeConstraint")
+		headerLimit.MaxTextSize = 15
+		headerLimit.Parent = header
+
+		local body = Instance.new("TextLabel")
+		body.Size = UDim2.new(1, 0, 0.78, 0)
+		body.Position = UDim2.fromScale(0, 0.2)
+		body.BackgroundTransparency = 1
+		body.Font = Enum.Font.Gotham
+		body.TextScaled = true
+		body.TextXAlignment = Enum.TextXAlignment.Left
+		body.TextYAlignment = Enum.TextYAlignment.Top
+		body.TextColor3 = Color3.fromRGB(235, 238, 245)
+		body.Text = "Waiting for players..."
+		body.Parent = panel
+		local bodyLimit = Instance.new("UITextSizeConstraint")
+		bodyLimit.MaxTextSize = 13
+		bodyLimit.Parent = body
+
+		return body
+	end
+
+	local coinsBoard = makeBoardPanel(0, "MOST COINS", GOLD)
+	local timeBoard = makeBoardPanel(0.51, "LONGEST SURVIVAL", GREEN)
+
 	State.hud[player] = {
 		gui = gui,
 		wave = wave,
@@ -539,6 +601,8 @@ local function makeHUD(player)
 		weapon = weaponLabel,
 		skin = skinLabel,
 		stowed = stowedLabel,
+		coinsBoard = coinsBoard,
+		timeBoard = timeBoard,
 		message = message,
 		messageToken = 0,
 	}
@@ -644,6 +708,93 @@ local function updateHUD()
 			else
 				hud.hp.Text = "HP --"
 			end
+		end
+	end
+end
+
+local function formatDuration(seconds)
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+local function updateLeaderboards()
+	local entries = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local stats = getStats(player)
+		local coins = stats and stats.Coins.Value or 0
+		local best = State.bestSurvival[player] or 0
+		local startedAt = State.survivalStart[player]
+		if startedAt then
+			best = math.max(best, os.clock() - startedAt)
+			State.bestSurvival[player] = best
+		end
+
+		local survivalStat = stats and stats:FindFirstChild("Best Survival")
+		if survivalStat then
+			survivalStat.Value = formatDuration(best)
+		end
+
+		table.insert(entries, {
+			player = player,
+			name = player.DisplayName,
+			coins = coins,
+			best = best,
+		})
+	end
+
+	local coinSorted = {}
+	local timeSorted = {}
+	for _, entry in ipairs(entries) do
+		table.insert(coinSorted, entry)
+		table.insert(timeSorted, entry)
+	end
+
+	table.sort(coinSorted, function(a, b)
+		if a.coins == b.coins then
+			return a.best > b.best
+		end
+		return a.coins > b.coins
+	end)
+	table.sort(timeSorted, function(a, b)
+		if a.best == b.best then
+			return a.coins > b.coins
+		end
+		return a.best > b.best
+	end)
+
+	local coinLines = {}
+	for index = 1, math.min(5, #coinSorted) do
+		local entry = coinSorted[index]
+		local name = entry.name
+		if #name > 13 then
+			name = string.sub(name, 1, 12) .. "..."
+		end
+		coinLines[#coinLines + 1] = string.format("%d. %s  %d", index, name, math.floor(entry.coins))
+	end
+	if #coinLines == 0 then
+		coinLines[1] = "No players yet"
+	end
+
+	local timeLines = {}
+	for index = 1, math.min(5, #timeSorted) do
+		local entry = timeSorted[index]
+		local name = entry.name
+		if #name > 13 then
+			name = string.sub(name, 1, 12) .. "..."
+		end
+		timeLines[#timeLines + 1] = string.format("%d. %s  %s", index, name, formatDuration(entry.best))
+	end
+	if #timeLines == 0 then
+		timeLines[1] = "No survivors yet"
+	end
+
+	local coinText = table.concat(coinLines, "\n")
+	local timeText = table.concat(timeLines, "\n")
+	for _, player in ipairs(Players:GetPlayers()) do
+		local hud = State.hud[player]
+		if hud and hud.coinsBoard then
+			hud.coinsBoard.Text = coinText
+			hud.timeBoard.Text = timeText
 		end
 	end
 end
@@ -4414,6 +4565,12 @@ local function onCharacterAdded(player, character)
 		humanoid.MaxHealth = 100 + bonus
 		humanoid.Health = 100 + bonus
 		humanoid.Died:Connect(function()
+			if State.survivalStart[player] then
+				State.bestSurvival[player] = math.max(
+					State.bestSurvival[player] or 0,
+					os.clock() - State.survivalStart[player]
+				)
+			end
 			State.survivalStart[player] = nil
 			if State.lobbySpawn then
 				player.RespawnLocation = State.lobbySpawn
@@ -4457,7 +4614,13 @@ local function setupPlayer(player)
 	kills.Value = 0
 	kills.Parent = leaderstats
 
+	local bestSurvival = Instance.new("StringValue")
+	bestSurvival.Name = "Best Survival"
+	bestSurvival.Value = "0:00"
+	bestSurvival.Parent = leaderstats
+
 	leaderstats.Parent = player
+	State.bestSurvival[player] = 0
 
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	if State.baseSpawn then
@@ -4716,12 +4879,20 @@ Players.PlayerRemoving:Connect(function(player)
 	State.skin[player] = nil
 	State.ownedSkins[player] = nil
 	State.survivalStart[player] = nil
+	State.bestSurvival[player] = nil
 end)
 
 task.spawn(function()
 	while true do
 		updateHUD()
 		task.wait(0.2)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(1)
+		updateLeaderboards()
 	end
 end)
 

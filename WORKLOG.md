@@ -490,3 +490,24 @@ Removed the 100-zombie cap and tied the horde to how long players survive.
 - Server + client compile; analyzer clean; place rebuilt, XML validated.
 - Needs a playtest: pick up a third gun, confirm the worst drops as a clickable
   pickup; press Q to swap; respawn and confirm the two-gun loadout persists.
+
+## 2026-12-12 — Coin and survival leaderboards (v15)
+
+Added two live top-5 leaderboards and a native survival stat.
+
+- On-screen left panel with **MOST COINS** (current balance) and **LONGEST
+  SURVIVAL** (best uninterrupted streak this session), refreshed every second.
+- Added `State.bestSurvival`; active streaks are folded into the best value every
+  update, and finalized in the Humanoid.Died handler.
+- Added a `Best Survival` StringValue to leaderstats (`m:ss`), so the normal
+  Roblox player list shows Coins, Kills and Best Survival.
+- Survival leaderboard uses DisplayName, truncates long names, breaks ties by
+  coins; coin board breaks ties by best survival.
+- HUD panels are top 5 and update for every player; leaving players disappear.
+- Leaderboard values are session-only (no DataStore).
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt (157 KB), XML validated.
+- Needs a multiplayer check: two players with different coin balances and
+  survival streaks should rank correctly on both boards and in the player list.
