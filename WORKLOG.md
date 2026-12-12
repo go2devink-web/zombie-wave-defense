@@ -266,3 +266,30 @@ gun-shop types.
 - Place rebuilt (107 KB) and XML validated (2 scripts).
 - Not playtested in Studio yet — focus the first test on building entrances,
   the two-story ladder, and loot pickups in the new interiors.
+
+## 2026-12-12 — Random town every server (v7)
+
+The map layout is now different on every server start.
+
+- Seeded `math.random` at boot and converted the 15 extra buildings (5 house
+  types, 5 shops, 5 new gun shops) into placement functions that search for a
+  free spot each run. Same content, new locations every session.
+- Placement rules keep buildings clear of: the fort and wire, all nine fixed
+  landmarks (+8 studs), the lake, graveyard, checkpoint, gas canopy, map sign,
+  the original dirt paths, the main road, the crossroad, the map edge and every
+  zombie spawn point. 9-stud gaps between random buildings.
+- Fallback lots (the old fixed positions) if a search ever fails.
+- Trees, bushes and rocks now scatter randomly too, avoiding roads, buildings,
+  the lake, paths and each other.
+- Zombies now steer around buildings (five candidate headings per step) instead
+  of clipping through walls. Players still hide inside buildings.
+- Map sign now says the layout changes every server and to follow the glowing
+  signs.
+- README updated: 15 random buildings, nine fixed landmarks, nature random.
+
+**Verification**
+
+- Server compiles with the official Luau compiler; analyzer clean.
+- Place file rebuilt (112 KB), XML validated (2 scripts).
+- Needs a multi-server check: each new server should show different building
+  positions, with no overlaps and every building reachable.

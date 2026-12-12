@@ -1,6 +1,6 @@
 # Zombie Wave Defense
 
-A Roblox co-op shooter with a **giant open looting map**. Defend the fort from endless zombie waves, then run out between waves to loot the town: a diner, abandoned houses, a gun shop, a gas station, a church, a warehouse and a military checkpoint.
+A Roblox co-op shooter with a **giant open looting map that is rebuilt in new places every server**. Defend the fort from endless zombie waves, then run out between waves to loot the town: a diner, abandoned houses, gun shops, a gas station, a church, a warehouse and a military checkpoint.
 
 Eat food to heal, grab a flashlight, crack cash stashes, and find free guns — including the RPG at the far checkpoint. Coins from kills still buy upgrades, wire and turrets at the fort.
 
@@ -41,39 +41,41 @@ Nothing else to install. No models or assets to import.
 | **Warehouse** | Northeast | free Minigun rack, medkit, 80-coin stash |
 | **Military Checkpoint** | Far north | **free RPG rack**, medkit, tents and sandbags |
 
-Roads connect the fort to the town, with streetlights, parked cars, a lake, dead trees, rocks and a lit signpost at the gate pointing at every district. Every shop and house has a large glowing sign over it.
+Roads connect the fort to the town, with streetlights, parked cars, a lake, dead trees, rocks and a lit signpost at the gate. Every shop and house has a large glowing sign over it.
 
-### 5 new house types
+**Every server rolls a new town.** The nine landmarks below stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse and checkpoint. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The layout is different every time, and the black market is never in the same place twice.
 
-| House | Where | Inside |
+### 5 house types (random spots each server)
+
+| House | Inside |
+|---|---|
+| **Abandoned Cabin** | canned food, medkit, flashlight, 40-coin stash, peaked roof |
+| **Two-Story House** | soda downstairs; medkit, soda, flashlight and 55 coins upstairs (climb the ladder) |
+| **Old Trailer** | soda, burger, 35-coin stash, wheels |
+| **Farmhouse** | canned food, medkit, flashlight, 50-coin stash, porch columns |
+| **Ruined Mansion** | medkit, flashlight, 60-coin stash, rubble and broken columns |
+
+### 5 shop types (random spots each server)
+
+| Shop | Inside |
+|---|---|
+| **Grocery Store** | 2 burgers, soda, canned food, 60-coin stash |
+| **Pharmacy** | 3 medkits, soda, 50-coin stash |
+| **Hardware Store** | canned food, soda, medkit, 2 flashlights, 55-coin stash |
+| **Liquor Store** | 4 sodas, 45-coin stash |
+| **Clothing Store** | soda, medkit, flashlight, 50-coin stash |
+
+### 5 new gun shop types (random spots each server, plus the original Gun Shop)
+
+| Shop | Guns | Extras |
 |---|---|---|
-| **Abandoned Cabin** | Southeast | canned food, medkit, flashlight, 40-coin stash, peaked roof |
-| **Two-Story House** | East | soda downstairs; medkit, soda, flashlight and 55 coins upstairs (climb the ladder) |
-| **Old Trailer** | South | soda, burger, 35-coin stash, wheels |
-| **Farmhouse** | Southwest | canned food, medkit, flashlight, 50-coin stash, porch columns |
-| **Ruined Mansion** | Far southwest | medkit, flashlight, 60-coin stash, rubble and broken columns |
+| **Police Station** | SMG, Battle Rifle | medkit, 70-coin stash |
+| **Hunting Store** | Battle Rifle, Shotgun | 50-coin stash |
+| **Military Surplus** | Shotgun, Minigun | medkit, 60-coin stash |
+| **Black Market** | **RPG** | 80-coin stash |
+| **Pawn Shop** | SMG, Shotgun | 65-coin stash |
 
-### 5 shop types
-
-| Shop | Where | Inside |
-|---|---|---|
-| **Grocery Store** | Northeast | 2 burgers, soda, canned food, 60-coin stash |
-| **Pharmacy** | Northwest | 3 medkits, soda, 50-coin stash |
-| **Hardware Store** | Southeast | canned food, soda, medkit, 2 flashlights, 55-coin stash |
-| **Liquor Store** | Southwest | 4 sodas, 45-coin stash |
-| **Clothing Store** | East | soda, medkit, flashlight, 50-coin stash |
-
-### 5 new gun shop types (plus the original Gun Shop)
-
-| Shop | Where | Guns | Extras |
-|---|---|---|---|
-| **Police Station** | West | SMG, Battle Rifle | medkit, 70-coin stash |
-| **Hunting Store** | Northeast | Battle Rifle, Shotgun | 50-coin stash |
-| **Military Surplus** | North | Shotgun, Minigun | medkit, 60-coin stash |
-| **Black Market** | Far southwest | **RPG** | 80-coin stash |
-| **Pawn Shop** | South | SMG, Shotgun | 65-coin stash |
-
-All 15 new buildings have interiors, windows, awnings or peaked roofs, a big sign over the door, and a dirt path leading to the nearest ones.
+All 15 extra buildings have interiors, windows, awnings or peaked roofs and a big sign over the door. Since they move, use the signs to navigate — there are no fixed roads to them.
 
 ## Loot guide
 
@@ -139,12 +141,13 @@ Coins are for **fort upgrades, wire, turrets and personal buffs** — never for 
 
 ## Tips that actually work
 
-1. **Loot first, defend second.** The diner and houses are close; cash and a flashlight early pay off all run.
-2. **Grab the free guns.** The gun shop's rifle and shotgun are big early upgrades.
-3. **The warehouse minigun and checkpoint RPG are worth the run** — do them in the 24s loot window or between waves while turrets hold the line.
-4. **Medkits are the best food** (+60) and the church has two.
-5. **Hide in a building** if a wave catches you far from the fort — zombies won't follow inside.
-6. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
+1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.
+2. **Loot first, defend second.** The fixed diner and houses are close; cash and a flashlight early pay off all run.
+3. **Grab the free guns.** The original gun shop's rifle and shotgun are big early upgrades.
+4. **The warehouse minigun and checkpoint RPG are worth the run** — do them in the 24s loot window or between waves while turrets hold the line.
+5. **Medkits are the best food** (+60) and the church has two.
+6. **Hide in a building** if a wave catches you far from the fort — zombies won't follow inside.
+7. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
 
 ## Tuning the game
 
@@ -154,7 +157,8 @@ Content and numbers live at the top of
 - `CONFIG` — economy, waves, zombie scaling, wire, turrets, rocket, food respawn.
 - `WEAPONS` - gun stats and looks (guns are found, not bought).
 - `FOOD_DEFS` — food names and heal amounts.
-- `buildWorld()` — every building, road, prop and loot spawn position.
+- `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
+- `buildWorld()` — roads, fixed landmarks, random placement rules, random nature and loot.
 - `TURRET_SLOTS` / `WIRE_SLOTS` — fort defense positions.
 
 Change a number, rebuild, press Play.

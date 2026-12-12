@@ -19,6 +19,9 @@ local Lighting = game:GetService("Lighting")
 Players.RespawnTime = 4
 Players.CharacterAutoLoads = true
 
+-- Different town layout on every server.
+math.randomseed(os.time())
+
 ----------------------------------------------------------------
 -- CONFIG
 ----------------------------------------------------------------
@@ -280,6 +283,11 @@ local function insideBuilding(position)
 		end
 	end
 	return false
+end
+
+local function rotateFlat(direction, angle)
+	local cos, sin = math.cos(angle), math.sin(angle)
+	return Vector3.new(direction.X * cos - direction.Z * sin, 0, direction.X * sin + direction.Z * cos)
 end
 
 local function wireMaxHP()
@@ -923,8 +931,8 @@ local function spawnZombie()
 	end
 
 	local base = State.spawnPoints[math.random(#State.spawnPoints)]
-	local spawnX = math.clamp(base.X + math.random(-18, 18), -360, 360)
-	local spawnZ = math.clamp(base.Z + math.random(-18, 18), -360, 360)
+	local spawnX = math.clamp(base.X + math.random(-10, 10), -360, 360)
+	local spawnZ = math.clamp(base.Z + math.random(-10, 10), -360, 360)
 
 	local maxHP = CONFIG.baseZombieHP + State.wave * CONFIG.zombieHPPerWave
 	local speed = math.min(CONFIG.maxZombieSpeed, CONFIG.baseZombieSpeed + State.wave * CONFIG.zombieSpeedPerWave)
@@ -2085,6 +2093,146 @@ local function addUpstairs(cx, cz, w, d, cashAmount, cashId)
 end
 
 ----------------------------------------------------------------
+-- RANDOM TOWN: 15 extra buildings that move every server
+----------------------------------------------------------------
+local function placeCabin(cx, cz)
+	buildBuilding(cx, cz, 22, 18, 7, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), { noRoof = true })
+	addGableRoof(cx, cz, 22, 18, 7, Color3.fromRGB(44, 36, 30))
+	makeSign("ABANDONED CABIN", Vector3.new(cx, 12, cz - 9), 16)
+	furnishHouse(cx, cz, 22, 18, { "beans", "medkit" }, true, 40, "cabin_cash")
+end
+
+local function placeTwoStory(cx, cz)
+	buildBuilding(cx, cz, 26, 20, 12, Color3.fromRGB(98, 98, 106), Color3.fromRGB(46, 44, 48))
+	makeSign("TWO-STORY HOUSE", Vector3.new(cx, 15, cz - 10), 16)
+	furnishHouse(cx, cz, 26, 20, { "soda" }, false, 0, nil)
+	addUpstairs(cx, cz, 26, 20, 55, "twostory_cash")
+end
+
+local function placeTrailer(cx, cz)
+	buildBuilding(cx, cz, 24, 12, 6, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76))
+	makeSign("OLD TRAILER", Vector3.new(cx, 9, cz - 6), 14)
+	furnishHouse(cx, cz, 24, 12, { "soda", "burger" }, false, 35, "trailer_cash")
+	addTrailerWheels(cx, cz, 24, 12)
+end
+
+local function placeFarmhouse(cx, cz)
+	buildBuilding(cx, cz, 32, 24, 9, Color3.fromRGB(150, 136, 112), Color3.fromRGB(60, 48, 40), { noRoof = true })
+	addGableRoof(cx, cz, 32, 24, 9, Color3.fromRGB(60, 48, 40))
+	addPorchColumns(cx, cz, 32, 24)
+	makeSign("FARMHOUSE", Vector3.new(cx, 14, cz - 12), 14)
+	furnishHouse(cx, cz, 32, 24, { "beans", "medkit" }, true, 50, "farmhouse_cash")
+end
+
+local function placeMansion(cx, cz)
+	buildBuilding(cx, cz, 40, 28, 10, Color3.fromRGB(92, 90, 96), Color3.fromRGB(40, 40, 44), { noRoof = true })
+	makeSign("RUINED MANSION", Vector3.new(cx, 14, cz - 14), 16)
+	furnishHouse(cx, cz, 40, 28, { "medkit" }, true, 60, "mansion_cash")
+	addRubble(cx, cz)
+end
+
+local function placeGrocery(cx, cz)
+	buildBuilding(cx, cz, 32, 22, 8, Color3.fromRGB(96, 132, 92), Color3.fromRGB(44, 52, 44))
+	addAwning(cx, cz, 22, 8, Color3.fromRGB(70, 160, 90))
+	makeSign("GROCERY STORE", Vector3.new(cx, 11, cz - 11), 16)
+	furnishShop(cx, cz, 32, 22, { "burger", "soda", "beans", "burger" }, 60, "grocery_cash")
+	makeLamp(Vector3.new(cx, 5.8, cz), 1.3, 24)
+end
+
+local function placePharmacy(cx, cz)
+	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(210, 214, 210), Color3.fromRGB(60, 90, 100))
+	addAwning(cx, cz, 20, 8, Color3.fromRGB(70, 170, 190))
+	makeSign("PHARMACY", Vector3.new(cx, 11, cz - 10), 14)
+	furnishShop(cx, cz, 26, 20, { "medkit", "medkit", "medkit", "soda" }, 50, "pharmacy_cash")
+	makeLamp(Vector3.new(cx, 5.8, cz), 1.3, 24)
+end
+
+local function placeHardware(cx, cz)
+	buildBuilding(cx, cz, 32, 22, 9, Color3.fromRGB(140, 100, 60), Color3.fromRGB(52, 44, 36))
+	addAwning(cx, cz, 22, 9, Color3.fromRGB(220, 130, 50))
+	makeSign("HARDWARE STORE", Vector3.new(cx, 12, cz - 11), 16)
+	furnishShop(cx, cz, 32, 22, { "beans", "soda", "medkit" }, 55, "hardware_cash")
+	local tableZ = cz + 9
+	makeTable(cx - 8, tableZ, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(cx - 8, 1.825, tableZ))
+	makeTable(cx + 8, tableZ, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(cx + 8, 1.825, tableZ))
+end
+
+local function placeLiquor(cx, cz)
+	buildBuilding(cx, cz, 26, 18, 8, Color3.fromRGB(96, 80, 120), Color3.fromRGB(50, 44, 58))
+	addAwning(cx, cz, 18, 8, Color3.fromRGB(170, 110, 200))
+	makeSign("LIQUOR STORE", Vector3.new(cx, 11, cz - 9), 14)
+	furnishShop(cx, cz, 26, 18, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
+end
+
+local function placeClothing(cx, cz)
+	buildBuilding(cx, cz, 28, 20, 8, Color3.fromRGB(90, 110, 140), Color3.fromRGB(44, 50, 60))
+	addAwning(cx, cz, 20, 8, Color3.fromRGB(80, 140, 210))
+	makeSign("CLOTHING STORE", Vector3.new(cx, 11, cz - 10), 16)
+	furnishShop(cx, cz, 28, 20, { "soda", "medkit" }, 50, "clothing_cash")
+	local tableZ = cz + 8
+	makeTable(cx + 8, tableZ, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(cx + 8, 1.825, tableZ))
+end
+
+local function placePolice(cx, cz)
+	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(78, 96, 130), Color3.fromRGB(40, 46, 58))
+	makeSign("POLICE STATION", Vector3.new(cx, 13, cz - 12), 16)
+	furnishGunShop(cx, cz, 34, 24, { "smg", "rifle" }, 70, "police_cash", true)
+	makeLamp(Vector3.new(cx, 6.2, cz), 1.4, 26)
+end
+
+local function placeHunting(cx, cz)
+	buildBuilding(cx, cz, 30, 22, 9, Color3.fromRGB(96, 110, 76), Color3.fromRGB(44, 50, 38))
+	makeSign("HUNTING STORE", Vector3.new(cx, 12, cz - 11), 16)
+	furnishGunShop(cx, cz, 30, 22, { "rifle", "shotgun" }, 50, "hunting_cash", false)
+end
+
+local function placeSurplus(cx, cz)
+	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(96, 104, 76), Color3.fromRGB(44, 48, 38))
+	makeSign("MILITARY SURPLUS", Vector3.new(cx, 13, cz - 12), 18)
+	furnishGunShop(cx, cz, 34, 24, { "shotgun", "minigun" }, 60, "surplus_cash", true)
+end
+
+local function placeBlackMarket(cx, cz)
+	buildBuilding(cx, cz, 24, 18, 7, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30))
+	makeSign("BLACK MARKET", Vector3.new(cx, 10, cz - 9), 15)
+	furnishGunShop(cx, cz, 24, 18, { "rpg" }, 80, "blackmarket_cash", false)
+	makeLamp(Vector3.new(cx, 4.8, cz), 1.2, 20)
+end
+
+local function placePawn(cx, cz)
+	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(110, 90, 64), Color3.fromRGB(44, 38, 32))
+	makeSign("PAWN SHOP", Vector3.new(cx, 11, cz - 10), 14)
+	furnishGunShop(cx, cz, 26, 20, { "smg", "shotgun" }, 65, "pawn_cash", false)
+end
+
+local NEW_TOWN = {
+	{ w = 22, d = 18, place = placeCabin },
+	{ w = 26, d = 20, place = placeTwoStory },
+	{ w = 24, d = 12, place = placeTrailer },
+	{ w = 32, d = 24, place = placeFarmhouse },
+	{ w = 40, d = 28, place = placeMansion },
+	{ w = 32, d = 22, place = placeGrocery },
+	{ w = 26, d = 20, place = placePharmacy },
+	{ w = 32, d = 22, place = placeHardware },
+	{ w = 26, d = 18, place = placeLiquor },
+	{ w = 28, d = 20, place = placeClothing },
+	{ w = 34, d = 24, place = placePolice },
+	{ w = 30, d = 22, place = placeHunting },
+	{ w = 34, d = 24, place = placeSurplus },
+	{ w = 24, d = 18, place = placeBlackMarket },
+	{ w = 26, d = 20, place = placePawn },
+}
+
+local FALLBACK_LOTS = {
+	{ 300, 250 }, { 330, 170 }, { 170, -160 }, { -300, 200 }, { -300, -200 },
+	{ 300, 300 }, { -300, 300 }, { 300, -20 }, { -300, -20 }, { 250, 20 },
+	{ -230, 20 }, { 250, 250 }, { 200, 320 }, { -330, -320 }, { -150, -250 },
+}
+
+----------------------------------------------------------------
 -- TURRETS
 ----------------------------------------------------------------
 local function buildTurret(position, owner)
@@ -2490,12 +2638,6 @@ local function buildWorld()
 		{ size = Vector3.new(139, 0.12, 8), position = Vector3.new(-78, 0.06, 255) },
 		{ size = Vector3.new(185, 0.12, 8), position = Vector3.new(-157.5, 0.06, -104) },
 		{ size = Vector3.new(29, 0.12, 8), position = Vector3.new(23, 0.06, 300) },
-		{ size = Vector3.new(275, 0.12, 8), position = Vector3.new(146.5, 0.06, -20) },
-		{ size = Vector3.new(227, 0.12, 8), position = Vector3.new(122.5, 0.06, 20) },
-		{ size = Vector3.new(214, 0.12, 8), position = Vector3.new(177, 0.06, 300) },
-		{ size = Vector3.new(278, 0.12, 8), position = Vector3.new(-148, 0.06, 300) },
-		{ size = Vector3.new(308, 0.12, 8), position = Vector3.new(163, 0.06, 170) },
-		{ size = Vector3.new(204, 0.12, 8), position = Vector3.new(-111, 0.06, -5) },
 	}) do
 		newPart({
 			Name = "DirtPath",
@@ -2944,109 +3086,96 @@ local function buildWorld()
 	makeFood(Vector3.new(28, 3.0, 306), "medkit")
 
 	----------------------------------------------------------------
-	-- 5 HOUSE TYPES
+	-- RANDOM TOWN: 15 extra buildings placed fresh every server
 	----------------------------------------------------------------
-	-- 1. Cabin
-	buildBuilding(300, 250, 22, 18, 7, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), { noRoof = true })
-	addGableRoof(300, 250, 22, 18, 7, Color3.fromRGB(44, 36, 30))
-	makeSign("ABANDONED CABIN", Vector3.new(300, 10, 241), 16)
-	furnishHouse(300, 250, 22, 18, { "beans", "medkit" }, true, 40, "cabin_cash")
+	local blockers = {
+		{ minX = -76, maxX = 76, minZ = -116, maxZ = -18 },
+		{ minX = -372, maxX = -258, minZ = 14, maxZ = 106 },
+		{ minX = -278, maxX = -236, minZ = -58, maxZ = -12 },
+		{ minX = 22, maxX = 74, minZ = 280, maxZ = 320 },
+		{ minX = -178, maxX = -142, minZ = 220, maxZ = 270 },
+		{ minX = 4, maxX = 32, minZ = -34, maxZ = -6 },
+		{ minX = 5, maxX = 97, minZ = 37, maxZ = 53 },
+		{ minX = -101, maxX = -5, minZ = 7, maxZ = 23 },
+		{ minX = 5, maxX = 123, minZ = 147, maxZ = 163 },
+		{ minX = -203, maxX = -187, minZ = 114, maxZ = 142 },
+		{ minX = 4, maxX = 166, minZ = 227, maxZ = 243 },
+		{ minX = -152, maxX = -5, minZ = 247, maxZ = 263 },
+		{ minX = -254, maxX = -61, minZ = -112, maxZ = -96 },
+		{ minX = 5, maxX = 42, minZ = 292, maxZ = 308 },
+		{ minX = -14, maxX = 14, minZ = 86, maxZ = 114 },
+		{ minX = -14, maxX = 14, minZ = 156, maxZ = 184 },
+		{ minX = -114, maxX = -86, minZ = 66, maxZ = 94 },
+		{ minX = 86, maxX = 114, minZ = 66, maxZ = 94 },
+		{ minX = -164, maxX = -136, minZ = -34, maxZ = -6 },
+		{ minX = 136, maxX = 164, minZ = -34, maxZ = -6 },
+		{ minX = -104, maxX = -76, minZ = -154, maxZ = -126 },
+		{ minX = 76, maxX = 104, minZ = -154, maxZ = -126 },
+		{ minX = -214, maxX = -186, minZ = -74, maxZ = -46 },
+		{ minX = 186, maxX = 214, minZ = -74, maxZ = -46 },
+		{ minX = -64, maxX = -36, minZ = 186, maxZ = 214 },
+	}
+	for _, box in ipairs(State.buildings) do
+		table.insert(blockers, {
+			minX = box.minX - 8, maxX = box.maxX + 8,
+			minZ = box.minZ - 8, maxZ = box.maxZ + 8,
+		})
+	end
 
-	-- 2. Two-story house
-	buildBuilding(330, 170, 26, 20, 12, Color3.fromRGB(98, 98, 106), Color3.fromRGB(46, 44, 48))
-	makeSign("TWO-STORY HOUSE", Vector3.new(330, 15, 160), 16)
-	furnishHouse(330, 170, 26, 20, { "soda" }, false, 0, nil)
-	addUpstairs(330, 170, 26, 20, 55, "twostory_cash")
+	local placedRects = {}
+	local function overlaps(a, b)
+		return a.minX < b.maxX and a.maxX > b.minX and a.minZ < b.maxZ and a.maxZ > b.minZ
+	end
 
-	-- 3. Trailer
-	buildBuilding(170, -160, 24, 12, 6, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76))
-	makeSign("OLD TRAILER", Vector3.new(170, 9, -166), 14)
-	furnishHouse(170, -160, 24, 12, { "soda", "burger" }, false, 35, "trailer_cash")
-	addTrailerWheels(170, -160, 24, 12)
+	local function findSpot(width, depth)
+		for _ = 1, 500 do
+			local cx = math.random(-315, 315)
+			local cz = math.random(-315, 315)
+			local rect = {
+				minX = cx - width * 0.5 - 9,
+				maxX = cx + width * 0.5 + 9,
+				minZ = cz - depth * 0.5 - 9,
+				maxZ = cz + depth * 0.5 + 9,
+			}
+			if rect.minX > -380 and rect.maxX < 380 and rect.minZ > -380 and rect.maxZ < 380
+				and not (rect.maxX > -22 and rect.minX < 22)
+				and not (rect.maxZ > 96 and rect.minZ < 124) then
+				local blocked = false
+				for _, box in ipairs(blockers) do
+					if overlaps(rect, box) then
+						blocked = true
+						break
+					end
+				end
+				if not blocked then
+					for _, box in ipairs(placedRects) do
+						if overlaps(rect, box) then
+							blocked = true
+							break
+						end
+					end
+				end
+				if not blocked then
+					table.insert(placedRects, rect)
+					return cx, cz
+				end
+			end
+		end
+		return nil, nil
+	end
 
-	-- 4. Farmhouse
-	buildBuilding(-300, 200, 32, 24, 9, Color3.fromRGB(150, 136, 112), Color3.fromRGB(60, 48, 40), { noRoof = true })
-	addGableRoof(-300, 200, 32, 24, 9, Color3.fromRGB(60, 48, 40))
-	addPorchColumns(-300, 200, 32, 24)
-	makeSign("FARMHOUSE", Vector3.new(-300, 13, 188), 14)
-	furnishHouse(-300, 200, 32, 24, { "beans", "medkit" }, true, 50, "farmhouse_cash")
-
-	-- 5. Ruined mansion
-	buildBuilding(-300, -200, 40, 28, 10, Color3.fromRGB(92, 90, 96), Color3.fromRGB(40, 40, 44), { noRoof = true })
-	makeSign("RUINED MANSION", Vector3.new(-300, 14, -214), 16)
-	furnishHouse(-300, -200, 40, 28, { "medkit" }, true, 60, "mansion_cash")
-	addRubble(-300, -200)
-
-	----------------------------------------------------------------
-	-- 5 SHOP TYPES
-	----------------------------------------------------------------
-	-- Grocery
-	buildBuilding(300, 300, 32, 22, 8, Color3.fromRGB(96, 132, 92), Color3.fromRGB(44, 52, 44))
-	addAwning(300, 300, 22, 8, Color3.fromRGB(70, 160, 90))
-	makeSign("GROCERY STORE", Vector3.new(300, 11, 289), 16)
-	furnishShop(300, 300, 32, 22, { "burger", "soda", "beans", "burger" }, 60, "grocery_cash")
-	makeLamp(Vector3.new(300, 5.8, 300), 1.3, 24)
-
-	-- Pharmacy
-	buildBuilding(-300, 300, 26, 20, 8, Color3.fromRGB(210, 214, 210), Color3.fromRGB(60, 90, 100))
-	addAwning(-300, 300, 20, 8, Color3.fromRGB(70, 170, 190))
-	makeSign("PHARMACY", Vector3.new(-300, 11, 290), 14)
-	furnishShop(-300, 300, 26, 20, { "medkit", "medkit", "medkit", "soda" }, 50, "pharmacy_cash")
-	makeLamp(Vector3.new(-300, 5.8, 300), 1.3, 24)
-
-	-- Hardware
-	buildBuilding(300, -20, 32, 22, 9, Color3.fromRGB(140, 100, 60), Color3.fromRGB(52, 44, 36))
-	addAwning(300, -20, 22, 9, Color3.fromRGB(220, 130, 50))
-	makeSign("HARDWARE STORE", Vector3.new(300, 12, -31), 16)
-	furnishShop(300, -20, 32, 22, { "beans", "soda", "medkit" }, 55, "hardware_cash")
-	makeTable(292, -11.5, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(292, 1.825, -11.5))
-	makeTable(308, -11.5, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(308, 1.825, -11.5))
-
-	-- Liquor
-	buildBuilding(-300, -20, 26, 18, 8, Color3.fromRGB(96, 80, 120), Color3.fromRGB(50, 44, 58))
-	addAwning(-300, -20, 18, 8, Color3.fromRGB(170, 110, 200))
-	makeSign("LIQUOR STORE", Vector3.new(-300, 11, -29), 14)
-	furnishShop(-300, -20, 26, 18, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
-
-	-- Clothing
-	buildBuilding(250, 20, 28, 20, 8, Color3.fromRGB(90, 110, 140), Color3.fromRGB(44, 50, 60))
-	addAwning(250, 20, 20, 8, Color3.fromRGB(80, 140, 210))
-	makeSign("CLOTHING STORE", Vector3.new(250, 11, 10), 16)
-	furnishShop(250, 20, 28, 20, { "soda", "medkit" }, 50, "clothing_cash")
-	makeTable(258, 28, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(258, 1.825, 28))
-
-	----------------------------------------------------------------
-	-- 5 GUN SHOP TYPES (plus the original town gun shop)
-	----------------------------------------------------------------
-	-- Police station
-	buildBuilding(-230, 20, 34, 24, 10, Color3.fromRGB(78, 96, 130), Color3.fromRGB(40, 46, 58))
-	makeSign("POLICE STATION", Vector3.new(-230, 13, 8), 16)
-	furnishGunShop(-230, 20, 34, 24, { "smg", "rifle" }, 70, "police_cash", true)
-	makeLamp(Vector3.new(-230, 6.2, 20), 1.4, 26)
-
-	-- Hunting store
-	buildBuilding(250, 250, 30, 22, 9, Color3.fromRGB(96, 110, 76), Color3.fromRGB(44, 50, 38))
-	makeSign("HUNTING STORE", Vector3.new(250, 12, 239), 16)
-	furnishGunShop(250, 250, 30, 22, { "rifle", "shotgun" }, 50, "hunting_cash", false)
-
-	-- Military surplus
-	buildBuilding(200, 320, 34, 24, 10, Color3.fromRGB(96, 104, 76), Color3.fromRGB(44, 48, 38))
-	makeSign("MILITARY SURPLUS", Vector3.new(200, 13, 308), 18)
-	furnishGunShop(200, 320, 34, 24, { "shotgun", "minigun" }, 60, "surplus_cash", true)
-
-	-- Black market
-	buildBuilding(-330, -320, 24, 18, 7, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30))
-	makeSign("BLACK MARKET", Vector3.new(-330, 10, -329), 15)
-	furnishGunShop(-330, -320, 24, 18, { "rpg" }, 80, "blackmarket_cash", false)
-	makeLamp(Vector3.new(-330, 4.8, -320), 1.2, 20)
-
-	-- Pawn shop
-	buildBuilding(-150, -250, 26, 20, 8, Color3.fromRGB(110, 90, 64), Color3.fromRGB(44, 38, 32))
-	makeSign("PAWN SHOP", Vector3.new(-150, 11, -260), 14)
-	furnishGunShop(-150, -250, 26, 20, { "smg", "shotgun" }, 65, "pawn_cash", false)
+	for index, def in ipairs(NEW_TOWN) do
+		local cx, cz = findSpot(def.w, def.d)
+		if not cx then
+			local lot = FALLBACK_LOTS[index] or FALLBACK_LOTS[1]
+			cx, cz = lot[1], lot[2]
+			table.insert(placedRects, {
+				minX = cx - def.w * 0.5 - 9, maxX = cx + def.w * 0.5 + 9,
+				minZ = cz - def.d * 0.5 - 9, maxZ = cz + def.d * 0.5 + 9,
+			})
+		end
+		def.place(cx, cz)
+	end
 
 	-- map sign outside the gate
 	newPart({
@@ -3058,7 +3187,7 @@ local function buildWorld()
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("LOOT HOUSES, SHOPS & GUN SHOPS ALL OVER TOWN\nCHECKPOINT FAR NORTH - BLACK MARKET SOUTH-WEST", Vector3.new(18, 5.6, -20), 16)
+	makeSign("TOWN LAYOUT CHANGES EVERY SERVER - FOLLOW THE GLOWING SIGNS\nFORT IS HOME - CHECKPOINT IS FAR NORTH", Vector3.new(18, 5.6, -20), 16)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
@@ -3075,37 +3204,71 @@ local function buildWorld()
 	lampLight.Parent = mapLight
 
 	----------------------------------------------------------------
-	-- NATURE
+	-- RANDOM NATURE
 	----------------------------------------------------------------
-	for _, spot in ipairs({
-		Vector2.new(-60, 80), Vector2.new(-40, 180), Vector2.new(-200, 90),
-		Vector2.new(-250, 190), Vector2.new(-330, 300), Vector2.new(60, 80),
-		Vector2.new(170, 40), Vector2.new(60, 300), Vector2.new(180, 200),
-		Vector2.new(300, 120), Vector2.new(320, 20), Vector2.new(320, 200),
-		Vector2.new(-300, 0), Vector2.new(300, -150), Vector2.new(-250, -180),
-		Vector2.new(120, -160), Vector2.new(-60, -180), Vector2.new(350, 300),
-		Vector2.new(-350, 300), Vector2.new(350, -300), Vector2.new(-350, -300),
-	}) do
-		makeTree(spot.X, spot.Y)
+	local natureRects = {}
+	local function findNatureSpot(size)
+		for _ = 1, 100 do
+			local x = math.random(-365, 365)
+			local z = math.random(-365, 365)
+			local rect = {
+				minX = x - size, maxX = x + size,
+				minZ = z - size, maxZ = z + size,
+			}
+			if rect.maxX > -22 and rect.minX < 22 then
+				continue
+			end
+			if rect.maxZ > 96 and rect.minZ < 124 then
+				continue
+			end
+			local blocked = false
+			for _, box in ipairs(blockers) do
+				if overlaps(rect, box) then
+					blocked = true
+					break
+				end
+			end
+			if not blocked then
+				for _, box in ipairs(placedRects) do
+					if overlaps(rect, box) then
+						blocked = true
+						break
+					end
+				end
+			end
+			if not blocked then
+				for _, box in ipairs(natureRects) do
+					if overlaps(rect, box) then
+						blocked = true
+						break
+					end
+				end
+			end
+			if not blocked then
+				table.insert(natureRects, rect)
+				return x, z
+			end
+		end
+		return nil
 	end
 
-	for _, spot in ipairs({
-		Vector2.new(-74, 60), Vector2.new(-55, 86), Vector2.new(62, 72),
-		Vector2.new(86, 42), Vector2.new(-90, 8), Vector2.new(98, -30),
-		Vector2.new(-60, 30), Vector2.new(40, 96), Vector2.new(-20, 84),
-		Vector2.new(74, 100), Vector2.new(-180, 210), Vector2.new(210, 210),
-		Vector2.new(-260, 260), Vector2.new(280, 320), Vector2.new(-320, 120),
-	}) do
-		makeBush(spot.X, spot.Y)
+	for _ = 1, 30 do
+		local x, z = findNatureSpot(4)
+		if x then
+			makeTree(x, z)
+		end
 	end
-
-	for _, spot in ipairs({
-		Vector2.new(-54, 64), Vector2.new(34, 88), Vector2.new(88, -12),
-		Vector2.new(-94, 6), Vector2.new(12, 110), Vector2.new(-110, 66),
-		Vector2.new(-104, 84), Vector2.new(82, 34), Vector2.new(-280, 240),
-		Vector2.new(300, 200), Vector2.new(-200, -140),
-	}) do
-		makeRock(spot.X, spot.Y)
+	for _ = 1, 18 do
+		local x, z = findNatureSpot(2.5)
+		if x then
+			makeBush(x, z)
+		end
+	end
+	for _ = 1, 14 do
+		local x, z = findNatureSpot(3)
+		if x then
+			makeRock(x, z)
+		end
 	end
 
 	-- lake
@@ -3449,12 +3612,25 @@ RunService.Heartbeat:Connect(function(delta)
 		elseif distance > 0.5 then
 			local direction = flat.Unit
 			local step = math.min(zombie.speed * delta, distance)
-			local newPosition = position + direction * step
-			local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
-			zombie.model:PivotTo(CFrame.lookAt(
-				Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z),
-				Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z) + direction
-			))
+			local newPosition = nil
+			local moveDirection = direction
+			for _, angle in ipairs({ 0, 0.65, -0.65, 1.35, -1.35 }) do
+				local candidateDirection = angle == 0 and direction or rotateFlat(direction, angle)
+				local candidate = position + candidateDirection * step
+				if not insideBuilding(candidate) then
+					newPosition = candidate
+					moveDirection = candidateDirection
+					break
+				end
+			end
+
+			if newPosition then
+				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
+				zombie.model:PivotTo(CFrame.lookAt(
+					Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z),
+					Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z) + moveDirection
+				))
+			end
 		end
 	end
 end)
