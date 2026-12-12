@@ -32,6 +32,11 @@ Studio place plus a Rojo-friendly source tree.
 - Place XML parses cleanly.
 - Not yet playtested inside Studio on this machine — needs one manual Play test.
 
+**Published**
+
+- https://github.com/go2devink-web/zombie-wave-defense (public)
+- Place file: `ZombieWaveDefense.rbxlx` at the repo root.
+
 **Next**
 
 - Playtest: balance wall damage vs. wave size, check first-person aim feel.
