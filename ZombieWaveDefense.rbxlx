@@ -55,7 +55,7 @@ local CONFIG = {
 
 	interiorPerBuilding = 10,
 	interiorActivateRange = 120,
-	interiorDespawnRange = 200,
+	interiorDespawnRange = 180,
 	interiorRespawnCooldown = 30,
 	interiorHP = 34,
 	interiorHPBonus = 14,
@@ -234,6 +234,7 @@ local State = {
 	wireLevel = 1,
 	buildings = {},
 	mobCooldown = {},
+	hospitalCenter = nil,
 
 	owned = {},
 	weapon = {},
@@ -773,9 +774,10 @@ end
 ----------------------------------------------------------------
 -- ZOMBIES
 ----------------------------------------------------------------
-local function buildZombieModel()
+local function buildZombieModel(variant)
+	variant = variant or "normal"
 	local model = Instance.new("Model")
-	model.Name = "Zombie"
+	model.Name = variant == "brute" and "BruteZombie" or (variant == "runner" and "RunnerZombie" or "Zombie")
 	local parts = {}
 	local colors = {}
 
@@ -795,26 +797,73 @@ local function buildZombieModel()
 		return part
 	end
 
-	local torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), ZOMBIE_TORSO)
-	add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), ZOMBIE_SKIN)
-	add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), ZOMBIE_TORSO)
-	add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), ZOMBIE_TORSO)
-	add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), ZOMBIE_LEG)
-	add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.5, -1.75, 0), ZOMBIE_LEG)
+	local torso
+	if variant == "brute" then
+		torso = add("Torso", Vector3.new(2.2, 2.0, 1.1), Vector3.new(0, 0, 0), Color3.fromRGB(104, 86, 120))
+		add("Head", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 1.62, 0), Color3.fromRGB(126, 110, 140))
+		add("ArmL", Vector3.new(0.6, 1.6, 0.6), Vector3.new(-1.4, 0.35, 0), Color3.fromRGB(104, 86, 120))
+		add("ArmR", Vector3.new(0.6, 1.6, 0.6), Vector3.new(1.4, 0.35, 0), Color3.fromRGB(104, 86, 120))
+		add("ArmL2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(-1.55, -0.55, 0.08), Color3.fromRGB(94, 76, 110))
+		add("ArmR2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(1.55, -0.55, 0.08), Color3.fromRGB(94, 76, 110))
+		add("LegL", Vector3.new(0.85, 1.6, 0.85), Vector3.new(-0.6, -1.8, 0), Color3.fromRGB(70, 55, 80))
+		add("LegR", Vector3.new(0.85, 1.6, 0.85), Vector3.new(0.6, -1.8, 0), Color3.fromRGB(70, 55, 80))
 
-	local eyeColor = Color3.fromRGB(255, 40, 30)
-	for _, x in ipairs({ -0.26, 0.26 }) do
+		local eyeColor = Color3.fromRGB(255, 60, 40)
+		for _, x in ipairs({ -0.28, 0.28 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.2, 0.2, 0.14),
+				CFrame = CFrame.new(x, 1.68, -0.62),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
+	elseif variant == "runner" then
+		torso = add("Torso", Vector3.new(1.6, 1.6, 0.8), Vector3.new(0, 0, 0), Color3.fromRGB(92, 132, 88))
+		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.3, 0), Color3.fromRGB(112, 150, 100))
+		add("ArmL", Vector3.new(0.4, 1.5, 0.4), Vector3.new(-1.0, -0.1, 0), Color3.fromRGB(92, 132, 88))
+		add("ArmR", Vector3.new(0.4, 1.5, 0.4), Vector3.new(1.0, -0.1, 0), Color3.fromRGB(92, 132, 88))
+		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.55, -1.75, -0.08), Color3.fromRGB(68, 98, 64))
+		add("LegR", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0.55, -1.75, -0.08), Color3.fromRGB(68, 98, 64))
+		add("LegBack", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0, -1.75, 0.42), Color3.fromRGB(68, 98, 64))
+
 		local eye = newPart({
 			Name = "Eye",
-			Size = Vector3.new(0.18, 0.18, 0.14),
-			CFrame = CFrame.new(x, 1.58, -0.6),
-			Color = eyeColor,
+			Size = Vector3.new(0.55, 0.55, 0.18),
+			CFrame = CFrame.new(0, 1.4, -0.55),
+			Color = Color3.fromRGB(255, 220, 70),
 			Material = Enum.Material.Neon,
 			CanCollide = false,
 			CanQuery = false,
 		}, model)
 		table.insert(parts, eye)
-		colors[eye] = eyeColor
+		colors[eye] = Color3.fromRGB(255, 220, 70)
+	else
+		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), ZOMBIE_TORSO)
+		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), ZOMBIE_SKIN)
+		add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), ZOMBIE_TORSO)
+		add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), ZOMBIE_TORSO)
+		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), ZOMBIE_LEG)
+		add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.5, -1.75, 0), ZOMBIE_LEG)
+
+		local eyeColor = Color3.fromRGB(255, 40, 30)
+		for _, x in ipairs({ -0.26, 0.26 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.18, 0.18, 0.14),
+				CFrame = CFrame.new(x, 1.58, -0.6),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
 	end
 
 	model.PrimaryPart = torso
@@ -920,9 +969,10 @@ local function killZombie(zombie, player)
 	if player and player.Parent then
 		local stats = getStats(player)
 		if stats then
-			stats.Coins.Value += CONFIG.coinsPerKill
+			local reward = zombie.coinValue or CONFIG.coinsPerKill
+			stats.Coins.Value += reward
 			stats.Kills.Value += 1
-			coinPopup(position, CONFIG.coinsPerKill)
+			coinPopup(position, reward)
 		end
 	end
 end
@@ -952,15 +1002,36 @@ local function countZombies(kind)
 	return count
 end
 
-local function spawnZombieAt(position, kind, building)
+local function spawnZombieAt(position, kind, building, variant)
+	variant = variant or "normal"
 	local interior = kind == "interior"
-	local maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
-		+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
-	local speed = interior and CONFIG.interiorSpeed or CONFIG.ambientSpeed
+	local maxHP
+	local speed
+	local damage
+	local coinValue
 
-	local model, torso, parts, colors = buildZombieModel()
+	if variant == "brute" then
+		maxHP = 150 + math.random(0, 30)
+		speed = 5.2
+		damage = 20
+		coinValue = 30
+	elseif variant == "runner" then
+		maxHP = 40 + math.random(0, 15)
+		speed = 12.8
+		damage = 8
+		coinValue = 15
+	else
+		maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
+			+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
+		speed = interior and CONFIG.interiorSpeed or CONFIG.ambientSpeed
+		damage = interior and CONFIG.interiorDamage or CONFIG.ambientDamage
+		coinValue = CONFIG.coinsPerKill
+	end
+
+	local model, torso, parts, colors = buildZombieModel(variant)
+	local baseY = interior and 2.9 or 2.6
 	model.Parent = workspace
-	model:PivotTo(CFrame.new(position.X, 2.6, position.Z))
+	model:PivotTo(CFrame.new(position.X, baseY, position.Z))
 
 	local zombie = {
 		model = model,
@@ -971,8 +1042,11 @@ local function spawnZombieAt(position, kind, building)
 		maxHP = maxHP,
 		speed = speed,
 		kind = kind,
+		variant = variant,
 		building = building,
-		damage = interior and CONFIG.interiorDamage or CONFIG.ambientDamage,
+		damage = damage,
+		coinValue = coinValue,
+		baseY = baseY,
 		lastAttack = 0,
 		wireTick = 0,
 		wanderTarget = nil,
@@ -1014,7 +1088,11 @@ end
 
 local function spawnInteriorBatch(building, count)
 	for _ = 1, count do
-		spawnZombieAt(randomInteriorPoint(building), "interior", building)
+		local variant = "normal"
+		if building.mutant then
+			variant = math.random() < 0.45 and "brute" or "runner"
+		end
+		spawnZombieAt(randomInteriorPoint(building), "interior", building, variant)
 	end
 end
 
@@ -1078,7 +1156,15 @@ local function randomOutdoorPoint()
 end
 
 local function spawnAmbientZombie()
-	spawnZombieAt(randomOutdoorPoint(), "ambient", nil)
+	local point = randomOutdoorPoint()
+	local variant = "normal"
+	if State.hospitalCenter then
+		local flat = Vector3.new(point.X - State.hospitalCenter.X, 0, point.Z - State.hospitalCenter.Z)
+		if flat.Magnitude < 110 and math.random() < 0.6 then
+			variant = math.random() < 0.45 and "brute" or "runner"
+		end
+	end
+	spawnZombieAt(point, "ambient", nil, variant)
 end
 
 local function nearestStructure(position)
@@ -1494,14 +1580,25 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		CanCollide = true,
 	}, workspace)
 
-	wall(Vector3.new(width, height, thickness), Vector3.new(cx, height * 0.5, cz + halfD))
 	wall(Vector3.new(thickness, height, depth), Vector3.new(cx - halfW, height * 0.5, cz))
 	wall(Vector3.new(thickness, height, depth), Vector3.new(cx + halfW, height * 0.5, cz))
 
 	local segment = (width - doorWidth) * 0.5
-	wall(Vector3.new(segment, height, thickness), Vector3.new(cx - doorWidth * 0.5 - segment * 0.5, height * 0.5, zFront))
-	wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, zFront))
-	wall(Vector3.new(doorWidth, height - doorHeight, thickness), Vector3.new(cx, doorHeight + (height - doorHeight) * 0.5, zFront))
+	local doorZ
+	local porchZ
+	if opts.doorNorth then
+		wall(Vector3.new(width, height, thickness), Vector3.new(cx, height * 0.5, zFront))
+		doorZ = cz + halfD
+		porchZ = doorZ + 2
+	else
+		wall(Vector3.new(width, height, thickness), Vector3.new(cx, height * 0.5, cz + halfD))
+		doorZ = zFront
+		porchZ = zFront - 2
+	end
+
+	wall(Vector3.new(segment, height, thickness), Vector3.new(cx - doorWidth * 0.5 - segment * 0.5, height * 0.5, doorZ))
+	wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, doorZ))
+	wall(Vector3.new(doorWidth, height - doorHeight, thickness), Vector3.new(cx, doorHeight + (height - doorHeight) * 0.5, doorZ))
 
 	if not opts.noRoof then
 		newPart({
@@ -1532,7 +1629,7 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	newPart({
 		Name = "Porch",
 		Size = Vector3.new(width, 0.25, 4),
-		CFrame = CFrame.new(cx, 0.12, zFront - 2),
+		CFrame = CFrame.new(cx, 0.12, porchZ),
 		Color = Color3.fromRGB(86, 66, 46),
 		Material = Enum.Material.WoodPlanks,
 		CanCollide = true,
@@ -1549,6 +1646,8 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		innerMaxX = cx + halfW - 1.4,
 		innerMinZ = cz - halfD + 1.4,
 		innerMaxZ = cz + halfD - 1.4,
+		mutant = opts.mutant == true,
+		population = opts.population,
 	})
 end
 
@@ -2767,6 +2866,7 @@ local function buildWorld()
 		{ size = Vector3.new(139, 0.12, 8), position = Vector3.new(-78, 0.06, 255) },
 		{ size = Vector3.new(185, 0.12, 8), position = Vector3.new(-157.5, 0.06, -104) },
 		{ size = Vector3.new(29, 0.12, 8), position = Vector3.new(23, 0.06, 300) },
+		{ size = Vector3.new(10, 0.12, 130), position = Vector3.new(0, 0.06, -174) },
 	}) do
 		newPart({
 			Name = "DirtPath",
@@ -3218,6 +3318,99 @@ local function buildWorld()
 	makeFood(Vector3.new(28, 3.0, 306), "medkit")
 
 	----------------------------------------------------------------
+	-- MERCY HOSPITAL (mutant zone)
+	----------------------------------------------------------------
+	local hospitalX, hospitalZ = 0, -260
+	buildBuilding(hospitalX, hospitalZ, 64, 44, 14, Color3.fromRGB(198, 202, 202), Color3.fromRGB(72, 80, 84), {
+		doorNorth = true,
+		mutant = true,
+		population = 14,
+	})
+	makeSign("MERCY HOSPITAL", Vector3.new(hospitalX, 18, hospitalZ + 22), 22)
+	State.hospitalCenter = Vector3.new(hospitalX, 0, hospitalZ)
+
+	-- red cross over the north entrance
+	newPart({
+		Name = "HospitalCrossV",
+		Size = Vector3.new(2.4, 7, 0.5),
+		CFrame = CFrame.new(hospitalX, 9.5, hospitalZ + 22.3),
+		Color = Color3.fromRGB(220, 50, 50),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "HospitalCrossH",
+		Size = Vector3.new(7, 2.4, 0.5),
+		CFrame = CFrame.new(hospitalX, 9.5, hospitalZ + 22.3),
+		Color = Color3.fromRGB(220, 50, 50),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	-- reception and loot
+	makeTable(hospitalX, hospitalZ + 12, 22, 3, 2.4)
+	makeFoodOnTable("medkit", hospitalX - 7, hospitalZ + 12, 2.4)
+	makeFoodOnTable("medkit", hospitalX + 7, hospitalZ + 12, 2.4)
+	makeTable(hospitalX + 26, hospitalZ + 14, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(hospitalX + 26, 1.825, hospitalZ + 14))
+
+	-- beds
+	for _, x in ipairs({ -24, -14, 14, 24 }) do
+		for _, z in ipairs({ hospitalZ - 8, hospitalZ - 16 }) do
+			newPart({
+				Name = "HospitalBedFrame",
+				Size = Vector3.new(3.4, 0.8, 6.2),
+				CFrame = CFrame.new(x, 0.7, z),
+				Color = Color3.fromRGB(120, 130, 135),
+				Material = Enum.Material.Metal,
+				CanCollide = true,
+			}, workspace)
+			newPart({
+				Name = "HospitalMattress",
+				Size = Vector3.new(3.0, 0.45, 5.6),
+				CFrame = CFrame.new(x, 1.3, z),
+				Color = Color3.fromRGB(225, 225, 220),
+				Material = Enum.Material.Fabric,
+				CanCollide = true,
+			}, workspace)
+		end
+	end
+	makeFoodOnTop("medkit", -24, hospitalZ - 8, 1.525)
+	makeFoodOnTop("medkit", 24, hospitalZ - 16, 1.525)
+
+	-- operating area
+	newPart({
+		Name = "OperatingTable",
+		Size = Vector3.new(8, 1.4, 4),
+		CFrame = CFrame.new(hospitalX, 0.7, hospitalZ - 18),
+		Color = Color3.fromRGB(150, 160, 165),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	}, workspace)
+	makeFoodOnTop("medkit", hospitalX - 1.5, hospitalZ - 18, 1.4)
+	makeLamp(Vector3.new(hospitalX, 8.5, hospitalZ - 18), 1.5, 26)
+	makeCashStash(Vector3.new(hospitalX - 28, 0, hospitalZ + 16), 100, "hospital_cash")
+	makeGunRack("smg", Vector3.new(hospitalX + 24, 0, hospitalZ + 4))
+	makeLamp(Vector3.new(hospitalX - 16, 8, hospitalZ + 6), 1.4, 28)
+
+	-- blood
+	for _, offset in ipairs({
+		Vector2.new(-18, 2), Vector2.new(12, -2), Vector2.new(4, -12), Vector2.new(20, -14),
+	}) do
+		newPart({
+			Name = "Blood",
+			Size = Vector3.new(math.random(3, 6), 0.06, math.random(2, 5)),
+			CFrame = CFrame.new(hospitalX + offset.X, 0.33, hospitalZ + offset.Y),
+			Color = Color3.fromRGB(90, 18, 18),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+
+	----------------------------------------------------------------
 	-- RANDOM TOWN: 15 extra buildings placed fresh every server
 	----------------------------------------------------------------
 	local blockers = {
@@ -3235,6 +3428,7 @@ local function buildWorld()
 		{ minX = -152, maxX = -5, minZ = 247, maxZ = 263 },
 		{ minX = -254, maxX = -61, minZ = -112, maxZ = -96 },
 		{ minX = 5, maxX = 42, minZ = 292, maxZ = 308 },
+		{ minX = -10, maxX = 10, minZ = -244, maxZ = -104 },
 		{ minX = -14, maxX = 14, minZ = 86, maxZ = 114 },
 		{ minX = -14, maxX = 14, minZ = 156, maxZ = 184 },
 		{ minX = -114, maxX = -86, minZ = 66, maxZ = 94 },
@@ -3319,7 +3513,7 @@ local function buildWorld()
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("TOWN LAYOUT CHANGES EVERY SERVER - FOLLOW THE GLOWING SIGNS\nFORT IS HOME - CHECKPOINT IS FAR NORTH", Vector3.new(18, 5.6, -20), 16)
+	makeSign("TOWN CHANGES EVERY SERVER - FOLLOW THE GLOWING SIGNS\nHOSPITAL SOUTH - CHECKPOINT FAR NORTH", Vector3.new(18, 5.6, -20), 16)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
@@ -3527,6 +3721,7 @@ local function startSurvival()
 					end
 				end
 
+				local target = building.population or CONFIG.interiorPerBuilding
 				if nearest > CONFIG.interiorDespawnRange then
 					if alive > 0 then
 						for index = #State.zombies, 1, -1 do
@@ -3540,9 +3735,9 @@ local function startSurvival()
 						end
 					end
 					State.mobCooldown[building] = 0
-				elseif nearest <= CONFIG.interiorActivateRange and alive < CONFIG.interiorPerBuilding then
+				elseif nearest <= CONFIG.interiorActivateRange and alive < target then
 					if now >= (State.mobCooldown[building] or 0) then
-						spawnInteriorBatch(building, CONFIG.interiorPerBuilding - alive)
+						spawnInteriorBatch(building, target - alive)
 						State.mobCooldown[building] = now + CONFIG.interiorRespawnCooldown
 					end
 				end
@@ -3793,8 +3988,8 @@ RunService.Heartbeat:Connect(function(delta)
 				local newZ = math.clamp(position.Z + direction.Z * step, b.innerMinZ + 0.8, b.innerMaxZ - 0.8)
 				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.1
 				zombie.model:PivotTo(CFrame.lookAt(
-					Vector3.new(newX, 2.6 + bob, newZ),
-					Vector3.new(newX, 2.6 + bob, newZ) + direction
+					Vector3.new(newX, zombie.baseY + bob, newZ),
+					Vector3.new(newX, zombie.baseY + bob, newZ) + direction
 				))
 			else
 				local newPosition = nil
@@ -3812,8 +4007,8 @@ RunService.Heartbeat:Connect(function(delta)
 				if newPosition then
 					local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
 					zombie.model:PivotTo(CFrame.lookAt(
-						Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z),
-						Vector3.new(newPosition.X, 2.6 + bob, newPosition.Z) + moveDirection
+						Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z),
+						Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z) + moveDirection
 					))
 				end
 			end

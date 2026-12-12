@@ -338,3 +338,31 @@ Pivoted from wave defense to continuous survival/looting.
 - Server compiles; analyzer clean; place rebuilt (116 KB), XML validated.
 - Needs a playtest for interior horde density, refill timing, ambient population
   and how survivable the fort feels without waves.
+
+## 2026-12-12 — Mercy Hospital and mutants (v10)
+
+Added a fixed mutant hospital and two mutant zombie types.
+
+- **Mercy Hospital** at (0, -260), far south of the fort, 64 × 44 with a north-
+  facing entrance and a dirt path from the base. Red cross + MERCY HOSPITAL sign.
+- New `doorNorth` option in `buildBuilding` (hospital entrance faces the fort).
+- Hospital interior: reception, 8 beds, operating table, blood, ward lights.
+  Loot: 5 medkits, flashlight, free SMG rack, 100-coin stash.
+- Building hordes now support `mutant` and `population` options; the hospital
+  spawns 14 mutants instead of the normal 10.
+- **4-Arm Brute**: four-arm purple rig, 150–180 HP, speed 5.2, 20 damage,
+  worth 30 coins. Slow, tanky, heavy hitter.
+- **3-Leg Runner**: three legs, one big yellow eye, 40–55 HP, speed 12.8,
+  8 damage, worth 15 coins. Very fast.
+- Mutants use the same interior AI; kills pay their own coin value.
+- 60% of ambient zombies spawning within 110 studs of the hospital are mutants,
+  mixing brutes and runners outside too.
+- README updated with the hospital, mutant table, new coin rewards and tips.
+- Interior despawn range reduced to 180 so the hospital horde doesn't stay
+  active while a player is at the fort.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest for hospital difficulty (14 mutants vs. a pistol) and mutant
+  speed/damage balance.

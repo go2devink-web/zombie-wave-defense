@@ -1,10 +1,10 @@
 ﻿# Zombie Town Survival
 
-An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, and every building is packed with zombies.**
+An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. Zombies roam the whole 1000 Ã— 1000 map on their own, and stepping into a house, diner, gun shop or church means facing about **10 zombies inside**. Loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
+No waves. Zombies roam the whole 1000 × 1000 map on their own, and stepping into a house, diner, gun shop or church means facing about **10 zombies inside**. Loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
 
-> The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is now wave-free survival.
+> The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
 ![genre](https://img.shields.io/badge/genre-open--world%20survival-ff6b52)
 ![players](https://img.shields.io/badge/players-1--8-ff6b52)
@@ -32,9 +32,9 @@ Nothing else to install. No models or assets to import.
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
-## The town map (1000 Ã— 1000, 24 buildings)
+## The town map (1000 × 1000, 25 buildings)
 
-**Every server rolls a new town.** The nine landmarks below stay put â€” the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse and checkpoint. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The black market is never in the same place twice.
+**Every server rolls a new town.** The ten landmarks below stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint and the mutant hospital. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The black market is never in the same place twice.
 
 | Landmark | Where | What's inside |
 |---|---|---|
@@ -47,6 +47,7 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Church** | West | 2 medkits, flashlight, pews, steeple, graveyard |
 | **Warehouse** | Northeast | free Minigun rack, medkit, 80-coin stash |
 | **Military Checkpoint** | Far north | **free RPG rack**, medkit, tents and sandbags |
+| **Mercy Hospital** | Far south | **14 mutants**, 5 medkits, flashlight, free SMG, 100 coins |
 
 ### 5 random house types
 
@@ -78,23 +79,44 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Black Market** | **RPG** | 80-coin stash |
 | **Pawn Shop** | SMG, Shotgun | 65-coin stash |
 
-All 15 extra buildings have interiors, windows, awnings or peaked roofs and a big sign over the door. Follow the glowing signs â€” there are no fixed roads to them.
+All 15 extra buildings have interiors, windows, awnings or peaked roofs and a big sign over the door. Follow the glowing signs — there are no fixed roads to them.
+
+## Mercy Hospital (the mutant zone)
+
+A huge fixed hospital **south of the fort**, reached by the dirt path running south from the base. Its door faces north, and the red cross is visible from the road.
+
+- **14 mutants guard the interior** instead of normal zombies.
+- Loot: **5 medkits**, a flashlight, a **free SMG rack**, and a **100-coin cash stash**.
+- Beds, an operating table, blood stains and flickering ward lights set the scene.
+- The horde is a mix of the two mutant types below. It refills like other buildings if you keep clearing it.
+- A few **ambient mutants also roam outside the hospital**, so the approach isn't safe either.
+
+### Mutant types
+
+| Mutant | Look | HP | Speed | Damage | Coins |
+|---|---|---|---|---|---|
+| **4-Arm Brute** | four arms, purple body, 2 red eyes | 150–180 | 5.2 (slow) | **20** | **30** |
+| **3-Leg Runner** | three legs, one big yellow eye, pale green | 40–55 | **12.8 (fast)** | 8 | **15** |
+
+- The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
+- The runner moves faster than a normal zombie and is hard to outrun in a straight line; use doors and corners.
+- Normal buildings do **not** spawn mutants — only the hospital and its surroundings.
 
 ## The zombies
 
 **Inside buildings**
 
-- About **10 per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
-- **34â€“48 HP**, speed 7, 9 damage per hit. Ten of them is a real fight.
-- They stay inside the building. If you leave for 200+ studs, they despawn; come back and the building refills (30-second respawn cooldown while you're near).
+- About **10 normal zombies per building**, spawned when a player is within ~120 studs. They wander inside and swarm anyone who enters.
+- **34–48 HP**, speed 7, 9 damage per hit.
+- They stay inside the building. If you leave for 180+ studs, they despawn; come back and the building refills (30-second respawn cooldown while you're near).
 - Fight from the doorway, clear one room at a time, and don't let them surround you.
 
 **Outside**
 
 - **~55 ambient zombies** roam the map, constantly respawning to keep the number up.
-- **48â€“66 HP**, speed 8.5, 12 damage per hit.
+- **48–66 HP**, speed 8.5, 12 damage per hit.
 - They chase any player outside a building within 32 studs, wander otherwise, and attack the fort's wire/wall if they come close.
-- They **cannot enter buildings** â€” houses are safe from the outside horde, but not from the zombies already inside.
+- They **cannot enter buildings** — houses are safe from the outside horde, but not from the zombies already inside.
 
 ## The fort
 
@@ -118,47 +140,51 @@ All 15 extra buildings have interiors, windows, awnings or peaked roofs and a bi
 Food respawns after 45 seconds. You can't eat at full health.
 
 ### Flashlights
-Found in the abandoned houses, hardware store, clothing store and church. A flashlight gives you a **permanent headlamp** that survives respawns â€” the best quality-of-life find in the game.
+Found in the abandoned houses, hardware store, clothing store, church and hospital. A flashlight gives you a **permanent headlamp** that survives respawns — the best quality-of-life find in the game.
 
 ### Cash stashes
-Cash registers and money piles give **45â€“80 coins**, once per player per session.
+Cash registers and money piles give **45–100 coins**, once per player per session.
 
 ### Free guns
-Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market and pawn shop unlock a weapon **for free** and equip it. No gun is sold at the fort â€” the town is the only place to get guns.
+Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop and hospital unlock a weapon **for free** and equip it. No gun is sold at the fort — the town is the only place to get guns.
 
 ## Coins
 
 | Source | Payout |
 |---|---|
-| Zombie kill | +10 |
-| Turret kill | +10 to the turret builder |
-| Wire kill | +10 to the wire owner |
-| Cash stash | 45â€“80, once per player |
+| Normal zombie kill | +10 |
+| 3-Leg Runner kill | +15 |
+| 4-Arm Brute kill | +30 |
+| Turret kill | same reward to the turret builder |
+| Wire kill | same reward to the wire owner |
+| Cash stash | 45–100, once per player |
 | Start | 100 |
 
-Coins are for **fort defenses and personal upgrades** â€” never for guns.
+Coins are for **fort defenses and personal upgrades** — never for guns.
 
 ## Tips that actually work
 
-1. **Follow the glowing signs.** The 15 extra buildings â€” and the black market RPG â€” spawn somewhere new every server.
+1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
 3. **Grab the free guns early.** The original gun shop's rifle and shotgun carry the early game.
 4. **Food is your health bar.** Every building has some; medkits are +60.
-5. **The warehouse minigun and checkpoint RPG are worth the fight.**
-6. **Hide in a building from ambient zombies** â€” but clear the residents first.
-7. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
-8. **Repair the fort** if a wandering horde chews through it.
+5. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle or minigun; the brutes are bullet sponges and hit for 20.
+6. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
+7. **Hide in a building from ambient zombies** — but clear the residents first.
+8. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
+9. **Repair the fort** if a wandering horde chews through it.
 
 ## Tuning the game
 
 Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
-- `CONFIG` â€” ambient/interior zombie counts and stats, coins, wire, turrets, rocket, food respawn.
-- `WEAPONS` â€” gun stats and looks (guns are found, not bought).
-- `FOOD_DEFS` â€” food names and heal amounts.
-- `NEW_TOWN` / `FALLBACK_LOTS` â€” the 15 random buildings, their sizes and backup spots.
-- `buildWorld()` â€” roads, fixed landmarks, random placement rules, random nature and loot.
+- `CONFIG` — ambient/interior zombie counts and stats, coins, wire, turrets, rocket, food respawn.
+- `WEAPONS` — gun stats and looks (guns are found, not bought).
+- `FOOD_DEFS` — food names and heal amounts.
+- `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
+- `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot.
+- `spawnZombieAt()` — normal/brute/runner stats and coin values.
 
 Change a number, rebuild, press Play.
 
@@ -168,7 +194,7 @@ Change a number, rebuild, press Play.
 ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
-src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops
+src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops, hospital
 src/StarterPlayer/StarterPlayerScripts/Client.client.luau  aiming + firing input
 ```
 
@@ -188,16 +214,15 @@ rojo serve
 
 ## Roadmap
 
-- [ ] Sound: gunshots, zombie groans, RPG boom, flashlight click
+- [ ] Sound: gunshots, zombie groans, mutant roars, RPG boom
 - [ ] Save coins, guns, flashlight and kills with a DataStore
-- [ ] Special zombies: runners, tanks, screamers that call nearby rooms
-- [ ] More town: hospital, school, police HQ, sewers
+- [ ] More mutants: spitters, crawlers, exploders
+- [ ] More town: school, police HQ, sewers
 - [ ] Mobile fire button
 
 ## Known limits
 
-- Balanced for 1â€“4 players; chaotic with 8.
+- Balanced for 1–4 players; chaotic with 8.
 - No data saving (session only).
 - Prototype art: everything is Roblox parts built by code.
 - Interior hordes refill over time; buildings are not permanently cleared.
-
