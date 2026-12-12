@@ -1334,7 +1334,8 @@ local function makeTable(cx, cz, width, depth, topY)
 	end
 end
 
-local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor)
+local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor, opts)
+	opts = opts or {}
 	local thickness = 0.6
 	local doorWidth = 5
 	local doorHeight = 4.2
@@ -1371,14 +1372,16 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor)
 	wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, zFront))
 	wall(Vector3.new(doorWidth, height - doorHeight, thickness), Vector3.new(cx, doorHeight + (height - doorHeight) * 0.5, zFront))
 
-	newPart({
-		Name = "Roof",
-		Size = Vector3.new(width + 1.4, 0.6, depth + 1.4),
-		CFrame = CFrame.new(cx, height + 0.3, cz),
-		Color = roofColor,
-		Material = Enum.Material.Slate,
-		CanCollide = true,
-	}, workspace)
+	if not opts.noRoof then
+		newPart({
+			Name = "Roof",
+			Size = Vector3.new(width + 1.4, 0.6, depth + 1.4),
+			CFrame = CFrame.new(cx, height + 0.3, cz),
+			Color = roofColor,
+			Material = Enum.Material.Slate,
+			CanCollide = true,
+		}, workspace)
+	end
 
 	for _, side in ipairs({ -1, 1 }) do
 		for _, zOffset in ipairs({ -depth * 0.25, depth * 0.25 }) do
@@ -1912,6 +1915,176 @@ local function makeTent(x, z)
 end
 
 ----------------------------------------------------------------
+-- BUILDING STYLES + FURNISHING
+----------------------------------------------------------------
+local FOOD_LIFT = { burger = 0.475, soda = 0.125, beans = 0.075, medkit = 0 }
+
+local function makeFoodOnTop(kind, x, z, topY)
+	local lift = FOOD_LIFT[kind] or 0.25
+	makeFood(Vector3.new(x, topY + lift, z), kind)
+end
+
+local function makeFoodOnTable(kind, x, z, tableTopY)
+	makeFoodOnTop(kind, x, z, tableTopY + 0.125)
+end
+
+local function addGableRoof(cx, cz, width, depth, height, roofColor)
+	local slope = math.rad(24)
+	local panelDepth = (depth * 0.5) / math.cos(slope) + 1.5
+	for _, side in ipairs({ -1, 1 }) do
+		newPart({
+			Name = "GableRoof",
+			Size = Vector3.new(width + 2, 0.5, panelDepth),
+			CFrame = CFrame.new(cx, height + 1.2, cz + side * depth * 0.25)
+				* CFrame.Angles(side * slope, 0, 0),
+			Color = roofColor,
+			Material = Enum.Material.Slate,
+			CanCollide = true,
+		}, workspace)
+	end
+end
+
+local function addAwning(cx, cz, depth, height, color)
+	newPart({
+		Name = "Awning",
+		Size = Vector3.new(12, 0.3, 5),
+		CFrame = CFrame.new(cx, height - 1.2, cz - depth * 0.5 - 2.2)
+			* CFrame.Angles(math.rad(-16), 0, 0),
+		Color = color,
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+end
+
+local function addPorchColumns(cx, cz, width, depth)
+	for _, side in ipairs({ -1, 1 }) do
+		newPart({
+			Name = "PorchColumn",
+			Size = Vector3.new(0.6, 5.5, 0.6),
+			CFrame = CFrame.new(cx + side * width * 0.3, 2.75, cz - depth * 0.5 - 2),
+			Color = Color3.fromRGB(200, 190, 170),
+			Material = Enum.Material.Concrete,
+			CanCollide = true,
+		}, workspace)
+	end
+end
+
+local function addTrailerWheels(cx, cz, width, depth)
+	for _, side in ipairs({ -1, 1 }) do
+		for _, offsetX in ipairs({ -width * 0.3, width * 0.3 }) do
+			newPart({
+				Name = "TrailerWheel",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.6, 1.4, 1.4),
+				CFrame = CFrame.new(cx + offsetX, 1, cz + side * (depth * 0.5 + 0.3))
+					* CFrame.Angles(0, math.rad(90), 0),
+				Color = Color3.fromRGB(24, 24, 26),
+				Material = Enum.Material.Rubber,
+				CanCollide = false,
+			}, workspace)
+		end
+	end
+end
+
+local function addRubble(cx, cz)
+	for _ = 1, 7 do
+		newPart({
+			Name = "Rubble",
+			Size = Vector3.new(math.random(1, 3), math.random(1, 2), math.random(1, 3)),
+			CFrame = CFrame.new(cx + math.random(-14, 14), 0.7, cz + math.random(-9, 9))
+				* CFrame.Angles(math.random() * 0.4, math.random() * math.pi, 0.2),
+			Color = Color3.fromRGB(94, 92, 90),
+			Material = Enum.Material.Slate,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	for _, offset in ipairs({
+		Vector2.new(-16, -12), Vector2.new(16, -12),
+		Vector2.new(-16, 12), Vector2.new(16, 12),
+	}) do
+		local height = math.random(3, 8)
+		newPart({
+			Name = "BrokenColumn",
+			Size = Vector3.new(1.3, height, 1.3),
+			CFrame = CFrame.new(cx + offset.X, height * 0.5, cz + offset.Y),
+			Color = Color3.fromRGB(110, 108, 104),
+			Material = Enum.Material.Slate,
+			CanCollide = true,
+		}, workspace)
+	end
+end
+
+local function furnishHouse(cx, cz, w, d, foods, flashlight, cashAmount, cashId)
+	makeTable(cx, cz + 2, 6, 3, 2.3)
+	for index, kind in ipairs(foods) do
+		local x = cx + (index - (#foods + 1) * 0.5) * 3.2
+		makeFoodOnTable(kind, x, cz + 2, 2.3)
+	end
+
+	if flashlight then
+		makeTable(cx - w * 0.24, cz - 1.5, 4, 3, 1.8)
+		makeFlashlightPickup(Vector3.new(cx - w * 0.24, 1.825, cz - 1.5))
+	end
+
+	if cashAmount and cashAmount > 0 then
+		makeCashStash(Vector3.new(cx + w * 0.28, 0, cz + d * 0.2), cashAmount, cashId)
+	end
+end
+
+local function furnishShop(cx, cz, w, d, items, cashAmount, cashId)
+	makeTable(cx, cz + d * 0.18, math.min(20, w - 6), 3, 2.4)
+	local count = #items
+	for index, kind in ipairs(items) do
+		local x = cx + (index - (count + 1) * 0.5) * 5
+		makeFoodOnTable(kind, x, cz + d * 0.18, 2.4)
+	end
+	makeCashStash(Vector3.new(cx + w * 0.3, 2.3, cz + d * 0.18), cashAmount, cashId)
+end
+
+local function furnishGunShop(cx, cz, w, d, racks, cashAmount, cashId, medkit)
+	local rackZ = cz + d * 0.5 - 2.4
+	local count = #racks
+	for index, weaponId in ipairs(racks) do
+		local x = cx + (index - (count + 1) * 0.5) * 8
+		makeGunRack(weaponId, Vector3.new(x, 0, rackZ))
+	end
+
+	makeTable(cx, cz - 2, 10, 3, 2.4)
+	makeCashStash(Vector3.new(cx, 2.3, cz - 2), cashAmount, cashId)
+	if medkit then
+		makeFoodOnTable("medkit", cx - 3.5, cz - 2, 2.4)
+	end
+end
+
+local function addUpstairs(cx, cz, w, d, cashAmount, cashId)
+	local platformY = 6
+	newPart({
+		Name = "UpstairsFloor",
+		Size = Vector3.new(w - 8, 0.3, d - 8),
+		CFrame = CFrame.new(cx, platformY, cz),
+		Color = Color3.fromRGB(70, 52, 36),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
+	}, workspace)
+
+	local truss = Instance.new("TrussPart")
+	truss.Name = "HouseLadder"
+	truss.Size = Vector3.new(2, platformY, 2)
+	truss.CFrame = CFrame.new(cx + w * 0.5 - 2.5, platformY * 0.5, cz)
+	truss.Anchored = true
+	truss.Color = Color3.fromRGB(76, 80, 90)
+	truss.Material = Enum.Material.Metal
+	truss.Parent = workspace
+
+	makeFoodOnTop("medkit", cx - 2, cz + 2, platformY + 0.15)
+	makeFoodOnTop("soda", cx - 2, cz - 1, platformY + 0.15)
+	makeCashStash(Vector3.new(cx + 4, platformY - 0.07, cz - 2), cashAmount, cashId)
+	makeFlashlightPickup(Vector3.new(cx + 2, platformY + 0.05, cz))
+end
+
+----------------------------------------------------------------
 -- TURRETS
 ----------------------------------------------------------------
 local function buildTurret(position, owner)
@@ -2317,6 +2490,12 @@ local function buildWorld()
 		{ size = Vector3.new(139, 0.12, 8), position = Vector3.new(-78, 0.06, 255) },
 		{ size = Vector3.new(185, 0.12, 8), position = Vector3.new(-157.5, 0.06, -104) },
 		{ size = Vector3.new(29, 0.12, 8), position = Vector3.new(23, 0.06, 300) },
+		{ size = Vector3.new(275, 0.12, 8), position = Vector3.new(146.5, 0.06, -20) },
+		{ size = Vector3.new(227, 0.12, 8), position = Vector3.new(122.5, 0.06, 20) },
+		{ size = Vector3.new(214, 0.12, 8), position = Vector3.new(177, 0.06, 300) },
+		{ size = Vector3.new(278, 0.12, 8), position = Vector3.new(-148, 0.06, 300) },
+		{ size = Vector3.new(308, 0.12, 8), position = Vector3.new(163, 0.06, 170) },
+		{ size = Vector3.new(204, 0.12, 8), position = Vector3.new(-111, 0.06, -5) },
 	}) do
 		newPart({
 			Name = "DirtPath",
@@ -2764,6 +2943,111 @@ local function buildWorld()
 	end
 	makeFood(Vector3.new(28, 3.0, 306), "medkit")
 
+	----------------------------------------------------------------
+	-- 5 HOUSE TYPES
+	----------------------------------------------------------------
+	-- 1. Cabin
+	buildBuilding(300, 250, 22, 18, 7, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), { noRoof = true })
+	addGableRoof(300, 250, 22, 18, 7, Color3.fromRGB(44, 36, 30))
+	makeSign("ABANDONED CABIN", Vector3.new(300, 10, 241), 16)
+	furnishHouse(300, 250, 22, 18, { "beans", "medkit" }, true, 40, "cabin_cash")
+
+	-- 2. Two-story house
+	buildBuilding(330, 170, 26, 20, 12, Color3.fromRGB(98, 98, 106), Color3.fromRGB(46, 44, 48))
+	makeSign("TWO-STORY HOUSE", Vector3.new(330, 15, 160), 16)
+	furnishHouse(330, 170, 26, 20, { "soda" }, false, 0, nil)
+	addUpstairs(330, 170, 26, 20, 55, "twostory_cash")
+
+	-- 3. Trailer
+	buildBuilding(170, -160, 24, 12, 6, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76))
+	makeSign("OLD TRAILER", Vector3.new(170, 9, -166), 14)
+	furnishHouse(170, -160, 24, 12, { "soda", "burger" }, false, 35, "trailer_cash")
+	addTrailerWheels(170, -160, 24, 12)
+
+	-- 4. Farmhouse
+	buildBuilding(-300, 200, 32, 24, 9, Color3.fromRGB(150, 136, 112), Color3.fromRGB(60, 48, 40), { noRoof = true })
+	addGableRoof(-300, 200, 32, 24, 9, Color3.fromRGB(60, 48, 40))
+	addPorchColumns(-300, 200, 32, 24)
+	makeSign("FARMHOUSE", Vector3.new(-300, 13, 188), 14)
+	furnishHouse(-300, 200, 32, 24, { "beans", "medkit" }, true, 50, "farmhouse_cash")
+
+	-- 5. Ruined mansion
+	buildBuilding(-300, -200, 40, 28, 10, Color3.fromRGB(92, 90, 96), Color3.fromRGB(40, 40, 44), { noRoof = true })
+	makeSign("RUINED MANSION", Vector3.new(-300, 14, -214), 16)
+	furnishHouse(-300, -200, 40, 28, { "medkit" }, true, 60, "mansion_cash")
+	addRubble(-300, -200)
+
+	----------------------------------------------------------------
+	-- 5 SHOP TYPES
+	----------------------------------------------------------------
+	-- Grocery
+	buildBuilding(300, 300, 32, 22, 8, Color3.fromRGB(96, 132, 92), Color3.fromRGB(44, 52, 44))
+	addAwning(300, 300, 22, 8, Color3.fromRGB(70, 160, 90))
+	makeSign("GROCERY STORE", Vector3.new(300, 11, 289), 16)
+	furnishShop(300, 300, 32, 22, { "burger", "soda", "beans", "burger" }, 60, "grocery_cash")
+	makeLamp(Vector3.new(300, 5.8, 300), 1.3, 24)
+
+	-- Pharmacy
+	buildBuilding(-300, 300, 26, 20, 8, Color3.fromRGB(210, 214, 210), Color3.fromRGB(60, 90, 100))
+	addAwning(-300, 300, 20, 8, Color3.fromRGB(70, 170, 190))
+	makeSign("PHARMACY", Vector3.new(-300, 11, 290), 14)
+	furnishShop(-300, 300, 26, 20, { "medkit", "medkit", "medkit", "soda" }, 50, "pharmacy_cash")
+	makeLamp(Vector3.new(-300, 5.8, 300), 1.3, 24)
+
+	-- Hardware
+	buildBuilding(300, -20, 32, 22, 9, Color3.fromRGB(140, 100, 60), Color3.fromRGB(52, 44, 36))
+	addAwning(300, -20, 22, 9, Color3.fromRGB(220, 130, 50))
+	makeSign("HARDWARE STORE", Vector3.new(300, 12, -31), 16)
+	furnishShop(300, -20, 32, 22, { "beans", "soda", "medkit" }, 55, "hardware_cash")
+	makeTable(292, -11.5, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(292, 1.825, -11.5))
+	makeTable(308, -11.5, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(308, 1.825, -11.5))
+
+	-- Liquor
+	buildBuilding(-300, -20, 26, 18, 8, Color3.fromRGB(96, 80, 120), Color3.fromRGB(50, 44, 58))
+	addAwning(-300, -20, 18, 8, Color3.fromRGB(170, 110, 200))
+	makeSign("LIQUOR STORE", Vector3.new(-300, 11, -29), 14)
+	furnishShop(-300, -20, 26, 18, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
+
+	-- Clothing
+	buildBuilding(250, 20, 28, 20, 8, Color3.fromRGB(90, 110, 140), Color3.fromRGB(44, 50, 60))
+	addAwning(250, 20, 20, 8, Color3.fromRGB(80, 140, 210))
+	makeSign("CLOTHING STORE", Vector3.new(250, 11, 10), 16)
+	furnishShop(250, 20, 28, 20, { "soda", "medkit" }, 50, "clothing_cash")
+	makeTable(258, 28, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(258, 1.825, 28))
+
+	----------------------------------------------------------------
+	-- 5 GUN SHOP TYPES (plus the original town gun shop)
+	----------------------------------------------------------------
+	-- Police station
+	buildBuilding(-230, 20, 34, 24, 10, Color3.fromRGB(78, 96, 130), Color3.fromRGB(40, 46, 58))
+	makeSign("POLICE STATION", Vector3.new(-230, 13, 8), 16)
+	furnishGunShop(-230, 20, 34, 24, { "smg", "rifle" }, 70, "police_cash", true)
+	makeLamp(Vector3.new(-230, 6.2, 20), 1.4, 26)
+
+	-- Hunting store
+	buildBuilding(250, 250, 30, 22, 9, Color3.fromRGB(96, 110, 76), Color3.fromRGB(44, 50, 38))
+	makeSign("HUNTING STORE", Vector3.new(250, 12, 239), 16)
+	furnishGunShop(250, 250, 30, 22, { "rifle", "shotgun" }, 50, "hunting_cash", false)
+
+	-- Military surplus
+	buildBuilding(200, 320, 34, 24, 10, Color3.fromRGB(96, 104, 76), Color3.fromRGB(44, 48, 38))
+	makeSign("MILITARY SURPLUS", Vector3.new(200, 13, 308), 18)
+	furnishGunShop(200, 320, 34, 24, { "shotgun", "minigun" }, 60, "surplus_cash", true)
+
+	-- Black market
+	buildBuilding(-330, -320, 24, 18, 7, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30))
+	makeSign("BLACK MARKET", Vector3.new(-330, 10, -329), 15)
+	furnishGunShop(-330, -320, 24, 18, { "rpg" }, 80, "blackmarket_cash", false)
+	makeLamp(Vector3.new(-330, 4.8, -320), 1.2, 20)
+
+	-- Pawn shop
+	buildBuilding(-150, -250, 26, 20, 8, Color3.fromRGB(110, 90, 64), Color3.fromRGB(44, 38, 32))
+	makeSign("PAWN SHOP", Vector3.new(-150, 11, -260), 14)
+	furnishGunShop(-150, -250, 26, 20, { "smg", "shotgun" }, 65, "pawn_cash", false)
+
 	-- map sign outside the gate
 	newPart({
 		Name = "MapSignPost",
@@ -2774,7 +3058,7 @@ local function buildWorld()
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("DINER EAST   -   GUN SHOP NORTH   -   HOUSES WEST   -   CHECKPOINT FAR NORTH", Vector3.new(18, 5.6, -20), 14)
+	makeSign("LOOT HOUSES, SHOPS & GUN SHOPS ALL OVER TOWN\nCHECKPOINT FAR NORTH - BLACK MARKET SOUTH-WEST", Vector3.new(18, 5.6, -20), 16)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
@@ -2797,7 +3081,7 @@ local function buildWorld()
 		Vector2.new(-60, 80), Vector2.new(-40, 180), Vector2.new(-200, 90),
 		Vector2.new(-250, 190), Vector2.new(-330, 300), Vector2.new(60, 80),
 		Vector2.new(170, 40), Vector2.new(60, 300), Vector2.new(180, 200),
-		Vector2.new(300, 120), Vector2.new(320, 20), Vector2.new(250, 260),
+		Vector2.new(300, 120), Vector2.new(320, 20), Vector2.new(320, 200),
 		Vector2.new(-300, 0), Vector2.new(300, -150), Vector2.new(-250, -180),
 		Vector2.new(120, -160), Vector2.new(-60, -180), Vector2.new(350, 300),
 		Vector2.new(-350, 300), Vector2.new(350, -300), Vector2.new(-350, -300),

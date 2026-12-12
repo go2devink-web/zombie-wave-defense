@@ -27,7 +27,7 @@ Nothing else to install. No models or assets to import.
 3. **Spend** — the fort pads sell wire, turrets and personal upgrades. Guns are not sold at the fort; they're found for free in town.
 4. Repeat, with more/faster/tougher zombies every wave.
 
-## The town map (800 × 800)
+## The town map (800 × 800, 24 buildings)
 
 | Place | Where | What's inside |
 |---|---|---|
@@ -42,6 +42,38 @@ Nothing else to install. No models or assets to import.
 | **Military Checkpoint** | Far north | **free RPG rack**, medkit, tents and sandbags |
 
 Roads connect the fort to the town, with streetlights, parked cars, a lake, dead trees, rocks and a lit signpost at the gate pointing at every district. Every shop and house has a large glowing sign over it.
+
+### 5 new house types
+
+| House | Where | Inside |
+|---|---|---|
+| **Abandoned Cabin** | Southeast | canned food, medkit, flashlight, 40-coin stash, peaked roof |
+| **Two-Story House** | East | soda downstairs; medkit, soda, flashlight and 55 coins upstairs (climb the ladder) |
+| **Old Trailer** | South | soda, burger, 35-coin stash, wheels |
+| **Farmhouse** | Southwest | canned food, medkit, flashlight, 50-coin stash, porch columns |
+| **Ruined Mansion** | Far southwest | medkit, flashlight, 60-coin stash, rubble and broken columns |
+
+### 5 shop types
+
+| Shop | Where | Inside |
+|---|---|---|
+| **Grocery Store** | Northeast | 2 burgers, soda, canned food, 60-coin stash |
+| **Pharmacy** | Northwest | 3 medkits, soda, 50-coin stash |
+| **Hardware Store** | Southeast | canned food, soda, medkit, 2 flashlights, 55-coin stash |
+| **Liquor Store** | Southwest | 4 sodas, 45-coin stash |
+| **Clothing Store** | East | soda, medkit, flashlight, 50-coin stash |
+
+### 5 new gun shop types (plus the original Gun Shop)
+
+| Shop | Where | Guns | Extras |
+|---|---|---|---|
+| **Police Station** | West | SMG, Battle Rifle | medkit, 70-coin stash |
+| **Hunting Store** | Northeast | Battle Rifle, Shotgun | 50-coin stash |
+| **Military Surplus** | North | Shotgun, Minigun | medkit, 60-coin stash |
+| **Black Market** | Far southwest | **RPG** | 80-coin stash |
+| **Pawn Shop** | South | SMG, Shotgun | 65-coin stash |
+
+All 15 new buildings have interiors, windows, awnings or peaked roofs, a big sign over the door, and a dirt path leading to the nearest ones.
 
 ## Loot guide
 
@@ -66,7 +98,7 @@ Found in the abandoned houses and the church. Picking one up gives you a **perma
 Cash registers and money piles in the shops give **45–80 coins**, once per player per session. Clicking again says "already looted".
 
 ### Free guns
-Gun racks in the gun shop, warehouse and checkpoint unlock a weapon **for free** and equip it. They persist through respawns. There is no gun shop at the fort anymore — the town is the only place to get guns.
+Gun racks in the original gun shop, the five new gun shops, the warehouse and the checkpoint unlock a weapon **for free** and equip it. They persist through respawns. There is no gun shop at the fort anymore — the town is the only place to get guns.
 
 Once you own several, the **GUN LOCKER** pad at the fort cycles through your pistol and every gun you've found, equipping the next one each click.
 

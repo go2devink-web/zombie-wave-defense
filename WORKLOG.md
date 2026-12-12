@@ -218,3 +218,51 @@ Removed the base gun shop; guns now come only from the world.
 - Place rebuilt (96 KB) and XML validated.
 - Needs a quick Studio check that the locker cycles correctly after finding
   multiple guns.
+
+## 2026-12-12 — House, shop and gun-shop variety (v6)
+
+Added 15 new buildings to the town: 5 new house types, 5 shop types and 5 new
+gun-shop types.
+
+**5 house types**
+
+- ABANDONED CABIN (southeast) — gable roof, beans/medkit/flashlight/40 coins.
+- TWO-STORY HOUSE (east) — interior platform reached by a climbable truss,
+  medkit/soda/flashlight/55 coins upstairs.
+- OLD TRAILER (south) — metal body, wheels, soda/burger/35 coins.
+- FARMHOUSE (southwest) — gable roof, porch columns, beans/medkit/flashlight/50.
+- RUINED MANSION (far southwest) — no roof, broken columns, rubble, medkit/
+  flashlight/60.
+
+**5 shop types**
+
+- GROCERY (northeast): burgers, soda, beans, 60 coins.
+- PHARMACY (northwest): 3 medkits, soda, 50 coins.
+- HARDWARE (southeast): food, medkit, 2 flashlights, 55 coins.
+- LIQUOR (southwest): 4 sodas, 45 coins.
+- CLOTHING (east): soda, medkit, flashlight, 50 coins.
+- All five get an awning, sign and interior counter.
+
+**5 new gun shop types (plus the original Gun Shop)**
+
+- POLICE STATION (west): SMG + Battle Rifle, medkit, 70 coins.
+- HUNTING STORE (northeast): Battle Rifle + Shotgun, 50 coins.
+- MILITARY SURPLUS (north): Shotgun + Minigun, medkit, 60 coins.
+- BLACK MARKET (far southwest): RPG, 80 coins.
+- PAWN SHOP (south): SMG + Shotgun, 65 coins.
+
+**Supporting work**
+
+- `buildBuilding` now takes options (`noRoof` for ruined/gable buildings).
+- New helpers: gable roofs, awnings, porch columns, trailer wheels, rubble,
+  upstairs platform + ladder, generic house/shop/gun-shop loot layouts.
+- 6 new dirt paths to the new districts; moved one tree that spawned inside the
+  hunting store.
+- Map sign updated to point at the expanded town.
+
+**Verification**
+
+- Server compiles with the official Luau compiler; analyzer clean.
+- Place rebuilt (107 KB) and XML validated (2 scripts).
+- Not playtested in Studio yet — focus the first test on building entrances,
+  the two-story ladder, and loot pickups in the new interiors.
