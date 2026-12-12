@@ -1,9 +1,12 @@
 --[[
-	ZOMBIE WAVE DEFENSE
+	ZOMBIE WAVE DEFENSE - OPEN WORLD UPDATE
 	One server script that builds the whole game, then runs it.
 
-	Progression: kill zombies -> earn coins -> buy better guns (up to the RPG),
-	build auto-turrets, lay barbed wire, and hold the barricade.
+	The fort is still the thing you defend, but the world around it is now a
+	big looting map: roads, houses, a diner, a gun shop, a gas station, a
+	church, a warehouse, a military checkpoint, food, flashlights, cash and
+	free guns. Zombies keep attacking the fort every wave.
+
 	Everything worth tuning lives in CONFIG / WEAPONS / WIRE_SLOTS below.
 ]]
 
@@ -25,20 +28,21 @@ local CONFIG = {
 	waveBonusBase = 15,
 	waveBonusPerWave = 4,
 
-	firstWaveDelay = 10,
-	betweenWaves = 10,
+	firstWaveDelay = 15,
+	betweenWaves = 24,
 	spawnInterval = 1.05,
 	spawnIntervalMin = 0.4,
 
 	baseZombieHP = 30,
 	zombieHPPerWave = 9,
-	baseZombieSpeed = 6,
-	zombieSpeedPerWave = 0.3,
-	maxZombieSpeed = 13,
+	baseZombieSpeed = 10,
+	zombieSpeedPerWave = 0.4,
+	maxZombieSpeed = 17,
 	maxZombiesAlive = 30,
 	zombieDamage = 14,
 	zombieWallDamage = 4,
 	zombieWireDamage = 8,
+	zombieAggroRange = 30,
 
 	wallMaxHP = 1000,
 	wallRepairPerWave = 120,
@@ -79,6 +83,8 @@ local CONFIG = {
 	rocketRange = 300,
 	rocketRadius = 16,
 	rocketDamage = 170,
+
+	foodRespawn = 45,
 }
 
 ----------------------------------------------------------------
@@ -159,6 +165,13 @@ for _, weapon in ipairs(WEAPONS) do
 	WEAPON_BY_ID[weapon.id] = weapon
 end
 
+local FOOD_DEFS = {
+	burger = { name = "BURGER", heal = 30 },
+	soda = { name = "SODA", heal = 15 },
+	beans = { name = "CANNED FOOD", heal = 20 },
+	medkit = { name = "MEDKIT", heal = 60 },
+}
+
 local TURRET_SLOTS = {
 	Vector3.new(-46, 0, -46),
 	Vector3.new(46, 0, -46),
@@ -202,6 +215,7 @@ local State = {
 	turretLevel = 1,
 	wires = {},
 	wireLevel = 1,
+	buildings = {},
 
 	owned = {},
 	weapon = {},
@@ -210,6 +224,8 @@ local State = {
 	hpLevel = {},
 	shotCooldown = {},
 	buyCooldown = {},
+	flashlight = {},
+	looted = {},
 
 	wireSign = nil,
 	turretSign = nil,
@@ -260,6 +276,16 @@ end
 
 local function insideBase(position)
 	return position.Z < -33 and position.Z > -105 and math.abs(position.X) < 62
+end
+
+local function insideBuilding(position)
+	for _, box in ipairs(State.buildings) do
+		if position.X > box.minX and position.X < box.maxX
+			and position.Z > box.minZ and position.Z < box.maxZ then
+			return true
+		end
+	end
+	return false
 end
 
 local function wireMaxHP()
@@ -414,7 +440,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "COINS COME FROM KILLS  -  SPEND THEM ON THE GLOWING PADS"
+	hint.Text = "LOOT HOUSES AND SHOPS  -  FOOD HEALS  -  EARN COINS BY KILLING"
 
 	State.hud[player] = {
 		gui = gui,
@@ -470,7 +496,7 @@ local function updateHUD()
 				hud.info.Text = "THE HORDE ARRIVES SOON"
 			elseif State.phase == "cleared" then
 				hud.wave.Text = "WAVE " .. State.wave .. " CLEARED"
-				hud.info.Text = "BUY GUNS, TURRETS, WIRE AND UPGRADES"
+				hud.info.Text = "LOOT HOUSES AND SHOPS BEFORE THE NEXT WAVE"
 			else
 				hud.wave.Text = "WAVE " .. State.wave
 				hud.info.Text = "ZOMBIES LEFT: " .. alive
@@ -523,7 +549,7 @@ local function updateHUD()
 end
 
 local function notify(player, text)
-	showMessage(player, text, 1.6)
+	showMessage(player, text, 1.8)
 end
 
 local function tryCharge(player, cost)
@@ -819,9 +845,9 @@ local function popEffect(position)
 	end)
 end
 
-local function coinPopup(position, amount)
+local function floatingText(position, text, color)
 	local anchor = newPart({
-		Name = "CoinPopup",
+		Name = "FloatingText",
 		Size = Vector3.new(0.2, 0.2, 0.2),
 		CFrame = CFrame.new(position + Vector3.new(0, 2.5, 0)),
 		Transparency = 1,
@@ -831,7 +857,7 @@ local function coinPopup(position, amount)
 	}, workspace)
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(90, 34)
+	billboard.Size = UDim2.fromOffset(120, 40)
 	billboard.AlwaysOnTop = true
 	billboard.Parent = anchor
 
@@ -840,10 +866,10 @@ local function coinPopup(position, amount)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
-	label.TextColor3 = GOLD
+	label.TextColor3 = color or GOLD
 	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 	label.TextStrokeTransparency = 0.2
-	label.Text = "+" .. amount
+	label.Text = text
 	label.Parent = billboard
 
 	local limit = Instance.new("UITextSizeConstraint")
@@ -860,6 +886,10 @@ local function coinPopup(position, amount)
 	task.delay(0.8, function()
 		anchor:Destroy()
 	end)
+end
+
+local function coinPopup(position, amount)
+	floatingText(position, "+" .. amount, GOLD)
 end
 
 local function killZombie(zombie, player)
@@ -899,8 +929,8 @@ local function spawnZombie()
 	end
 
 	local base = State.spawnPoints[math.random(#State.spawnPoints)]
-	local spawnX = math.clamp(base.X + math.random(-14, 14), -112, 112)
-	local spawnZ = math.clamp(base.Z + math.random(-10, 10), -25, 112)
+	local spawnX = math.clamp(base.X + math.random(-18, 18), -360, 360)
+	local spawnZ = math.clamp(base.Z + math.random(-18, 18), -360, 360)
 
 	local maxHP = CONFIG.baseZombieHP + State.wave * CONFIG.zombieHPPerWave
 	local speed = math.min(CONFIG.maxZombieSpeed, CONFIG.baseZombieSpeed + State.wave * CONFIG.zombieSpeedPerWave)
@@ -1218,6 +1248,673 @@ local function shoot(player, aimPoint)
 			fireTracer(head.Position + direction * 2, hitPosition)
 		end
 	end
+end
+
+----------------------------------------------------------------
+-- WORLD PROPS + LOOT
+----------------------------------------------------------------
+local function attachFlashlight(player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head or head:FindFirstChild("PlayerFlashlight") then
+		return
+	end
+	local light = Instance.new("PointLight")
+	light.Name = "PlayerFlashlight"
+	light.Brightness = 1.9
+	light.Range = 46
+	light.Color = Color3.fromRGB(255, 240, 205)
+	light.Parent = head
+end
+
+local function makeLamp(position, brightness, range)
+	local bulb = newPart({
+		Name = "Lamp",
+		Size = Vector3.new(0.8, 0.8, 0.8),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(255, 214, 150),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	local light = Instance.new("PointLight")
+	light.Brightness = brightness
+	light.Range = range
+	light.Color = Color3.fromRGB(255, 205, 150)
+	light.Parent = bulb
+end
+
+local function makeSign(text, position, width)
+	local board = newPart({
+		Name = "Sign",
+		Size = Vector3.new(width or 10, 3, 0.5),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(44, 34, 26),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(300, 70)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 320
+	billboard.Parent = board
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 226, 160)
+	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	label.TextStrokeTransparency = 0.2
+	label.Text = text
+	label.Parent = billboard
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 34
+	limit.Parent = label
+end
+
+local function makeTable(cx, cz, width, depth, topY)
+	newPart({
+		Name = "TableTop",
+		Size = Vector3.new(width, 0.25, depth),
+		CFrame = CFrame.new(cx, topY, cz),
+		Color = Color3.fromRGB(92, 64, 42),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	}, workspace)
+	for _, corner in ipairs({
+		Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1),
+	}) do
+		newPart({
+			Name = "TableLeg",
+			Size = Vector3.new(0.25, topY, 0.25),
+			CFrame = CFrame.new(cx + corner.X * (width * 0.5 - 0.4), topY * 0.5, cz + corner.Y * (depth * 0.5 - 0.4)),
+			Color = Color3.fromRGB(74, 52, 36),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+end
+
+local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor)
+	local thickness = 0.6
+	local doorWidth = 5
+	local doorHeight = 4.2
+	local halfW = width * 0.5
+	local halfD = depth * 0.5
+	local zFront = cz - halfD
+
+	local function wall(size, position)
+		newPart({
+			Name = "BuildingWall",
+			Size = size,
+			CFrame = CFrame.new(position),
+			Color = wallColor,
+			Material = Enum.Material.WoodPlanks,
+			CanCollide = true,
+		}, workspace)
+	end
+
+	newPart({
+		Name = "BuildingFloor",
+		Size = Vector3.new(width, 0.3, depth),
+		CFrame = CFrame.new(cx, 0.15, cz),
+		Color = Color3.fromRGB(72, 56, 40),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
+	}, workspace)
+
+	wall(Vector3.new(width, height, thickness), Vector3.new(cx, height * 0.5, cz + halfD))
+	wall(Vector3.new(thickness, height, depth), Vector3.new(cx - halfW, height * 0.5, cz))
+	wall(Vector3.new(thickness, height, depth), Vector3.new(cx + halfW, height * 0.5, cz))
+
+	local segment = (width - doorWidth) * 0.5
+	wall(Vector3.new(segment, height, thickness), Vector3.new(cx - doorWidth * 0.5 - segment * 0.5, height * 0.5, zFront))
+	wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, zFront))
+	wall(Vector3.new(doorWidth, height - doorHeight, thickness), Vector3.new(cx, doorHeight + (height - doorHeight) * 0.5, zFront))
+
+	newPart({
+		Name = "Roof",
+		Size = Vector3.new(width + 1.4, 0.6, depth + 1.4),
+		CFrame = CFrame.new(cx, height + 0.3, cz),
+		Color = roofColor,
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	}, workspace)
+
+	for _, side in ipairs({ -1, 1 }) do
+		for _, zOffset in ipairs({ -depth * 0.25, depth * 0.25 }) do
+			newPart({
+				Name = "Window",
+				Size = Vector3.new(0.16, 2.6, 3.4),
+				CFrame = CFrame.new(cx + side * (halfW + 0.3), 3.4, cz + zOffset),
+				Color = Color3.fromRGB(60, 80, 100),
+				Material = Enum.Material.Glass,
+				Transparency = 0.35,
+				CanCollide = false,
+				CanQuery = false,
+			}, workspace)
+		end
+	end
+
+	newPart({
+		Name = "Porch",
+		Size = Vector3.new(width, 0.25, 4),
+		CFrame = CFrame.new(cx, 0.12, zFront - 2),
+		Color = Color3.fromRGB(86, 66, 46),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
+	}, workspace)
+
+	table.insert(State.buildings, {
+		minX = cx - halfW - 1,
+		maxX = cx + halfW + 1,
+		minZ = cz - halfD - 1,
+		maxZ = cz + halfD + 1,
+	})
+end
+
+local function makeStreetlight(x, z)
+	newPart({
+		Name = "StreetlightPost",
+		Size = Vector3.new(0.5, 8, 0.5),
+		CFrame = CFrame.new(x, 4, z),
+		Color = Color3.fromRGB(46, 50, 58),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	makeLamp(Vector3.new(x, 8.2, z), 1.8, 36)
+end
+
+local function makeCar(x, z, angle, color)
+	local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(angle), 0)
+	newPart({
+		Name = "CarBody",
+		Size = Vector3.new(7, 1.6, 3),
+		CFrame = base * CFrame.new(0, 1.2, 0),
+		Color = color,
+		Material = Enum.Material.CorrodedMetal,
+		CanCollide = true,
+	}, workspace)
+	newPart({
+		Name = "CarCabin",
+		Size = Vector3.new(3.4, 1.4, 2.6),
+		CFrame = base * CFrame.new(-0.2, 2.6, 0),
+		Color = color:Lerp(Color3.fromRGB(30, 32, 36), 0.4),
+		Material = Enum.Material.Glass,
+		Transparency = 0.2,
+		CanCollide = true,
+	}, workspace)
+	for _, offset in ipairs({
+		Vector3.new(-2.2, 0.7, -1.6), Vector3.new(2.2, 0.7, -1.6),
+		Vector3.new(-2.2, 0.7, 1.6), Vector3.new(2.2, 0.7, 1.6),
+	}) do
+		newPart({
+			Name = "CarWheel",
+			Size = Vector3.new(1.3, 1.3, 0.5),
+			CFrame = base * CFrame.new(offset),
+			Color = Color3.fromRGB(24, 24, 26),
+			Material = Enum.Material.Rubber,
+			CanCollide = false,
+		}, workspace)
+	end
+end
+
+local function makeTree(x, z)
+	local height = math.random(10, 18)
+	newPart({
+		Name = "DeadTree",
+		Size = Vector3.new(1.2, height, 1.2),
+		CFrame = CFrame.new(x, height * 0.5, z)
+			* CFrame.Angles(math.rad(math.random(-6, 6)), math.random() * math.pi, math.rad(math.random(-6, 6))),
+		Color = Color3.fromRGB(48, 38, 30),
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "Branch",
+		Size = Vector3.new(0.5, 5, 0.5),
+		CFrame = CFrame.new(x + 1.2, height - 2.6, z)
+			* CFrame.Angles(0, 0, math.rad(math.random(20, 40))),
+		Color = Color3.fromRGB(48, 38, 30),
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+end
+
+local function makeBush(x, z)
+	newPart({
+		Name = "Bush",
+		Size = Vector3.new(math.random(3, 5), math.random(1.5, 3), math.random(3, 5)),
+		CFrame = CFrame.new(x, 0.8, z),
+		Color = Color3.fromRGB(34, 62, 38),
+		Material = Enum.Material.Grass,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+end
+
+local function makeRock(x, z)
+	newPart({
+		Name = "Rock",
+		Size = Vector3.new(math.random(3, 6), math.random(2, 4), math.random(3, 6)),
+		CFrame = CFrame.new(x, 0.8, z),
+		Color = Color3.fromRGB(78, 80, 82),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	}, workspace)
+end
+
+local function makeFood(position, kind)
+	local def = FOOD_DEFS[kind]
+	local model = Instance.new("Model")
+	model.Name = "Food"
+
+	local parts = {}
+	local function add(props)
+		local part = newPart(props, model)
+		table.insert(parts, part)
+		return part
+	end
+
+	if kind == "burger" then
+		add({
+			Name = "BunBottom", Size = Vector3.new(0.35, 1.25, 1.25),
+			CFrame = CFrame.new(position + Vector3.new(0, -0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(196, 150, 92), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		add({
+			Name = "Patty", Size = Vector3.new(0.25, 1.35, 1.35),
+			CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(92, 60, 40), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		add({
+			Name = "BunTop", Size = Vector3.new(0.5, 1.15, 1.15),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(208, 164, 102), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+	elseif kind == "soda" then
+		add({
+			Name = "Can", Size = Vector3.new(1.05, 0.7, 0.7),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(190, 50, 55), Material = Enum.Material.Metal,
+			CanCollide = false,
+		})
+		add({
+			Name = "CanTop", Size = Vector3.new(0.08, 0.72, 0.72),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(200, 205, 210), Material = Enum.Material.Metal,
+			CanCollide = false,
+		})
+	elseif kind == "beans" then
+		add({
+			Name = "Can", Size = Vector3.new(0.95, 0.85, 0.85),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(150, 155, 160), Material = Enum.Material.Metal,
+			CanCollide = false,
+		})
+		add({
+			Name = "Label", Size = Vector3.new(0.45, 0.87, 0.87),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(90, 160, 90), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+	else
+		add({
+			Name = "MedkitBox", Size = Vector3.new(1.8, 0.9, 1.3),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.45, 0)),
+			Color = Color3.fromRGB(235, 235, 235), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		add({
+			Name = "CrossA", Size = Vector3.new(1.1, 0.1, 0.3),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)),
+			Color = Color3.fromRGB(210, 50, 50), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		add({
+			Name = "CrossB", Size = Vector3.new(0.3, 0.1, 1.1),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)),
+			Color = Color3.fromRGB(210, 50, 50), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+	end
+
+	model.PrimaryPart = parts[1]
+	model.Parent = workspace
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(170, 50)
+	billboard.StudsOffset = Vector3.new(0, 1.5, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 35
+	billboard.Parent = parts[1]
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.55, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 235, 190)
+	title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	title.TextStrokeTransparency = 0.2
+	title.Text = def.name
+	title.Parent = billboard
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 18
+	titleLimit.Parent = title
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0.4, 0)
+	sub.Position = UDim2.fromScale(0, 0.58)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(255, 215, 120)
+	sub.Text = "+" .. def.heal .. " HP  -  CLICK TO EAT"
+	sub.Parent = billboard
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 13
+	subLimit.Parent = sub
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 10
+	click.Parent = parts[1]
+
+	local item = {
+		ready = true,
+		parts = parts,
+		billboard = billboard,
+		click = click,
+	}
+
+	click.MouseClick:Connect(function(player)
+		if not item.ready then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		if humanoid.Health >= humanoid.MaxHealth then
+			notify(player, "YOU'RE AT FULL HEALTH")
+			return
+		end
+
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
+		notify(player, def.name .. " EATEN  +" .. def.heal .. " HP")
+		floatingText(position, "+" .. def.heal .. " HP", GREEN)
+
+		item.ready = false
+		for _, part in ipairs(parts) do
+			part.Transparency = 1
+			part.CanCollide = false
+		end
+		billboard.Enabled = false
+		click.MaxActivationDistance = 0
+
+		task.delay(CONFIG.foodRespawn, function()
+			if not item.ready then
+				item.ready = true
+				for _, part in ipairs(parts) do
+					part.Transparency = 0
+				end
+				billboard.Enabled = true
+				click.MaxActivationDistance = 10
+			end
+		end)
+	end)
+end
+
+local function makeFlashlightPickup(position)
+	local body = newPart({
+		Name = "Flashlight",
+		Size = Vector3.new(2.2, 0.8, 0.8),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(230, 190, 60),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	}, workspace)
+	newPart({
+		Name = "Lens",
+		Size = Vector3.new(0.25, 0.8, 0.8),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.5, -1.2)) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(255, 250, 220),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(190, 54)
+	billboard.StudsOffset = Vector3.new(0, 1.4, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 40
+	billboard.Parent = body
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 235, 160)
+	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	label.TextStrokeTransparency = 0.2
+	label.Text = "FLASHLIGHT\nCLICK TO TAKE"
+	label.Parent = billboard
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 17
+	limit.Parent = label
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 10
+	click.Parent = body
+	click.MouseClick:Connect(function(player)
+		if State.flashlight[player] then
+			notify(player, "YOU ALREADY HAVE A FLASHLIGHT")
+			return
+		end
+		State.flashlight[player] = true
+		attachFlashlight(player)
+		notify(player, "FLASHLIGHT FOUND - YOUR PATH IS LIT")
+	end)
+end
+
+local function makeCashStash(position, amount, id)
+	local top
+	for index = 0, 2 do
+		local part = newPart({
+			Name = "Cash",
+			Size = Vector3.new(2.2, 0.35, 1.2),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.4 + index * 0.38, 0))
+				* CFrame.Angles(0, math.rad(index * 9 - 9), 0),
+			Color = Color3.fromRGB(78, 140, 80),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		}, workspace)
+		top = part
+	end
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(170, 50)
+	billboard.StudsOffset = Vector3.new(0, 1.4, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 40
+	billboard.Parent = top
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.6, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(150, 240, 150)
+	title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	title.TextStrokeTransparency = 0.2
+	title.Text = "CASH +" .. amount
+	title.Parent = billboard
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 18
+	limit.Parent = title
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0.35, 0)
+	sub.Position = UDim2.fromScale(0, 0.6)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(210, 220, 210)
+	sub.Text = "CLICK TO LOOT"
+	sub.Parent = billboard
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 12
+	subLimit.Parent = sub
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 10
+	click.Parent = top
+	click.MouseClick:Connect(function(player)
+		local stats = getStats(player)
+		if not stats then
+			return
+		end
+		State.looted[player] = State.looted[player] or {}
+		if State.looted[player][id] then
+			notify(player, "ALREADY LOOTED")
+			return
+		end
+		State.looted[player][id] = true
+		stats.Coins.Value += amount
+		floatingText(position, "+" .. amount .. " COINS", GOLD)
+		notify(player, "FOUND " .. amount .. " COINS")
+	end)
+end
+
+local function makeGunRack(weaponId, position)
+	local weapon = WEAPON_BY_ID[weaponId]
+	local stand = newPart({
+		Name = "GunRack",
+		Size = Vector3.new(4, 2, 2),
+		CFrame = CFrame.new(position + Vector3.new(0, 1, 0)),
+		Color = Color3.fromRGB(64, 48, 36),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	}, workspace)
+
+	newPart({
+		Name = "DisplayGun",
+		Size = Vector3.new(2.4, 0.3, 0.3),
+		CFrame = CFrame.new(position + Vector3.new(0, 2.6, 0)),
+		Color = weapon.color,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "DisplayGrip",
+		Size = Vector3.new(0.35, 0.9, 0.35),
+		CFrame = CFrame.new(position + Vector3.new(0.9, 2.05, 0)),
+		Color = weapon.color,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(190, 56)
+	billboard.StudsOffset = Vector3.new(0, 3.6, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 50
+	billboard.Parent = stand
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.6, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 255, 255)
+	title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	title.TextStrokeTransparency = 0.2
+	title.Text = weapon.name
+	title.Parent = billboard
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 20
+	titleLimit.Parent = title
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0.35, 0)
+	sub.Position = UDim2.fromScale(0, 0.6)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(255, 215, 120)
+	sub.Text = "FREE - CLICK TO TAKE"
+	sub.Parent = billboard
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 13
+	subLimit.Parent = sub
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 12
+	click.Parent = stand
+	click.MouseClick:Connect(function(player)
+		State.owned[player] = State.owned[player] or {}
+		State.owned[player][weaponId] = true
+		State.weapon[player] = weaponId
+		equipWeapon(player, weaponId)
+		notify(player, "FOUND " .. weapon.name .. "!")
+	end)
+end
+
+local function makeTombstone(x, z, angle)
+	newPart({
+		Name = "Tombstone",
+		Size = Vector3.new(2, 2.8, 0.4),
+		CFrame = CFrame.new(x, 1.4, z) * CFrame.Angles(0, math.rad(angle), math.rad(-3)),
+		Color = Color3.fromRGB(110, 112, 118),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	}, workspace)
+end
+
+local function makeTent(x, z)
+	for _, offset in ipairs({
+		Vector2.new(-5, -4), Vector2.new(5, -4), Vector2.new(-5, 4), Vector2.new(5, 4),
+	}) do
+		newPart({
+			Name = "TentPost",
+			Size = Vector3.new(0.35, 5, 0.35),
+			CFrame = CFrame.new(x + offset.X, 2.5, z + offset.Y),
+			Color = Color3.fromRGB(70, 70, 66),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+		}, workspace)
+	end
+	newPart({
+		Name = "TentRoof",
+		Size = Vector3.new(12, 0.3, 10),
+		CFrame = CFrame.new(x, 5.1, z) * CFrame.Angles(math.rad(-4), 0, 0),
+		Color = Color3.fromRGB(86, 94, 72),
+		Material = Enum.Material.Fabric,
+		CanCollide = true,
+	}, workspace)
+	makeLamp(Vector3.new(x, 4.4, z), 1.2, 22)
 end
 
 ----------------------------------------------------------------
@@ -1549,49 +2246,39 @@ local function buildWorld()
 		end
 	end
 
-	Lighting.ClockTime = 19
+	Lighting.ClockTime = 19.2
 	Lighting.Brightness = 2.2
 	Lighting.Ambient = Color3.fromRGB(62, 66, 82)
 	Lighting.OutdoorAmbient = Color3.fromRGB(82, 88, 112)
 	Lighting.FogColor = Color3.fromRGB(22, 26, 38)
-	Lighting.FogStart = 80
-	Lighting.FogEnd = 380
+	Lighting.FogStart = 140
+	Lighting.FogEnd = 700
 	Lighting.GlobalShadows = true
 
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.32
+	atmosphere.Density = 0.28
 	atmosphere.Offset = 0.2
 	atmosphere.Color = Color3.fromRGB(70, 80, 100)
 	atmosphere.Decay = Color3.fromRGB(30, 36, 52)
 	atmosphere.Glare = 0.15
-	atmosphere.Haze = 1.6
+	atmosphere.Haze = 1.4
 	atmosphere.Parent = Lighting
 
+	-- 800 x 800 world
 	newPart({
 		Name = "Ground",
-		Size = Vector3.new(240, 2, 240),
+		Size = Vector3.new(800, 2, 800),
 		CFrame = CFrame.new(0, -1, 0),
 		Color = Color3.fromRGB(32, 40, 34),
 		Material = Enum.Material.Grass,
 	}, workspace)
 
-	newPart({
-		Name = "DirtPath",
-		Size = Vector3.new(16, 0.16, 132),
-		CFrame = CFrame.new(0, 0.08, 28),
-		Color = Color3.fromRGB(62, 54, 40),
-		Material = Enum.Material.Sand,
-		CanCollide = false,
-		CanQuery = false,
-	}, workspace)
-
-	local borderSpecs = {
-		{ size = Vector3.new(240, 26, 4), position = Vector3.new(0, 13, -118) },
-		{ size = Vector3.new(240, 26, 4), position = Vector3.new(0, 13, 118) },
-		{ size = Vector3.new(4, 26, 240), position = Vector3.new(-118, 13, 0) },
-		{ size = Vector3.new(4, 26, 240), position = Vector3.new(118, 13, 0) },
-	}
-	for _, spec in ipairs(borderSpecs) do
+	for _, spec in ipairs({
+		{ size = Vector3.new(800, 24, 4), position = Vector3.new(0, 12, -395) },
+		{ size = Vector3.new(800, 24, 4), position = Vector3.new(0, 12, 395) },
+		{ size = Vector3.new(4, 24, 800), position = Vector3.new(-395, 12, 0) },
+		{ size = Vector3.new(4, 24, 800), position = Vector3.new(395, 12, 0) },
+	}) do
 		newPart({
 			Name = "ForestWall",
 			Size = spec.size,
@@ -1601,6 +2288,51 @@ local function buildWorld()
 		}, workspace)
 	end
 
+	-- roads
+	newPart({
+		Name = "MainRoad",
+		Size = Vector3.new(18, 0.14, 355),
+		CFrame = CFrame.new(0, 0.07, 149),
+		Color = Color3.fromRGB(44, 44, 48),
+		Material = Enum.Material.Asphalt,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "CrossRoad",
+		Size = Vector3.new(560, 0.14, 16),
+		CFrame = CFrame.new(0, 0.08, 110),
+		Color = Color3.fromRGB(44, 44, 48),
+		Material = Enum.Material.Asphalt,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	-- dirt paths to the POIs
+	for _, spec in ipairs({
+		{ size = Vector3.new(84, 0.12, 8), position = Vector3.new(51, 0.06, 45) },
+		{ size = Vector3.new(88, 0.12, 8), position = Vector3.new(-53, 0.06, 15) },
+		{ size = Vector3.new(110, 0.12, 8), position = Vector3.new(64, 0.06, 155) },
+		{ size = Vector3.new(8, 0.12, 20), position = Vector3.new(-195, 0.06, 128) },
+		{ size = Vector3.new(153, 0.12, 8), position = Vector3.new(85, 0.06, 235) },
+		{ size = Vector3.new(139, 0.12, 8), position = Vector3.new(-78, 0.06, 255) },
+		{ size = Vector3.new(185, 0.12, 8), position = Vector3.new(-157.5, 0.06, -104) },
+		{ size = Vector3.new(29, 0.12, 8), position = Vector3.new(23, 0.06, 300) },
+	}) do
+		newPart({
+			Name = "DirtPath",
+			Size = spec.size,
+			CFrame = CFrame.new(spec.position),
+			Color = Color3.fromRGB(62, 54, 40),
+			Material = Enum.Material.Sand,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+
+	----------------------------------------------------------------
+	-- FORT
+	----------------------------------------------------------------
 	newPart({
 		Name = "BaseFloor",
 		Size = Vector3.new(126, 0.08, 74),
@@ -1640,7 +2372,6 @@ local function buildWorld()
 	spawn.Material = Enum.Material.Concrete
 	spawn.Parent = workspace
 
-	-- gate sign above the barricade
 	for _, x in ipairs({ -9, 9 }) do
 		newPart({
 			Name = "SignPost",
@@ -1652,35 +2383,7 @@ local function buildWorld()
 			CanQuery = false,
 		}, workspace)
 	end
-	local signBoard = newPart({
-		Name = "FortSign",
-		Size = Vector3.new(18, 3.4, 0.5),
-		CFrame = CFrame.new(0, 6.6, -35),
-		Color = Color3.fromRGB(52, 38, 26),
-		Material = Enum.Material.WoodPlanks,
-		CanCollide = false,
-		CanQuery = false,
-	}, workspace)
-	local signGui = Instance.new("BillboardGui")
-	signGui.Size = UDim2.fromOffset(320, 64)
-	signGui.AlwaysOnTop = true
-	signGui.MaxDistance = 220
-	signGui.Parent = signBoard
-	local signLabel = Instance.new("TextLabel")
-	signLabel.Size = UDim2.fromScale(1, 1)
-	signLabel.BackgroundTransparency = 1
-	signLabel.Font = Enum.Font.GothamBlack
-	signLabel.TextScaled = true
-	signLabel.TextColor3 = Color3.fromRGB(255, 226, 160)
-	signLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-	signLabel.TextStrokeTransparency = 0.2
-	signLabel.Text = "FORT ZOMBIE"
-	signLabel.Parent = signGui
-	local signLimit = Instance.new("UITextSizeConstraint")
-	signLimit.MaxTextSize = 38
-	signLimit.Parent = signLabel
-
-	-- crates
+	makeSign("FORT ZOMBIE", Vector3.new(0, 6.6, -35), 18)
 	for _, spec in ipairs({
 		{ position = Vector3.new(-22, 0, -54), size = Vector3.new(4, 4, 4) },
 		{ position = Vector3.new(24, 0, -57), size = Vector3.new(4, 4, 4) },
@@ -1697,12 +2400,9 @@ local function buildWorld()
 		}, workspace)
 	end
 
-	-- barrels
 	for _, spot in ipairs({
-		Vector3.new(-31, 0, -47),
-		Vector3.new(33, 0, -44),
-		Vector3.new(-6, 0, -76),
-		Vector3.new(27, 0, -65),
+		Vector3.new(-31, 0, -47), Vector3.new(33, 0, -44),
+		Vector3.new(-6, 0, -76), Vector3.new(27, 0, -65),
 	}) do
 		newPart({
 			Name = "Barrel",
@@ -1714,7 +2414,6 @@ local function buildWorld()
 		}, workspace)
 	end
 
-	-- sandbag cover
 	for _, baseX in ipairs({ -38, 35 }) do
 		for row = 0, 1 do
 			for index = 0, 2 do
@@ -1730,7 +2429,6 @@ local function buildWorld()
 		end
 	end
 
-	-- campfire
 	local fire = newPart({
 		Name = "Campfire",
 		Size = Vector3.new(3.4, 1.2, 3.4),
@@ -1748,7 +2446,6 @@ local function buildWorld()
 	fireLight:SetAttribute("BaseBrightness", 2.4)
 	table.insert(State.fireLights, fireLight)
 
-	-- wall torches
 	for _, x in ipairs({ -52, -26, 26, 52 }) do
 		newPart({
 			Name = "TorchPost",
@@ -1777,7 +2474,6 @@ local function buildWorld()
 		table.insert(State.fireLights, torchLight)
 	end
 
-	-- lanterns
 	for _, x in ipairs({ -44, 44 }) do
 		newPart({
 			Name = "LanternPost",
@@ -1788,28 +2484,13 @@ local function buildWorld()
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
-		local lamp = newPart({
-			Name = "Lantern",
-			Size = Vector3.new(1.4, 1.8, 1.4),
-			CFrame = CFrame.new(x, 9.6, -48),
-			Color = Color3.fromRGB(255, 210, 130),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			CanQuery = false,
-		}, workspace)
-		local lampLight = Instance.new("PointLight")
-		lampLight.Brightness = 1.6
-		lampLight.Range = 34
-		lampLight.Color = Color3.fromRGB(255, 200, 140)
-		lampLight.Parent = lamp
+		makeLamp(Vector3.new(x, 9.6, -48), 1.6, 34)
 	end
 
 	-- watchtower
 	for _, offset in ipairs({
-		Vector2.new(-4.2, -4.2),
-		Vector2.new(4.2, -4.2),
-		Vector2.new(-4.2, 4.2),
-		Vector2.new(4.2, 4.2),
+		Vector2.new(-4.2, -4.2), Vector2.new(4.2, -4.2),
+		Vector2.new(-4.2, 4.2), Vector2.new(4.2, 4.2),
 	}) do
 		newPart({
 			Name = "TowerLeg",
@@ -1850,105 +2531,327 @@ local function buildWorld()
 	truss.Color = Color3.fromRGB(76, 80, 90)
 	truss.Material = Enum.Material.Metal
 	truss.Parent = workspace
+	makeLamp(Vector3.new(4, 9.4, -101), 1.4, 30)
+
+	----------------------------------------------------------------
+	-- STREETLIGHTS + CARS
+	----------------------------------------------------------------
+	for _, spot in ipairs({
+		Vector2.new(13, -8), Vector2.new(-13, 70),
+		Vector2.new(13, 170), Vector2.new(-13, 245),
+	}) do
+		makeStreetlight(spot.X, spot.Y)
+	end
+
+	makeCar(13, 20, 0, Color3.fromRGB(120, 70, 60))
+	makeCar(-13, 90, 180, Color3.fromRGB(80, 100, 120))
+	makeCar(13, 210, 0, Color3.fromRGB(110, 110, 80))
+	makeCar(-13, 270, 180, Color3.fromRGB(90, 90, 90))
+
+	----------------------------------------------------------------
+	-- DINER (food)
+	----------------------------------------------------------------
+	buildBuilding(110, 45, 34, 22, 9, Color3.fromRGB(120, 66, 58), Color3.fromRGB(54, 42, 38))
+	makeSign("DINER", Vector3.new(110, 12, 34), 14)
+	makeTable(110, 50, 20, 4, 2.4)
+	makeFood(Vector3.new(102, 3.0, 50), "burger")
+	makeFood(Vector3.new(110, 2.65, 50), "soda")
+	makeFood(Vector3.new(118, 3.0, 50), "burger")
+	makeTable(120, 38, 4, 4, 2.1)
+	makeFood(Vector3.new(120, 2.35, 38), "soda")
+	makeLamp(Vector3.new(110, 6.4, 45), 1.5, 26)
+
+	----------------------------------------------------------------
+	-- HOUSE A (food, flashlight, cash)
+	----------------------------------------------------------------
+	buildBuilding(-110, 15, 26, 20, 8, Color3.fromRGB(92, 92, 98), Color3.fromRGB(48, 44, 44))
+	makeSign("ABANDONED HOUSE", Vector3.new(-110, 11, 5), 18)
+	makeTable(-110, 18, 6, 3, 2.3)
+	makeFood(Vector3.new(-111, 2.5, 18), "beans")
+	makeTable(-102, 10, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(-102, 1.8, 10))
+	makeCashStash(Vector3.new(-118, 0, 21), 45, "houseA_cash")
+	makeLamp(Vector3.new(-110, 6, 15), 1.4, 24)
+
+	----------------------------------------------------------------
+	-- HOUSE B (medkit, flashlight, cash)
+	----------------------------------------------------------------
+	buildBuilding(-195, 145, 28, 22, 9, Color3.fromRGB(110, 96, 80), Color3.fromRGB(50, 40, 36))
+	makeSign("ABANDONED HOUSE", Vector3.new(-195, 12, 134), 18)
+	makeTable(-195, 150, 7, 3, 2.3)
+	makeFood(Vector3.new(-195, 2.45, 150), "medkit")
+	makeTable(-188, 139, 4, 3, 1.8)
+	makeFood(Vector3.new(-188, 2.05, 139), "soda")
+	makeTable(-205, 155, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(-205, 1.825, 155))
+	makeCashStash(Vector3.new(-188, 0, 142), 55, "houseB_cash")
+	makeLamp(Vector3.new(-195, 6.8, 145), 1.4, 26)
+
+	----------------------------------------------------------------
+	-- HOUSE C (food, cash)
+	----------------------------------------------------------------
+	buildBuilding(175, 235, 26, 20, 8, Color3.fromRGB(86, 94, 104), Color3.fromRGB(44, 46, 50))
+	makeSign("ABANDONED HOUSE", Vector3.new(175, 11, 225), 18)
+	makeTable(175, 240, 6, 3, 2.3)
+	makeFood(Vector3.new(175, 2.9, 240), "burger")
+	makeTable(183, 230, 4, 3, 1.8)
+	makeFood(Vector3.new(183, 2.0, 230), "beans")
+	makeCashStash(Vector3.new(165, 0, 228), 45, "houseC_cash")
+	makeLamp(Vector3.new(175, 6, 235), 1.4, 24)
+
+	----------------------------------------------------------------
+	-- GUN SHOP (free guns + cash)
+	----------------------------------------------------------------
+	buildBuilding(135, 155, 32, 22, 10, Color3.fromRGB(74, 82, 96), Color3.fromRGB(38, 42, 50))
+	makeSign("GUN SHOP", Vector3.new(135, 13, 144), 14)
+	makeGunRack("smg", Vector3.new(124, 0, 150))
+	makeGunRack("shotgun", Vector3.new(124, 0, 156))
+	makeGunRack("rifle", Vector3.new(124, 0, 162))
+	makeTable(141, 163, 16, 3, 2.4)
+	makeCashStash(Vector3.new(141, 2.3, 163), 70, "gunshop_cash")
+	makeLamp(Vector3.new(135, 7.4, 155), 1.6, 28)
+
+	----------------------------------------------------------------
+	-- GAS STATION (food)
+	----------------------------------------------------------------
+	buildBuilding(-160, 255, 24, 18, 8, Color3.fromRGB(96, 88, 70), Color3.fromRGB(40, 40, 38))
+	makeSign("GAS STATION", Vector3.new(-160, 11, 246), 16)
+	makeTable(-160, 258, 8, 3, 2.3)
+	makeFood(Vector3.new(-162, 2.55, 258), "soda")
+	makeFood(Vector3.new(-158, 2.9, 258), "burger")
+	makeFood(Vector3.new(-164, 2.5, 258), "beans")
+	for _, x in ipairs({ -170, -150 }) do
+		newPart({
+			Name = "CanopyPost",
+			Size = Vector3.new(0.5, 5, 0.5),
+			CFrame = CFrame.new(x, 2.5, 232),
+			Color = Color3.fromRGB(70, 70, 66),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+		}, workspace)
+	end
 	newPart({
-		Name = "TowerLamp",
-		Size = Vector3.new(1, 1.2, 1),
-		CFrame = CFrame.new(4, 9.4, -101),
-		Color = Color3.fromRGB(255, 210, 130),
+		Name = "CanopyRoof",
+		Size = Vector3.new(26, 0.4, 14),
+		CFrame = CFrame.new(-160, 5.2, 232),
+		Color = Color3.fromRGB(120, 110, 90),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	}, workspace)
+	for _, x in ipairs({ -166, -154 }) do
+		newPart({
+			Name = "GasPump",
+			Size = Vector3.new(1.6, 3, 1.2),
+			CFrame = CFrame.new(x, 1.5, 232),
+			Color = Color3.fromRGB(160, 60, 50),
+			Material = Enum.Material.CorrodedMetal,
+			CanCollide = true,
+		}, workspace)
+	end
+	makeLamp(Vector3.new(-160, 7, 255), 1.4, 24)
+
+	----------------------------------------------------------------
+	-- CHURCH (medkits, flashlight, graveyard)
+	----------------------------------------------------------------
+	buildBuilding(-235, -75, 30, 42, 14, Color3.fromRGB(120, 116, 108), Color3.fromRGB(44, 42, 40))
+	makeSign("CHURCH", Vector3.new(-235, 17, -96), 12)
+	for _, z in ipairs({ -84, -78, -72 }) do
+		for _, x in ipairs({ -243, -227 }) do
+			newPart({
+				Name = "Pew",
+				Size = Vector3.new(9, 0.4, 1.6),
+				CFrame = CFrame.new(x, 1.2, z),
+				Color = Color3.fromRGB(82, 60, 42),
+				Material = Enum.Material.Wood,
+				CanCollide = true,
+			}, workspace)
+			newPart({
+				Name = "PewBack",
+				Size = Vector3.new(9, 0.9, 0.25),
+				CFrame = CFrame.new(x, 1.65, z + 0.8),
+				Color = Color3.fromRGB(82, 60, 42),
+				Material = Enum.Material.Wood,
+				CanCollide = true,
+			}, workspace)
+		end
+	end
+	newPart({
+		Name = "Altar",
+		Size = Vector3.new(8, 1.6, 2.4),
+		CFrame = CFrame.new(-235, 0.8, -60),
+		Color = Color3.fromRGB(104, 84, 62),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	}, workspace)
+	makeFood(Vector3.new(-237, 1.6, -60), "medkit")
+	makeFood(Vector3.new(-233, 1.6, -60), "medkit")
+	makeFlashlightPickup(Vector3.new(-238, 1.55, -60))
+	newPart({
+		Name = "Steeple",
+		Size = Vector3.new(10, 6, 10),
+		CFrame = CFrame.new(-235, 17, -60),
+		Color = Color3.fromRGB(120, 116, 108),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	}, workspace)
+	newPart({
+		Name = "SteepleRoof",
+		Size = Vector3.new(12, 0.6, 12),
+		CFrame = CFrame.new(-235, 20.3, -60),
+		Color = Color3.fromRGB(60, 58, 56),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	}, workspace)
+	makeLamp(Vector3.new(-235, 8, -75), 1.6, 30)
+
+	for index, spot in ipairs({
+		Vector2.new(-262, -40), Vector2.new(-252, -46), Vector2.new(-270, -52),
+		Vector2.new(-256, -30), Vector2.new(-244, -38), Vector2.new(-268, -30),
+		Vector2.new(-250, -22), Vector2.new(-262, -18),
+	}) do
+		makeTombstone(spot.X, spot.Y, index * 17)
+	end
+
+	----------------------------------------------------------------
+	-- WAREHOUSE (minigun + cash)
+	----------------------------------------------------------------
+	buildBuilding(235, 130, 46, 32, 13, Color3.fromRGB(86, 88, 92), Color3.fromRGB(40, 42, 46))
+	makeSign("WAREHOUSE", Vector3.new(235, 16, 114), 16)
+	makeGunRack("minigun", Vector3.new(222, 0, 138))
+	makeCashStash(Vector3.new(248, 0, 140), 80, "warehouse_cash")
+	makeTable(235, 120, 8, 3, 2.3)
+	makeFood(Vector3.new(235, 2.45, 120), "medkit")
+	for _, spot in ipairs({
+		Vector2.new(218, 120), Vector2.new(220, 126), Vector2.new(250, 118), Vector2.new(252, 126),
+	}) do
+		newPart({
+			Name = "WarehouseCrate",
+			Size = Vector3.new(5, 5, 5),
+			CFrame = CFrame.new(spot.X, 2.5, spot.Y),
+			Color = Color3.fromRGB(104, 78, 50),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		}, workspace)
+	end
+	makeLamp(Vector3.new(235, 10, 130), 1.8, 34)
+
+	----------------------------------------------------------------
+	-- MILITARY CHECKPOINT (RPG)
+	----------------------------------------------------------------
+	makeSign("CHECKPOINT", Vector3.new(40, 9, 286), 16)
+	makeTent(40, 300)
+	makeGunRack("rpg", Vector3.new(40, 0, 300))
+	for _, offset in ipairs({
+		Vector2.new(20, 292), Vector2.new(20, 296), Vector2.new(60, 292), Vector2.new(60, 296),
+	}) do
+		newPart({
+			Name = "CheckpointSandbag",
+			Size = Vector3.new(3, 1.05, 1.5),
+			CFrame = CFrame.new(offset.X, 0.55, offset.Y),
+			Color = Color3.fromRGB(140, 128, 96),
+			Material = Enum.Material.Fabric,
+			CanCollide = true,
+		}, workspace)
+	end
+	for _, spot in ipairs({ Vector2.new(28, 306), Vector2.new(52, 306) }) do
+		newPart({
+			Name = "AmmoCrate",
+			Size = Vector3.new(4, 3, 3),
+			CFrame = CFrame.new(spot.X, 1.5, spot.Y),
+			Color = Color3.fromRGB(76, 88, 60),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		}, workspace)
+	end
+	makeFood(Vector3.new(28, 3.0, 306), "medkit")
+
+	-- map sign outside the gate
+	newPart({
+		Name = "MapSignPost",
+		Size = Vector3.new(0.5, 5, 0.5),
+		CFrame = CFrame.new(18, 2.5, -20),
+		Color = Color3.fromRGB(70, 52, 36),
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	makeSign("DINER EAST   -   GUN SHOP NORTH   -   HOUSES WEST   -   CHECKPOINT FAR NORTH", Vector3.new(18, 5.6, -20), 14)
+	local mapLight = newPart({
+		Name = "MapSignLamp",
+		Size = Vector3.new(1, 0.6, 0.4),
+		CFrame = CFrame.new(18, 6.8, -20),
+		Color = Color3.fromRGB(255, 214, 150),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
+	local lampLight = Instance.new("PointLight")
+	lampLight.Brightness = 1.4
+	lampLight.Range = 20
+	lampLight.Color = Color3.fromRGB(255, 205, 150)
+	lampLight.Parent = mapLight
 
-	-- extra trees
-	local treeSpots = {
-		Vector3.new(-86, 0, 46), Vector3.new(-64, 0, 74), Vector3.new(-38, 0, 108),
-		Vector3.new(76, 0, 58), Vector3.new(92, 0, 22), Vector3.new(50, 0, 104),
-		Vector3.new(-104, 0, -28), Vector3.new(100, 0, -52), Vector3.new(-72, 0, 24),
-		Vector3.new(-108, 0, 88), Vector3.new(106, 0, 96), Vector3.new(64, 0, 112),
-		Vector3.new(-96, 0, 104), Vector3.new(108, 0, 12), Vector3.new(-112, 0, 30),
-	}
-	for _, spot in ipairs(treeSpots) do
-		local height = math.random(9, 16)
-		newPart({
-			Name = "DeadTree",
-			Size = Vector3.new(1.1, height, 1.1),
-			CFrame = CFrame.new(spot.X, height * 0.5, spot.Z)
-				* CFrame.Angles(math.rad(math.random(-6, 6)), math.random() * math.pi, math.rad(math.random(-6, 6))),
-			Color = Color3.fromRGB(48, 38, 30),
-			Material = Enum.Material.Wood,
-			CanCollide = false,
-			CanQuery = false,
-		}, workspace)
-		newPart({
-			Name = "Branch",
-			Size = Vector3.new(0.5, 4.5, 0.5),
-			CFrame = CFrame.new(spot.X + 1.2, height - 2.4, spot.Z)
-				* CFrame.Angles(0, 0, math.rad(math.random(20, 40))),
-			Color = Color3.fromRGB(48, 38, 30),
-			Material = Enum.Material.Wood,
-			CanCollide = false,
-			CanQuery = false,
-		}, workspace)
-	end
-
-	-- bushes
+	----------------------------------------------------------------
+	-- NATURE
+	----------------------------------------------------------------
 	for _, spot in ipairs({
-		Vector3.new(-74, 0, 60), Vector3.new(-55, 0, 86), Vector3.new(62, 0, 72),
-		Vector3.new(86, 0, 42), Vector3.new(-90, 0, 8), Vector3.new(98, 0, -30),
-		Vector3.new(-60, 0, 30), Vector3.new(40, 0, 96), Vector3.new(-20, 0, 84),
-		Vector3.new(74, 0, 100),
+		Vector2.new(-60, 80), Vector2.new(-40, 180), Vector2.new(-200, 90),
+		Vector2.new(-250, 190), Vector2.new(-330, 300), Vector2.new(60, 80),
+		Vector2.new(170, 40), Vector2.new(60, 300), Vector2.new(180, 200),
+		Vector2.new(300, 120), Vector2.new(320, 20), Vector2.new(250, 260),
+		Vector2.new(-300, 0), Vector2.new(300, -150), Vector2.new(-250, -180),
+		Vector2.new(120, -160), Vector2.new(-60, -180), Vector2.new(350, 300),
+		Vector2.new(-350, 300), Vector2.new(350, -300), Vector2.new(-350, -300),
 	}) do
-		newPart({
-			Name = "Bush",
-			Size = Vector3.new(math.random(3, 5), math.random(1.5, 3), math.random(3, 5)),
-			CFrame = CFrame.new(spot.X, 0.8, spot.Z),
-			Color = Color3.fromRGB(34, 62, 38),
-			Material = Enum.Material.Grass,
-			CanCollide = false,
-			CanQuery = false,
-		}, workspace)
+		makeTree(spot.X, spot.Y)
 	end
 
-	-- pond
+	for _, spot in ipairs({
+		Vector2.new(-74, 60), Vector2.new(-55, 86), Vector2.new(62, 72),
+		Vector2.new(86, 42), Vector2.new(-90, 8), Vector2.new(98, -30),
+		Vector2.new(-60, 30), Vector2.new(40, 96), Vector2.new(-20, 84),
+		Vector2.new(74, 100), Vector2.new(-180, 210), Vector2.new(210, 210),
+		Vector2.new(-260, 260), Vector2.new(280, 320), Vector2.new(-320, 120),
+	}) do
+		makeBush(spot.X, spot.Y)
+	end
+
+	for _, spot in ipairs({
+		Vector2.new(-54, 64), Vector2.new(34, 88), Vector2.new(88, -12),
+		Vector2.new(-94, 6), Vector2.new(12, 110), Vector2.new(-110, 66),
+		Vector2.new(-104, 84), Vector2.new(82, 34), Vector2.new(-280, 240),
+		Vector2.new(300, 200), Vector2.new(-200, -140),
+	}) do
+		makeRock(spot.X, spot.Y)
+	end
+
+	-- lake
 	newPart({
-		Name = "Pond",
-		Size = Vector3.new(22, 0.2, 16),
-		CFrame = CFrame.new(-94, 0.1, 76),
+		Name = "Lake",
+		Size = Vector3.new(100, 0.25, 80),
+		CFrame = CFrame.new(-315, 0.12, 60),
 		Color = Color3.fromRGB(42, 76, 96),
 		Material = Enum.Material.Glass,
-		Transparency = 0.25,
+		Transparency = 0.2,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 
-	local rockSpots = {
-		Vector3.new(-54, 0, 64), Vector3.new(34, 0, 88), Vector3.new(88, 0, -12),
-		Vector3.new(-94, 0, 6), Vector3.new(12, 0, 110), Vector3.new(-110, 0, 66),
-		Vector3.new(-104, 0, 84), Vector3.new(82, 0, 34),
-	}
-	for _, spot in ipairs(rockSpots) do
-		newPart({
-			Name = "Rock",
-			Size = Vector3.new(math.random(3, 5), math.random(2, 3), math.random(3, 5)),
-			CFrame = CFrame.new(spot.X, 0.8, spot.Z),
-			Color = Color3.fromRGB(78, 80, 82),
-			Material = Enum.Material.Slate,
-			CanCollide = true,
-		}, workspace)
-	end
-
+	----------------------------------------------------------------
+	-- ZOMBIE SPAWNS
+	----------------------------------------------------------------
 	State.spawnPoints = {
-		Vector3.new(0, 0, 95),
-		Vector3.new(-70, 0, 92),
-		Vector3.new(70, 0, 92),
-		Vector3.new(-104, 0, 50),
-		Vector3.new(104, 0, 50),
-		Vector3.new(-104, 0, -10),
-		Vector3.new(104, 0, -10),
-		Vector3.new(-85, 0, 104),
-		Vector3.new(85, 0, 104),
-		Vector3.new(0, 0, 70),
+		Vector3.new(0, 0, 100),
+		Vector3.new(0, 0, 170),
+		Vector3.new(-100, 0, 80),
+		Vector3.new(100, 0, 80),
+		Vector3.new(-150, 0, -20),
+		Vector3.new(150, 0, -20),
+		Vector3.new(-90, 0, -140),
+		Vector3.new(90, 0, -140),
+		Vector3.new(-200, 0, -60),
+		Vector3.new(200, 0, -60),
+		Vector3.new(-50, 0, 200),
 	}
 end
 
@@ -1961,6 +2864,9 @@ local function onCharacterAdded(player, character)
 		local bonus = (State.hpLevel[player] or 0) * 25
 		humanoid.MaxHealth = 100 + bonus
 		humanoid.Health = 100 + bonus
+	end
+	if State.flashlight[player] then
+		attachFlashlight(player)
 	end
 	State.weapon[player] = State.weapon[player] or "pistol"
 	equipWeapon(player, State.weapon[player])
@@ -1997,7 +2903,7 @@ local function setupPlayer(player)
 	end
 
 	makeHUD(player)
-	showMessage(player, "DEFEND THE BASE", 3)
+	showMessage(player, "DEFEND THE BASE - LOOT THE TOWN", 3)
 end
 
 ----------------------------------------------------------------
@@ -2137,6 +3043,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.buyCooldown[player] = nil
 	State.owned[player] = nil
 	State.weapon[player] = nil
+	State.flashlight[player] = nil
+	State.looted[player] = nil
 end)
 
 task.spawn(function()
@@ -2215,7 +3123,6 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local position = zombie.model:GetPivot().Position
 
-		-- barbed wire contact damage
 		if now >= zombie.wireTick then
 			local wire = nearestWire(position, CONFIG.wireContactRadius)
 			if wire then
@@ -2235,10 +3142,10 @@ RunService.Heartbeat:Connect(function(delta)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if humanoid and humanoid.Health > 0 and root then
-				local hiddenBehindWall = State.wallAlive and insideBase(root.Position)
-				if not hiddenBehindWall then
+				local hidden = (State.wallAlive and insideBase(root.Position)) or insideBuilding(root.Position)
+				if not hidden then
 					local distance = (root.Position - position).Magnitude
-					if distance < 20 and (not targetDistance or distance < targetDistance) then
+					if distance < CONFIG.zombieAggroRange and (not targetDistance or distance < targetDistance) then
 						targetPlayer = player
 						targetDistance = distance
 					end

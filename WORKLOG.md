@@ -141,3 +141,57 @@ endgame gun.
 
 - Playtest wire HP/damage and the turret range curve.
 - DataStore save, sound pass, special zombies, boss every 10 waves.
+
+## 2026-12-12 — Open world, loot and shops (v4)
+
+Turned the arena into an 800 × 800 looting map around the fort.
+
+**Map**
+
+- New 800 × 800 ground with forest borders, main road, crossroad, dirt paths,
+  streetlights, four parked cars, a lake, extra dead trees, bushes and rocks.
+- Nine points of interest, each with a large glowing sign:
+  DINER, three ABANDONED HOUSEs, GUN SHOP, GAS STATION, CHURCH (plus graveyard
+  and steeple), WAREHOUSE, MILITARY CHECKPOINT.
+- Map signpost at the gate with directions; buildings have interiors, windows,
+  porches, furniture and interior lamps.
+
+**Food / eating**
+
+- Clickable food items on tables/counters/altars: burger (+30), soda (+15),
+  canned food (+20), medkit (+60). Can't eat at full HP. Eaten food respawns
+  after 45 seconds.
+
+**Flashlights**
+
+- Pickups in two houses and the church grant a permanent headlamp PointLight
+  (range 46) that survives respawns.
+
+**Cash and free guns**
+
+- Cash stashes in the diner-area houses, gun shop and warehouse give 45–80
+  coins once per player per session.
+- Gun racks: SMG, Shotgun and Battle Rifle in the gun shop, Minigun in the
+  warehouse, RPG at the checkpoint. Found guns are unlocked free and equipped.
+
+**Gameplay changes**
+
+- Zombies spawn around the whole town (11 ring points), walk at 10 base speed,
+  and aggro players within 30 studs while exploring.
+- Players inside any building are hidden from zombie targeting, so houses work
+  as safe rooms.
+- Intermission raised to 24 seconds (loot window), first wave delay 15.
+- HUD hint and cleared-wave text point players at looting.
+
+**Verification**
+
+- Server and client compile with the official Luau compiler; analyzer reports
+  no lint warnings.
+- Place file rebuilt and XML validated (2 scripts, 97 KB).
+- Needs a Studio playtest for map feel, loot balance and wave pacing.
+
+**Next**
+
+- Playtest the open-world loop: is 24s enough to loot, are zombies too slow?
+- DataStore save, sound pass, special zombies, boss every 10 waves.
+- More town locations: hospital, school, police station.
