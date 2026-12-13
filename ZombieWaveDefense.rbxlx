@@ -222,6 +222,18 @@ local WEAPON_RANKS = {
 	rpg = 6,
 }
 
+local BOSS_MILESTONES = {
+	{ kills = 1000, variant = "boss1" },
+	{ kills = 3000, variant = "boss2" },
+	{ kills = 5000, variant = "boss3" },
+}
+
+local BOSS_INFO = {
+	boss1 = { name = "THE ABOMINATION", hp = 2500, speed = 6, damage = 25, coins = 500, baseY = 5.7 },
+	boss2 = { name = "SPRINT REAPER", hp = 1800, speed = 16, damage = 30, coins = 750, baseY = 6.1 },
+	boss3 = { name = "MUTANT COLOSSUS", hp = 5000, speed = 20, damage = 50, coins = 1500, baseY = 6.1 },
+}
+
 local FOOD_DEFS = {
 	burger = { name = "BURGER", heal = 30 },
 	soda = { name = "SODA", heal = 15 },
@@ -309,6 +321,9 @@ local State = {
 	dayNumber = 1,
 	phaseEndsAt = 0,
 	atmosphere = nil,
+	totalKills = 0,
+	nextBossMilestone = 1,
+	nextEndlessBoss = 7000,
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -471,6 +486,16 @@ local function makeHUD(player)
 	info.BackgroundTransparency = 1
 	info.TextColor3 = Color3.fromRGB(214, 220, 230)
 
+	local boss = makeHUDLabel(
+		gui, "Boss",
+		UDim2.fromScale(0.5, 0.12), UDim2.new(0.6, 0, 0.03, 0),
+		15, Enum.TextXAlignment.Center
+	)
+	boss.AnchorPoint = Vector2.new(0.5, 0)
+	boss.BackgroundTransparency = 1
+	boss.TextColor3 = Color3.fromRGB(255, 156, 96)
+	boss.Text = "KILLS 0"
+
 	local wall = makeHUDLabel(
 		gui, "Wall",
 		UDim2.fromScale(0.015, 0.015), UDim2.new(0.32, 0, 0.05, 0),
@@ -631,6 +656,7 @@ local function makeHUD(player)
 		gui = gui,
 		wave = wave,
 		info = info,
+		boss = boss,
 		wall = wall,
 		hp = hp,
 		wire = wire,
@@ -689,6 +715,14 @@ local function updateHUD()
 				State.dayNumber or 1,
 				minutes,
 				seconds
+			)
+
+			local nextMilestone = BOSS_MILESTONES[State.nextBossMilestone]
+			local nextBossKills = nextMilestone and nextMilestone.kills or State.nextEndlessBoss
+			hud.boss.Text = string.format(
+				"KILLS %d  -  NEXT BOSS AT %d",
+				State.totalKills,
+				nextBossKills
 			)
 			if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
 				hud.info.Text = "IN THE LOBBY - SPIN OR RETURN"
@@ -1067,14 +1101,21 @@ end
 ----------------------------------------------------------------
 -- ZOMBIES
 ----------------------------------------------------------------
+local ZOMBIE_MODEL_NAMES = {
+	brute = "BruteZombie",
+	runner = "RunnerZombie",
+	crawler = "CrawlerZombie",
+	sprinter = "SprinterZombie",
+	spitter = "SpitterZombie",
+	boss1 = "AbominationBoss",
+	boss2 = "SprintReaperBoss",
+	boss3 = "MutantColossusBoss",
+}
+
 local function buildZombieModel(variant)
 	variant = variant or "normal"
 	local model = Instance.new("Model")
-	model.Name = variant == "brute" and "BruteZombie"
-		or (variant == "runner" and "RunnerZombie"
-		or (variant == "crawler" and "CrawlerZombie"
-		or (variant == "sprinter" and "SprinterZombie"
-		or (variant == "spitter" and "SpitterZombie" or "Zombie"))))
+	model.Name = ZOMBIE_MODEL_NAMES[variant] or "Zombie"
 	local parts = {}
 	local colors = {}
 
@@ -1233,6 +1274,79 @@ local function buildZombieModel(variant)
 			table.insert(parts, eye)
 			colors[eye] = eyeColor
 		end
+	elseif variant == "boss1" then
+		torso = add("Torso", Vector3.new(4.6, 4.2, 2.4), Vector3.new(0, 0, 0), Color3.fromRGB(128, 42, 46))
+		add("Head", Vector3.new(2.6, 2.6, 2.6), Vector3.new(0, 3.4, 0), Color3.fromRGB(152, 60, 62))
+		add("ArmL", Vector3.new(1.5, 3.8, 1.5), Vector3.new(-3.05, 0.1, 0), Color3.fromRGB(110, 34, 38))
+		add("ArmR", Vector3.new(1.5, 3.8, 1.5), Vector3.new(3.05, 0.1, 0), Color3.fromRGB(110, 34, 38))
+		add("ArmL2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(-3.35, -2.4, 0.1), Color3.fromRGB(96, 28, 32))
+		add("ArmR2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(3.35, -2.4, 0.1), Color3.fromRGB(96, 28, 32))
+		add("LegL", Vector3.new(1.9, 3.6, 1.9), Vector3.new(-1.25, -3.9, 0), Color3.fromRGB(78, 22, 26))
+		add("LegR", Vector3.new(1.9, 3.6, 1.9), Vector3.new(1.25, -3.9, 0), Color3.fromRGB(78, 22, 26))
+
+		local eyeColor = Color3.fromRGB(255, 230, 60)
+		for _, x in ipairs({ -0.62, 0.62 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.5, 0.28, 0.2),
+				CFrame = CFrame.new(x, 3.5, -1.32),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
+	elseif variant == "boss2" then
+		torso = add("Torso", Vector3.new(3.0, 3.6, 1.6), Vector3.new(0, 0, 0), Color3.fromRGB(58, 118, 62))
+		add("Head", Vector3.new(2.0, 2.0, 2.0), Vector3.new(0, 2.9, 0), Color3.fromRGB(76, 146, 78))
+		add("ArmL", Vector3.new(0.95, 3.6, 0.95), Vector3.new(-2.0, 0, 0), Color3.fromRGB(50, 104, 54))
+		add("ArmR", Vector3.new(0.95, 3.6, 0.95), Vector3.new(2.0, 0, 0), Color3.fromRGB(50, 104, 54))
+		add("LegL", Vector3.new(1.25, 4.2, 1.25), Vector3.new(-0.95, -4.0, -0.1), Color3.fromRGB(38, 86, 42))
+		add("LegR", Vector3.new(1.25, 4.2, 1.25), Vector3.new(0.95, -4.0, -0.1), Color3.fromRGB(38, 86, 42))
+
+		local eyeColor = Color3.fromRGB(180, 255, 90)
+		for _, x in ipairs({ -0.45, 0.45 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.5, 0.3, 0.2),
+				CFrame = CFrame.new(x, 3.0, -1.02),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
+	elseif variant == "boss3" then
+		torso = add("Torso", Vector3.new(5.0, 4.6, 2.6), Vector3.new(0, 0, 0), Color3.fromRGB(96, 52, 128))
+		add("Head", Vector3.new(3.0, 3.0, 3.0), Vector3.new(0, 3.8, 0), Color3.fromRGB(120, 68, 154))
+		-- 3 arms
+		add("ArmL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-3.3, 0.2, 0), Color3.fromRGB(82, 42, 112))
+		add("ArmR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(3.3, 0.2, 0), Color3.fromRGB(82, 42, 112))
+		add("ArmMid", Vector3.new(1.4, 3.8, 1.4), Vector3.new(0, 1.4, -1.9), Color3.fromRGB(88, 46, 118))
+		-- 4 legs
+		add("LegFL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-1.35, -4.0, -1.05), Color3.fromRGB(62, 30, 88))
+		add("LegFR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(1.35, -4.0, -1.05), Color3.fromRGB(62, 30, 88))
+		add("LegBL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-1.35, -4.0, 1.05), Color3.fromRGB(62, 30, 88))
+		add("LegBR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(1.35, -4.0, 1.05), Color3.fromRGB(62, 30, 88))
+
+		local eyeColor = Color3.fromRGB(255, 70, 190)
+		for _, x in ipairs({ -0.85, 0, 0.85 }) do
+			local eye = newPart({
+				Name = "Eye",
+				Size = Vector3.new(0.55, 0.35, 0.2),
+				CFrame = CFrame.new(x, 3.95, -1.52),
+				Color = eyeColor,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+			table.insert(parts, eye)
+			colors[eye] = eyeColor
+		end
 	else
 		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), ZOMBIE_TORSO)
 		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), ZOMBIE_SKIN)
@@ -1347,6 +1461,68 @@ local function coinPopup(position, amount)
 	floatingText(position, "+" .. amount, GOLD)
 end
 
+local function attachBossBar(zombie)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "BossBar"
+	gui.Size = UDim2.fromOffset(300, 58)
+	gui.StudsOffset = Vector3.new(0, 6.2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 700
+	gui.Parent = zombie.torso
+
+	local name = Instance.new("TextLabel")
+	name.Size = UDim2.new(1, 0, 0.46, 0)
+	name.BackgroundTransparency = 1
+	name.Font = Enum.Font.GothamBlack
+	name.TextScaled = true
+	name.TextColor3 = Color3.fromRGB(255, 214, 120)
+	name.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	name.TextStrokeTransparency = 0.1
+	name.Text = zombie.bossName or "BOSS"
+	name.Parent = gui
+
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 22
+	limit.Parent = name
+
+	local back = Instance.new("Frame")
+	back.AnchorPoint = Vector2.new(0.5, 0)
+	back.Position = UDim2.new(0.5, 0, 0.52, 0)
+	back.Size = UDim2.new(0.92, 0, 0.34, 0)
+	back.BackgroundColor3 = Color3.fromRGB(18, 14, 18)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = back
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0, 6)
+	fillCorner.Parent = fill
+
+	zombie.bossBar = fill
+end
+
+local function updateBossBar(zombie)
+	if not zombie.bossBar then
+		return
+	end
+	local fraction = math.clamp(zombie.hp / zombie.maxHP, 0, 1)
+	zombie.bossBar.Size = UDim2.fromScale(fraction, 1)
+	zombie.bossBar.BackgroundColor3 = Color3.fromRGB(220, 50, 50):Lerp(
+		Color3.fromRGB(255, 200, 60),
+		fraction
+	)
+end
+
 local spawnZombieAt
 
 local function killZombie(zombie, player)
@@ -1354,6 +1530,7 @@ local function killZombie(zombie, player)
 		return
 	end
 	zombie.dead = true
+	State.totalKills += 1
 	local position = zombie.model:GetPivot().Position
 	State.zombieByModel[zombie.model] = nil
 	popEffect(position)
@@ -1367,6 +1544,11 @@ local function killZombie(zombie, player)
 			stats.Kills.Value += 1
 			coinPopup(position, reward)
 		end
+	end
+
+	if zombie.isBoss then
+		announce(zombie.bossName .. " HAS FALLEN!")
+		return
 	end
 
 	if zombie.variant ~= "crawler" and math.random() < CONFIG.crawlerChance then
@@ -1386,6 +1568,9 @@ local function damageZombie(zombie, amount, player)
 	end
 	zombie.hp -= amount
 	flashZombie(zombie)
+	if zombie.bossBar then
+		updateBossBar(zombie)
+	end
 	if zombie.hp <= 0 then
 		killZombie(zombie, player)
 	end
@@ -1406,17 +1591,23 @@ local function countZombies(kind)
 end
 
 spawnZombieAt = function(position, kind, building, variant)
-	if countAliveZombies() >= CONFIG.hordeSafetyLimit then
+	variant = variant or "normal"
+	local bossInfo = BOSS_INFO[variant]
+	if not bossInfo and countAliveZombies() >= CONFIG.hordeSafetyLimit then
 		return nil
 	end
-	variant = variant or "normal"
 	local interior = kind == "interior"
 	local maxHP
 	local speed
 	local damage
 	local coinValue
 
-	if variant == "brute" then
+	if bossInfo then
+		maxHP = bossInfo.hp
+		speed = bossInfo.speed
+		damage = bossInfo.damage
+		coinValue = bossInfo.coins
+	elseif variant == "brute" then
 		maxHP = 150 + math.random(0, 30)
 		speed = 5.2
 		damage = 20
@@ -1451,7 +1642,9 @@ spawnZombieAt = function(position, kind, building, variant)
 
 	local model, torso, parts, colors = buildZombieModel(variant)
 	local baseY
-	if variant == "crawler" then
+	if bossInfo then
+		baseY = bossInfo.baseY
+	elseif variant == "crawler" then
 		baseY = interior and 0.7 or 0.4
 	else
 		baseY = interior and 2.9 or 2.6
@@ -1473,6 +1666,9 @@ spawnZombieAt = function(position, kind, building, variant)
 		damage = damage,
 		coinValue = coinValue,
 		baseY = baseY,
+		isBoss = bossInfo ~= nil,
+		bossName = bossInfo and bossInfo.name or nil,
+		structureDamage = bossInfo and 40 or nil,
 		sprintSpeed = variant == "sprinter" and CONFIG.sprinterBurstSpeed or nil,
 		nextSprint = 0,
 		sprintUntil = 0,
@@ -1486,6 +1682,9 @@ spawnZombieAt = function(position, kind, building, variant)
 	}
 	table.insert(State.zombies, zombie)
 	State.zombieByModel[model] = zombie
+	if bossInfo then
+		attachBossBar(zombie)
+	end
 	return zombie
 end
 
@@ -1655,6 +1854,19 @@ local function spawnAmbientZombie()
 		variant = randomCommonVariant()
 	end
 	spawnZombieAt(point, "ambient", nil, variant)
+end
+
+local function spawnBoss(variant)
+	local info = BOSS_INFO[variant]
+	if not info then
+		return nil
+	end
+	local boss = spawnZombieAt(Vector3.new(0, 0, 15), "ambient", nil, variant)
+	if boss then
+		popEffect(boss.model:GetPivot().Position)
+		announce(info.name .. " HAS ARRIVED AT THE FORT GATE")
+	end
+	return boss
 end
 
 local function createPoisonPool(position)
@@ -4805,7 +5017,7 @@ local function trimAmbientToTarget(target)
 		local farthest = nil
 		local farthestDistance = -1
 		for _, zombie in ipairs(State.zombies) do
-			if not zombie.dead and zombie.kind == "ambient" then
+			if not zombie.dead and zombie.kind == "ambient" and not zombie.isBoss then
 				local distance = nearestPlayerDistance(zombie.model:GetPivot().Position)
 				if distance > farthestDistance then
 					farthest = zombie
@@ -4909,6 +5121,22 @@ local function startSurvival()
 						spawnAmbientZombie()
 					end
 				end
+			end
+		end
+	end)
+
+	-- Boss milestones use the server-wide kill count.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local milestone = BOSS_MILESTONES[State.nextBossMilestone]
+			if milestone and State.totalKills >= milestone.kills then
+				State.nextBossMilestone += 1
+				spawnBoss(milestone.variant)
+			end
+			if State.totalKills >= State.nextEndlessBoss then
+				State.nextEndlessBoss += 2000
+				spawnBoss("boss3")
 			end
 		end
 	end)
@@ -5191,7 +5419,7 @@ repairPad.blurb.Text = "Rebuilds if destroyed"
 local lockerPad = makePad(Vector3.new(0, 0.3, -88), Color3.fromRGB(120, 160, 210), cycleWeapon)
 lockerPad.title.Text = "GUN LOCKER"
 lockerPad.price.Text = "CLICK TO SWAP"
-lockerPad.blurb.Text = "Swap your two carried guns"
+lockerPad.blurb.Text = "Swap your carried guns"
 
 State.wireSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(190, 190, 200), buyWire)
 refreshWireSign()
@@ -5351,7 +5579,8 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local targetPlayer = nil
 		local targetDistance = nil
-		local aggroRange = zombie.kind == "interior" and 30 or CONFIG.zombieAggroRange
+		local aggroRange = zombie.isBoss and 200
+			or (zombie.kind == "interior" and 30 or CONFIG.zombieAggroRange)
 		for _, player in ipairs(Players:GetPlayers()) do
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -5417,12 +5646,12 @@ RunService.Heartbeat:Connect(function(delta)
 		if targetKind == "wire" and targetWire and not targetWire.dead and distance < 3.5 then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
-				damageWire(targetWire, CONFIG.zombieWireDamage)
+				damageWire(targetWire, zombie.structureDamage or CONFIG.zombieWireDamage)
 			end
 		elseif targetKind == "wall" and State.wallAlive and distance < 3.5 then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
-				damageWall(CONFIG.zombieWallDamage)
+				damageWall(zombie.structureDamage or CONFIG.zombieWallDamage)
 			end
 		elseif targetKind == "player" and distance < 5 then
 			if now - zombie.lastAttack > 1.2 then

@@ -562,3 +562,30 @@ Added two live top-5 leaderboards and a native survival stat.
 - Server compiles; analyzer clean; place rebuilt (167 KB), XML validated.
 - Needs a playtest of permanent upgrades (buy, die, rejoin, confirm levels) and
   night visibility with/without flashlight.
+
+## 2026-12-13 - Boss kill milestones (v18)
+
+- Added a server-wide kill counter (`State.totalKills`) shown on the HUD as
+  `KILLS x - NEXT BOSS AT y`.
+- Three bosses spawn at the fort gate `(0, 0, 15)`:
+  - **1,000 kills - The Abomination**: 2,500 HP, speed 6, 25 damage, 500 coins.
+    Oversized red brute with two sets of arms.
+  - **3,000 kills - Sprint Reaper**: 1,800 HP, speed 16, 30 damage, 750 coins.
+    Oversized green sprinter, faster than any normal zombie.
+  - **5,000 kills - Mutant Colossus**: 5,000 HP, speed 20 (fastest), 50 damage
+    per close hit, 1,500 coins. Purple rig with exactly 3 arms and 4 legs.
+- Bosses get a BillboardGui name + health bar above their heads; the bar updates
+  on every hit.
+- Boss aggro range is 200 studs (normal 32); they hit walls/wire for 40.
+- Bosses never convert to crawlers and never queue a normal replacement.
+- After 5,000, the Mutant Colossus repeats every +2,000 kills.
+- Bosses are excluded from ambient trimming and bypass the 350 safety ceiling so
+  a milestone can never silently fail to spawn.
+- Kill counts are per-server and reset on shutdown; they are not saved.
+- README updated with the boss table and tips.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest: reach 1,000 kills, confirm the boss spawns at the gate, the
+  overhead bar drains, and the defeat announcement fires.

@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 1,000 / 3,000 / 5,000**.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -29,6 +29,7 @@ Nothing else to install. No models or assets to import.
 3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
 4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
 5. **Survive the outside.** The horde grows with your streak, and every kill is replaced **10 seconds later**.
+6. **Watch the kill counter.** At 1,000 / 3,000 / 5,000 server kills, a boss walks to the fort gate. After 5,000, the Colossus returns every +2,000.
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
@@ -99,7 +100,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 | **3-Leg Runner** | three legs, one big yellow eye, pale green | 40–55 | **12.8 (fast)** | 8 | **15** |
 
 - The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
-- The runner moves faster than any other zombie in the game (12.8) and is hard to outrun in a straight line; use doors and corners.
+- The runner moves faster than any **normal** zombie (12.8) and is hard to outrun in a straight line; use doors and corners. Bosses are faster still.
 - Normal buildings do **not** spawn mutants — only the hospital and its surroundings.
 
 ## The zombies
@@ -115,7 +116,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 
 **Spawn mix:** normal buildings roll roughly **70% regular, 15% sprinter, 15% spitter**; ambient zombies use a similar mix. Crawlers are never placed directly — they come from deaths.
 
-> The hospital's **3-Leg Runner (12.8 speed) is still the fastest zombie in the game**, ahead of the sprinter's 11-stud burst.
+> Normal zombies top out at the hospital's **3-Leg Runner (12.8 speed)**. The 1,000 and 3,000 kill bosses are faster, and the 5,000-kill boss is the fastest thing in the game.
 
 ### Spitter poison
 
@@ -152,6 +153,23 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - The HUD shows your own `SURVIVED m:ss` timer and the live zombie count.
 - There is no gameplay cap; a **350 technical safety ceiling** exists only to protect the server in marathon sessions.
 
+## Bosses (kill milestones)
+
+Kills are counted **server-wide**: solo they are your kills, in co-op they are the team's total. The HUD under the day/night timer shows `KILLS x - NEXT BOSS AT y`.
+
+| At kills | Boss | Look | HP | Speed | Close damage | Coins |
+|---|---|---|---|---|---|---|
+| **1,000** | **The Abomination** | huge red brute with two sets of arms | 2,500 | 6 | 25 | 500 |
+| **3,000** | **Sprint Reaper** | oversized green sprinter | 1,800 | **16** | 30 | 750 |
+| **5,000** | **Mutant Colossus** | purple mutant, **4 legs and 3 arms** | 5,000 | **20 (fastest)** | **50** | 1,500 |
+
+- Every boss spawns at the **fort gate** `(0, 0, 15)` with a glowing name and a **health bar above its head**.
+- Bosses see players from **200 studs** away (normal zombies: 32) and smash walls/wire for **40 damage per hit**.
+- The 5,000 boss is the **fastest zombie in the game** and hits for **50 per close hit** — do not let it corner you.
+- A boss does **not** spawn a replacement and cannot turn into a crawler when it dies. It just drops its coins and announces its defeat.
+- After 5,000, the **Mutant Colossus returns every +2,000 kills** (7,000, 9,000, 11,000, ...) so long runs keep escalating.
+- Kill counts reset when the server shuts down; they are not saved.
+
 ## The fort
 
 - Three wooden walls, **1,000 shared HP**, repaired at the **REPAIR WALL** pad (60 coins).
@@ -159,7 +177,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**. Turrets ignore zombies indoors.
 - **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
 - **Gun slots**: start with 2 and permanently buy up to 5 in the lobby. Picking up a gun beyond your slots keeps the best ones and drops the worst on the floor. **Q swaps** through carried guns.
-- **Gun Locker**: cycles between the two guns you're carrying, always free.
+- **Gun Locker**: cycles through the guns you're carrying, always free.
 
 ## Death lobby: permanent upgrades, skins and return
 
@@ -294,11 +312,12 @@ Two live top-5 boards sit on the left side of the screen:
 9. **Finish crawlers.** They're tiny and easy to miss after a big fight.
 10. **Plan around night.** It's 6 minutes of near-black fog — do long loot runs during the 5-minute day.
 11. **Buy permanent upgrades in the lobby.** Speed, health and extra gun slots save forever.
-12. **Hide in a building from ambient zombies** — but clear the residents first.
-13. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
-14. **Repair the fort** if a wandering horde chews through it.
-15. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
-16. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
+12. **Watch the kill counter.** At 1,000 / 3,000 / 5,000 kills a boss walks to the fort gate — fight it in the open, never in a corner.
+13. **Hide in a building from ambient zombies** — but clear the residents first.
+14. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
+15. **Repair the fort** if a wandering horde chews through it.
+16. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
+17. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
 
 ## Tuning the game
 
@@ -311,6 +330,7 @@ Content and numbers live at the top of
 - `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
 - `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot.
 - `spawnZombieAt()` — normal/brute/runner stats and coin values.
+- `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops.
 
 Change a number, rebuild, press Play.
 
@@ -340,8 +360,8 @@ rojo serve
 
 ## Roadmap
 
-- [ ] Sound: gunshots, zombie groans, mutant roars, RPG boom
-- [ ] Save coins, guns, flashlight and kills with a DataStore
+- [ ] Sound: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
+- [ ] Save boss kill counts and carried guns between sessions
 - [ ] More mutants: spitters, crawlers, exploders
 - [ ] More town: school, police HQ, sewers
 - [ ] Mobile fire button
@@ -349,7 +369,7 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins, flashlight, and permanent speed/health/gun-slot levels. Session-only: carried guns, in-run upgrades and fort defenses.
+- Saved: coins, best survival, owned skins, flashlight, and permanent speed/health/gun-slot levels. Session-only: carried guns, in-run upgrades, fort defenses and boss kill counts.
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
 - A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
 - Prototype art: everything is Roblox parts built by code.
