@@ -535,3 +535,30 @@ Added two live top-5 leaderboards and a native survival stat.
 - Needs a save/load test: earn coins, die with a best time, leave, rejoin, and
   confirm coins, best survival, selected skin and flashlight return. Studio API
   access must be enabled for this test.
+
+## 2026-12-13 — Permanent lobby upgrades + day/night cycle (v17)
+
+- Added three permanent lobby pads:
+  - **PERMANENT SPEED** — 500 coins/level, +2 walk speed, 5 levels (16→26).
+  - **PERMANENT HEALTH** — 500 coins/level, +25 max HP, 5 levels (100→225).
+  - **EXTRA GUN SLOT** — 1,500 coins/purchase, +1 carried gun, 3 purchases
+    (2→5 slots).
+- Permanent levels are stored in DataStore alongside coins/best/skins/flashlight;
+  `applyPermanentStats()` applies health, speed and max slots on spawn and after
+  load. In-run health upgrades stack on top.
+- Gun capacity now reads `State.maxSlots`; the auto-best/floor-drop logic works at
+  any capacity. HUD shows `GUNS x/y` plus the other carried guns.
+- Added a **5-minute day / 6-minute night** cycle:
+  - Day: bright, fog end 1000.
+  - Night: brightness 0.15, near-black ambient, fog end 130 — the flashlight
+    only lights nearby.
+  - Lighting/Atmosphere tween over 8s; zombies keep spawning/fighting.
+  - HUD top-centre shows `DAY/NIGHT n` and a countdown; day number increments
+    after each night.
+- README updated with permanent upgrades, night planning and saved fields.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt (167 KB), XML validated.
+- Needs a playtest of permanent upgrades (buy, die, rejoin, confirm levels) and
+  night visibility with/without flashlight.

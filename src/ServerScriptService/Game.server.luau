@@ -225,6 +225,13 @@ for _, skin in ipairs(SKINS) do
 	SKIN_BY_ID[skin.id] = skin
 end
 
+local PERM_SPEED_COST = 500
+local PERM_HEALTH_COST = 500
+local PERM_SLOT_COST = 1500
+local MAX_PERM_SPEED = 5
+local MAX_PERM_HEALTH = 5
+local MAX_PERM_SLOTS = 3
+
 local TURRET_SLOTS = {
 	Vector3.new(-46, 0, -46),
 	Vector3.new(46, 0, -46),
@@ -274,6 +281,14 @@ local State = {
 	bestSurvival = {},
 	loading = {},
 	loaded = {},
+	permSpeed = {},
+	permHealth = {},
+	permSlots = {},
+	maxSlots = {},
+	phase = "day",
+	dayNumber = 1,
+	phaseEndsAt = 0,
+	atmosphere = nil,
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -645,7 +660,16 @@ local function updateHUD()
 	local wires = countAliveWires()
 	for player, hud in pairs(State.hud) do
 		if player.Parent and hud.gui.Parent then
-			hud.wave.Text = "ZOMBIE SURVIVAL"
+			local remaining = math.max(0, math.ceil((State.phaseEndsAt or 0) - os.clock()))
+			local minutes = math.floor(remaining / 60)
+			local seconds = remaining % 60
+			hud.wave.Text = string.format(
+				"%s %d  -  %d:%02d",
+				State.phase == "night" and "NIGHT" or "DAY",
+				State.dayNumber or 1,
+				minutes,
+				seconds
+			)
 			if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
 				hud.info.Text = "IN THE LOBBY - SPIN OR RETURN"
 			else
@@ -690,13 +714,25 @@ local function updateHUD()
 			hud.skin.Text = "SKIN: " .. (skin and skin.name or "NONE")
 			hud.skin.TextColor3 = skin and skin.color or Color3.fromRGB(170, 176, 190)
 
-			local stowedWeapon = nil
-			for _, carriedId in ipairs(State.loadout[player] or {}) do
+			local loadout = State.loadout[player] or {}
+			local maxSlots = State.maxSlots[player] or 2
+			local otherNames = {}
+			for _, carriedId in ipairs(loadout) do
 				if carriedId ~= State.weapon[player] then
-					stowedWeapon = WEAPON_BY_ID[carriedId]
+					local weapon = WEAPON_BY_ID[carriedId]
+					if weapon then
+						table.insert(otherNames, weapon.name)
+					end
 				end
 			end
-			hud.stowed.Text = "STOWED: " .. (stowedWeapon and stowedWeapon.name or "-")
+			local stowedText = "-"
+			if #otherNames > 0 then
+				stowedText = otherNames[1]
+				if #otherNames > 1 then
+					stowedText = stowedText .. " +" .. (#otherNames - 1)
+				end
+			end
+			hud.stowed.Text = string.format("GUNS %d/%d  -  %s", #loadout, maxSlots, stowedText)
 
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -2004,7 +2040,7 @@ acquireWeapon = function(player, weaponId)
 		return
 	end
 
-	if #loadout >= 2 then
+	if #loadout >= (State.maxSlots[player] or 2) then
 		local worstIndex = 1
 		local worstRank = weaponRank(loadout[1])
 		for index = 2, #loadout do
@@ -3597,6 +3633,52 @@ local function returnToTown(player)
 	notify(player, "BACK TO THE FIGHT")
 end
 
+local function buyPermSpeed(player)
+	local level = State.permSpeed[player] or 0
+	if level >= MAX_PERM_SPEED then
+		notify(player, "SPEED IS MAXED")
+		return
+	end
+	if tryCharge(player, PERM_SPEED_COST) then
+		State.permSpeed[player] = level + 1
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = 16 + (level + 1) * 2
+		end
+		notify(player, "PERMANENT SPEED LEVEL " .. (level + 1))
+	end
+end
+
+local function buyPermHealth(player)
+	local level = State.permHealth[player] or 0
+	if level >= MAX_PERM_HEALTH then
+		notify(player, "HEALTH IS MAXED")
+		return
+	end
+	if tryCharge(player, PERM_HEALTH_COST) then
+		State.permHealth[player] = level + 1
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.MaxHealth += 25
+			humanoid.Health += 25
+		end
+		notify(player, "PERMANENT HEALTH LEVEL " .. (level + 1))
+	end
+end
+
+local function buyPermSlots(player)
+	local level = State.permSlots[player] or 0
+	if level >= MAX_PERM_SLOTS then
+		notify(player, "GUN SLOTS ARE MAXED")
+		return
+	end
+	if tryCharge(player, PERM_SLOT_COST) then
+		State.permSlots[player] = level + 1
+		State.maxSlots[player] = 2 + level + 1
+		notify(player, "GUN SLOTS: " .. State.maxSlots[player])
+	end
+end
+
 local function buildLobby()
 	local x, y, z = 0, 250, -700
 
@@ -3677,6 +3759,21 @@ local function buildLobby()
 	returnPad.price.Text = "FREE"
 	returnPad.blurb.Text = "Back to the fort"
 
+	local speedPad = makePad(Vector3.new(x - 24, y + 0.3, z - 26), Color3.fromRGB(255, 170, 70), buyPermSpeed)
+	speedPad.title.Text = "PERMANENT SPEED"
+	speedPad.price.Text = PERM_SPEED_COST .. " COINS"
+	speedPad.blurb.Text = "+2 walk speed - max " .. MAX_PERM_SPEED .. " levels"
+
+	local healthPad = makePad(Vector3.new(x, y + 0.3, z - 26), Color3.fromRGB(90, 200, 120), buyPermHealth)
+	healthPad.title.Text = "PERMANENT HEALTH"
+	healthPad.price.Text = PERM_HEALTH_COST .. " COINS"
+	healthPad.blurb.Text = "+25 max HP - max " .. MAX_PERM_HEALTH .. " levels"
+
+	local slotPad = makePad(Vector3.new(x + 24, y + 0.3, z - 26), Color3.fromRGB(120, 160, 255), buyPermSlots)
+	slotPad.title.Text = "EXTRA GUN SLOT"
+	slotPad.price.Text = PERM_SLOT_COST .. " COINS"
+	slotPad.blurb.Text = "+1 carried gun - max " .. (2 + MAX_PERM_SLOTS) .. " slots"
+
 	local display = Instance.new("Model")
 	display.Name = "SkinDisplay"
 	local body = newPart({
@@ -3723,13 +3820,13 @@ local function buildWorld()
 		end
 	end
 
-	Lighting.ClockTime = 19.2
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(62, 66, 82)
-	Lighting.OutdoorAmbient = Color3.fromRGB(82, 88, 112)
-	Lighting.FogColor = Color3.fromRGB(22, 26, 38)
-	Lighting.FogStart = 160
-	Lighting.FogEnd = 850
+	Lighting.ClockTime = 14
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(110, 120, 140)
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 150, 170)
+	Lighting.FogColor = Color3.fromRGB(170, 190, 210)
+	Lighting.FogStart = 200
+	Lighting.FogEnd = 1000
 	Lighting.GlobalShadows = true
 
 	local atmosphere = Instance.new("Atmosphere")
@@ -3740,6 +3837,7 @@ local function buildWorld()
 	atmosphere.Glare = 0.15
 	atmosphere.Haze = 1.4
 	atmosphere.Parent = Lighting
+	State.atmosphere = atmosphere
 
 	-- 1000 x 1000 world
 	newPart({
@@ -4560,12 +4658,22 @@ end
 ----------------------------------------------------------------
 -- PLAYERS
 ----------------------------------------------------------------
+local function applyPermanentStats(player, humanoid)
+	if not humanoid then
+		return
+	end
+	local permanentHealth = (State.permHealth[player] or 0) * 25
+	local runHealth = (State.hpLevel[player] or 0) * 25
+	humanoid.MaxHealth = 100 + permanentHealth + runHealth
+	humanoid.Health = humanoid.MaxHealth
+	humanoid.WalkSpeed = 16 + (State.permSpeed[player] or 0) * 2
+	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
+end
+
 local function onCharacterAdded(player, character)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid then
-		local bonus = (State.hpLevel[player] or 0) * 25
-		humanoid.MaxHealth = 100 + bonus
-		humanoid.Health = 100 + bonus
+		applyPermanentStats(player, humanoid)
 		humanoid.Died:Connect(function()
 			if State.survivalStart[player] then
 				State.bestSurvival[player] = math.max(
@@ -4623,6 +4731,7 @@ local function setupPlayer(player)
 
 	leaderstats.Parent = player
 	State.bestSurvival[player] = 0
+	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
 	if State.baseSpawn then
@@ -4850,6 +4959,9 @@ local function savePlayer(player)
 		ownedSkins = skins,
 		skin = State.skin[player],
 		flashlight = State.flashlight[player] == true,
+		permSpeed = State.permSpeed[player] or 0,
+		permHealth = State.permHealth[player] or 0,
+		permSlots = State.permSlots[player] or 0,
 	}
 
 	local ok, err = pcall(function()
@@ -4912,6 +5024,24 @@ local function loadPlayer(player)
 			State.flashlight[player] = true
 		end
 
+		if type(data.permSpeed) == "number" then
+			State.permSpeed[player] = math.clamp(math.floor(data.permSpeed), 0, MAX_PERM_SPEED)
+		end
+		if type(data.permHealth) == "number" then
+			State.permHealth[player] = math.clamp(math.floor(data.permHealth), 0, MAX_PERM_HEALTH)
+		end
+		if type(data.permSlots) == "number" then
+			State.permSlots[player] = math.clamp(math.floor(data.permSlots), 0, MAX_PERM_SLOTS)
+		end
+		State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
+
+		if player.Character then
+			local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				applyPermanentStats(player, humanoid)
+			end
+		end
+
 		if player.Character then
 			if State.flashlight[player] then
 				attachFlashlight(player)
@@ -4947,10 +5077,76 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- DAY / NIGHT CYCLE
+----------------------------------------------------------------
+local DAY_LENGTH = 300
+local NIGHT_LENGTH = 360
+
+local DAY_LIGHTING = {
+	ClockTime = 14,
+	Brightness = 3,
+	Ambient = Color3.fromRGB(110, 120, 140),
+	OutdoorAmbient = Color3.fromRGB(140, 150, 170),
+	FogColor = Color3.fromRGB(170, 190, 210),
+	FogStart = 200,
+	FogEnd = 1000,
+}
+
+local NIGHT_LIGHTING = {
+	ClockTime = 0,
+	Brightness = 0.15,
+	Ambient = Color3.fromRGB(8, 10, 16),
+	OutdoorAmbient = Color3.fromRGB(16, 20, 30),
+	FogColor = Color3.fromRGB(4, 6, 10),
+	FogStart = 25,
+	FogEnd = 130,
+}
+
+local function tweenLighting(settings, isNight)
+	for property, value in pairs(settings) do
+		TweenService:Create(Lighting, TweenInfo.new(8, Enum.EasingStyle.Sine), { [property] = value }):Play()
+	end
+	if State.atmosphere then
+		TweenService:Create(State.atmosphere, TweenInfo.new(8, Enum.EasingStyle.Sine), {
+			Density = isNight and 0.45 or 0.28,
+			Haze = isNight and 2.2 or 1.4,
+		}):Play()
+	end
+end
+
+local function startDayNight()
+	State.dayNumber = 1
+
+	local function applyPhase(phase)
+		State.phase = phase
+		local isNight = phase == "night"
+		State.phaseEndsAt = os.clock() + (isNight and NIGHT_LENGTH or DAY_LENGTH)
+		tweenLighting(isNight and NIGHT_LIGHTING or DAY_LIGHTING, isNight)
+		if isNight then
+			announce("NIGHT " .. State.dayNumber .. " - 6 MINUTES OF DARKNESS")
+		else
+			announce("DAY " .. State.dayNumber .. " - 5 MINUTES OF LIGHT")
+		end
+	end
+
+	task.spawn(function()
+		applyPhase("day")
+		while true do
+			task.wait(DAY_LENGTH)
+			applyPhase("night")
+			task.wait(NIGHT_LENGTH)
+			State.dayNumber += 1
+			applyPhase("day")
+		end
+	end)
+end
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
 buildLobby()
+startDayNight()
 
 local damagePad = makePad(Vector3.new(-30, 0.3, -94), Color3.fromRGB(220, 85, 60), buyDamage)
 damagePad.title.Text = "DAMAGE +12%"
@@ -5027,6 +5223,10 @@ Players.PlayerRemoving:Connect(function(player)
 	State.bestSurvival[player] = nil
 	State.loaded[player] = nil
 	State.loading[player] = nil
+	State.permSpeed[player] = nil
+	State.permHealth[player] = nil
+	State.permSlots[player] = nil
+	State.maxSlots[player] = nil
 end)
 
 task.spawn(function()

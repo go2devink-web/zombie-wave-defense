@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, carry two guns, loot food, flashlights, cash and free guns, then get out alive. Coins from kills still buy fort defenses and personal upgrades.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -158,12 +158,25 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - **Barbed wire**: 5 segments, 120 coins each. Blocks ambient zombies, 450 HP each, deals contact damage to every zombie touching it. Reinforce up to level 3.
 - **Turrets**: 4 mounts, 250 coins each, then 300-coin upgrades to level 5. Each level raises **damage and range**. Turrets ignore zombies indoors.
 - **Personal upgrades**: Damage +12%/level, Fire Rate, Max Health +25, on the back row of pads.
-- **Two-gun loadout**: start with a pistol and carry up to two guns. Picking up a third keeps the better two and drops the worst on the floor. **Q swaps** between the two you carry.
+- **Gun slots**: start with 2 and permanently buy up to 5 in the lobby. Picking up a gun beyond your slots keeps the best ones and drops the worst on the floor. **Q swaps** through carried guns.
 - **Gun Locker**: cycles between the two guns you're carrying, always free.
 
-## Death lobby and gun skins
+## Death lobby: permanent upgrades, skins and return
 
 When you die, you respawn in a floating **lobby** after 4 seconds instead of at the fort. **Coins are kept.**
+
+### Permanent upgrades (saved forever)
+
+| Lobby pad | Cost | Effect | Max |
+|---|---|---|---|
+| **PERMANENT SPEED** | 500 | +2 walk speed per level | 5 levels (16 → 26) |
+| **PERMANENT HEALTH** | 500 | +25 max HP per level | 5 levels (100 → 225) |
+| **EXTRA GUN SLOT** | 1500 | +1 carried gun per purchase | 3 purchases (2 → 5 slots) |
+
+- Permanent levels are saved with your coins and apply on every spawn.
+- Buy them with coins in the lobby — this is what makes coins matter long-term.
+
+### Skins and return
 
 | Lobby pad | What it does |
 |---|---|
@@ -173,9 +186,18 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 
 - **8 skins**: Gold, Ice, Lava, Jade, Shadow, Candy, Circuit and Rust.
 - A skin recolors the gun you're holding and every gun you pick up afterwards. It survives respawns.
+- Skins and your selected skin are now **saved** between sessions.
 - Once you own all 8, the spin pad refuses to charge you.
-- Skins are per-session; there is no DataStore saving yet.
-- The HUD top-right shows your current gun and skin.
+- The HUD top-right shows your current gun, gun slots and skin.
+
+## Day / night cycle
+
+- **Day lasts 5 minutes, night lasts 6 minutes**, forever.
+- **Day:** bright, long fog distance, normal visibility.
+- **Night:** near-black ambient light and fog closing in to ~130 studs. Your flashlight lights the area around you, but beyond that you can barely see. Torches, streetlights and the lobby stay lit.
+- **Zombies keep spawning and fighting at night** — darkness is atmosphere, not a pause.
+- The HUD top-centre shows `DAY 1 - 4:32` / `NIGHT 1 - 5:59` and counts down.
+- The day number goes up after every night.
 
 ## Loot guide
 
@@ -199,16 +221,16 @@ Cash registers and money piles give **45–100 coins**, once per player per sess
 ### Free guns
 Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop and hospital give a weapon **for free**. No gun is sold at the fort — the town is the only place to get guns.
 
-## Guns: two at a time
+## Gun slots
 
-- You start with a **Pistol** and can carry **2 guns**.
+- You start with a **Pistol** and **2 gun slots**; the lobby can permanently raise that to **5**.
 - Better order: **Pistol → SMG → Shotgun → Rifle → Minigun → RPG**.
-- With one slot open, the new gun is kept and the better of your two auto-equips.
-- With both slots full, the **worst of the three is dropped on the floor** — unless the new gun is the worst, in which case the new one drops.
+- With a free slot, the new gun is kept and the best carried gun auto-equips.
+- When every slot is full, the **worst gun among your carried guns plus the new one is dropped on the floor** — unless the new gun is the worst, in which case the new one drops.
 - The better gun always auto-equips after a pickup.
-- **Q swaps** between the two carried guns. The **GUN LOCKER** pad at the fort does the same.
+- **Q swaps** through all carried guns. The **GUN LOCKER** pad at the fort does the same.
 - Dropped guns become physical floor pickups anyone can grab. They despawn after 60 seconds.
-- The HUD shows the equipped gun, `STOWED: <other gun>`, and your skin.
+- The HUD shows `GUNS x/y`, the equipped gun, the other carried guns, and your skin.
 
 ## Coins
 
@@ -237,6 +259,7 @@ Saved with Roblox DataStore:
 - **Best survival time**
 - **Owned skins + your selected skin**
 - **Flashlight**
+- **Permanent speed, health and gun-slot levels**
 
 Not saved (session-only): carried guns/loadout, damage/fire/health upgrades, fort wire and turrets.
 
@@ -262,18 +285,20 @@ Two live top-5 boards sit on the left side of the screen:
 
 1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
-3. **Grab the free guns early.** You start with a pistol and can carry two — an SMG or shotgun is a big step up.
-4. **Q swaps your two guns.** The better one auto-equips when you pick up a third; the worst drops.
+3. **Grab the free guns early.** You start with a pistol and 2 slots — an SMG or shotgun is a big step up.
+4. **Q swaps your carried guns.** The best one auto-equips on pickup; if every slot is full, the worst drops.
 5. **Food is your health bar.** Every building has some; medkits are +60.
 6. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle or minigun; the brutes are bullet sponges and hit for 20.
 7. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
 8. **Watch for spitter pools.** The green circle hurts; sidestep it instead of fighting in it.
 9. **Finish crawlers.** They're tiny and easy to miss after a big fight.
-10. **Hide in a building from ambient zombies** — but clear the residents first.
-11. **Upgrade wire and turrets** with the coins you don't spend on personal buffs.
-12. **Repair the fort** if a wandering horde chews through it.
-13. **Save 500 coins for a lobby spin.** A new skin applies to every gun you use afterwards.
-14. **Death sends you to the lobby**, but you keep your coins — spin or click RETURN TO TOWN.
+10. **Plan around night.** It's 6 minutes of near-black fog — do long loot runs during the 5-minute day.
+11. **Buy permanent upgrades in the lobby.** Speed, health and extra gun slots save forever.
+12. **Hide in a building from ambient zombies** — but clear the residents first.
+13. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
+14. **Repair the fort** if a wandering horde chews through it.
+15. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
+16. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
 
 ## Tuning the game
 
@@ -324,7 +349,7 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins and flashlight. Session-only: carried guns, upgrades and fort defenses.
+- Saved: coins, best survival, owned skins, flashlight, and permanent speed/health/gun-slot levels. Session-only: carried guns, in-run upgrades and fort defenses.
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
 - A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
 - Prototype art: everything is Roblox parts built by code.
