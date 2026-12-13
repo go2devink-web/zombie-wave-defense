@@ -508,6 +508,30 @@ Added two live top-5 leaderboards and a native survival stat.
 
 **Verification**
 
-- Server compiles; analyzer clean; place rebuilt (157 KB), XML validated.
+- Server compiles; analyzer clean; place rebuilt (161 KB), XML validated.
 - Needs a multiplayer check: two players with different coin balances and
   survival streaks should rank correctly on both boards and in the player list.
+
+## 2026-12-13 — Saved progress (v16)
+
+- Added a DataStore (`ZombieTownSave_v1`) saving **coins, best survival, owned
+  skins + selected skin, and flashlight**.
+- Load happens after setupPlayer via a second PlayerAdded handler; it waits for
+  `leaderstats`, applies saved values, updates `Best Survival`, restores skins
+  and re-equips the current gun with the saved skin.
+- Saves on PlayerRemoving (before cleanup), every 60 seconds, and in
+  `BindToClose` (with a 2s wait).
+- Load failures disable saving for that player instead of overwriting real data
+  with defaults; DataStore unavailability falls back to a normal unsaved game.
+- Carried guns/loadout, upgrades and fort defenses intentionally remain
+  session-only.
+- Saved coins and best survival feed the existing leaderboards for players in
+  the server.
+- README updated with what saves, Studio API access, and the new limits.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a save/load test: earn coins, die with a best time, leave, rejoin, and
+  confirm coins, best survival, selected skin and flashlight return. Studio API
+  access must be enabled for this test.

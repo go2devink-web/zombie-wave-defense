@@ -229,6 +229,21 @@ Coins are for **fort defenses, personal upgrades and lobby skin spins** — neve
 
 Lobby **SKIN SPIN** costs **500 coins**. The **SKIN LOCKER** is free.
 
+## Saved progress
+
+Saved with Roblox DataStore:
+
+- **Coins balance**
+- **Best survival time**
+- **Owned skins + your selected skin**
+- **Flashlight**
+
+Not saved (session-only): carried guns/loadout, damage/fire/health upgrades, fort wire and turrets.
+
+- Autosaves every 60 seconds and when you leave.
+- First-time players start with 100 coins; returning players keep their saved balance.
+- In Studio you must enable **Game Settings → Security → Enable Studio Access to API Services**, or saving is skipped. The game still runs normally without it.
+
 ## Leaderboards
 
 Two live top-5 boards sit on the left side of the screen:
@@ -241,7 +256,7 @@ Two live top-5 boards sit on the left side of the screen:
 - Both refresh every second.
 - The normal Roblox player list also shows a **Best Survival** column next to Coins.
 - Best survival is your longest streak, so dying doesn't erase it — only being overtaken does.
-- Leaderboards show players currently in the server (no DataStore yet).
+- Leaderboards show players currently in the server. Loaded coins and best survival appear for those players; offline players aren't listed.
 
 ## Tips that actually work
 
@@ -309,7 +324,8 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- No data saving (session only) — coins, found guns, flashlights and skins reset when you leave.
+- Saved: coins, best survival, owned skins and flashlight. Session-only: carried guns, upgrades and fort defenses.
+- DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
 - A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
 - Prototype art: everything is Roblox parts built by code.
 - Interior hordes refill via the 10-second kill queue and fresh visits; buildings are not permanently cleared.

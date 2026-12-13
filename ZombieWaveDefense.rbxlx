@@ -292,6 +292,8 @@ local State = {
 	hordePopulated = {},
 	survivalStart = {},
 	bestSurvival = {},
+	loading = {},
+	loaded = {},
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -4834,6 +4836,137 @@ local function startSurvival()
 end
 
 ----------------------------------------------------------------
+-- SAVED PROGRESS
+----------------------------------------------------------------
+local DataStoreService = game:GetService("DataStoreService")
+local playerStore = nil
+local storeOk, storeResult = pcall(function()
+	return DataStoreService:GetDataStore("ZombieTownSave_v1")
+end)
+if storeOk then
+	playerStore = storeResult
+else
+	warn("DataStore unavailable: " .. tostring(storeResult))
+end
+
+local function savePlayer(player)
+	if not playerStore or not State.loaded[player] then
+		return
+	end
+
+	local stats = getStats(player)
+	if not stats then
+		return
+	end
+
+	local skins = {}
+	for skinId in pairs(State.ownedSkins[player] or {}) do
+		table.insert(skins, skinId)
+	end
+
+	local data = {
+		coins = stats.Coins.Value,
+		bestSurvival = State.bestSurvival[player] or 0,
+		ownedSkins = skins,
+		skin = State.skin[player],
+		flashlight = State.flashlight[player] == true,
+	}
+
+	local ok, err = pcall(function()
+		playerStore:SetAsync("player_" .. player.UserId, data)
+	end)
+	if not ok then
+		warn("Save failed for " .. player.Name .. ": " .. tostring(err))
+	end
+end
+
+local function loadPlayer(player)
+	if State.loaded[player] or State.loading[player] then
+		return
+	end
+	State.loading[player] = true
+
+	local stats = player:WaitForChild("leaderstats", 10)
+	if not playerStore then
+		State.loading[player] = nil
+		State.loaded[player] = true
+		return
+	end
+
+	local ok, data = pcall(function()
+		return playerStore:GetAsync("player_" .. player.UserId)
+	end)
+
+	if not player.Parent then
+		State.loading[player] = nil
+		return
+	end
+
+	if ok and type(data) == "table" then
+		if stats and stats:FindFirstChild("Coins") and type(data.coins) == "number" then
+			stats.Coins.Value = data.coins
+		end
+
+		if type(data.bestSurvival) == "number" then
+			State.bestSurvival[player] = math.max(State.bestSurvival[player] or 0, data.bestSurvival)
+			local survivalStat = stats and stats:FindFirstChild("Best Survival")
+			if survivalStat then
+				survivalStat.Value = formatDuration(State.bestSurvival[player])
+			end
+		end
+
+		if type(data.ownedSkins) == "table" then
+			State.ownedSkins[player] = State.ownedSkins[player] or {}
+			for _, skinId in ipairs(data.ownedSkins) do
+				if SKIN_BY_ID[skinId] then
+					State.ownedSkins[player][skinId] = true
+				end
+			end
+		end
+
+		if type(data.skin) == "string" and State.ownedSkins[player] and State.ownedSkins[player][data.skin] then
+			State.skin[player] = data.skin
+		end
+
+		if data.flashlight == true then
+			State.flashlight[player] = true
+		end
+
+		if player.Character then
+			if State.flashlight[player] then
+				attachFlashlight(player)
+			end
+			if State.weapon[player] then
+				equipWeapon(player, State.weapon[player])
+			end
+		end
+	elseif not ok then
+		warn("Load failed for " .. player.Name .. ": " .. tostring(data))
+		State.loading[player] = nil
+		return
+	end
+
+	State.loading[player] = nil
+	State.loaded[player] = true
+end
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		savePlayer(player)
+	end
+	task.wait(2)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(60)
+		for _, player in ipairs(Players:GetPlayers()) do
+			savePlayer(player)
+		end
+	end
+end)
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -4885,7 +5018,19 @@ for _, player in ipairs(Players:GetPlayers()) do
 	setupPlayer(player)
 end
 
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(function()
+		loadPlayer(player)
+	end)
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(function()
+		loadPlayer(player)
+	end)
+end
+
 Players.PlayerRemoving:Connect(function(player)
+	savePlayer(player)
 	State.hud[player] = nil
 	State.shotCooldown[player] = nil
 	State.damageLevel[player] = nil
@@ -4900,6 +5045,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.ownedSkins[player] = nil
 	State.survivalStart[player] = nil
 	State.bestSurvival[player] = nil
+	State.loaded[player] = nil
+	State.loading[player] = nil
 end)
 
 task.spawn(function()
