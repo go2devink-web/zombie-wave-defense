@@ -35,6 +35,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local MessagingService = game:GetService("MessagingService")
 
 Players.RespawnTime = 4
 Players.CharacterAutoLoads = true
@@ -344,6 +346,13 @@ local State = {
 	wireSign = nil,
 	turretSign = nil,
 	hud = {},
+
+	team = {},
+	teamCode = {},
+	teamIncoming = {},
+	teamOutgoing = {},
+	teamTeleporting = {},
+	saveDisabled = {},
 }
 
 local function newPart(props, parent)
@@ -458,6 +467,59 @@ local function makeHUDLabel(gui, name, position, size, maxTextSize, alignment)
 	end
 
 	return label
+end
+
+local function refreshTeamUi(player)
+	local hud = State.hud[player]
+	local ui = hud and hud.teamUi
+	if not ui then
+		return
+	end
+
+	local team = State.team[player]
+	local incoming = State.teamIncoming[player]
+	local outgoing = State.teamOutgoing[player]
+
+	ui.accept.Visible = false
+	ui.decline.Visible = false
+	ui.follow.Visible = false
+
+	if team then
+		if team.isLeader then
+			ui.status.Text = string.format("LEADER\n%s", team.memberName or "?")
+			ui.leave.Position = UDim2.fromScale(0, 0.74)
+			ui.leave.Size = UDim2.new(1, 0, 0.14, 0)
+		else
+			ui.status.Text = string.format("MEMBER OF\n%s", team.leaderName or "?")
+			ui.follow.Visible = true
+			ui.leave.Position = UDim2.fromScale(0.61, 0.74)
+			ui.leave.Size = UDim2.new(0.39, 0, 0.14, 0)
+		end
+		ui.status.TextColor3 = GREEN
+		ui.nameBox.Visible = false
+		ui.send.Visible = false
+		ui.leave.Visible = true
+	elseif incoming then
+		ui.status.Text = string.format("%s\nWANTS TO TEAM", incoming.from.Name)
+		ui.status.TextColor3 = GOLD
+		ui.nameBox.Visible = false
+		ui.send.Visible = false
+		ui.accept.Visible = true
+		ui.decline.Visible = true
+		ui.leave.Visible = false
+	elseif outgoing then
+		ui.status.Text = string.format("WAITING FOR\n%s", outgoing.to.Name)
+		ui.status.TextColor3 = Color3.fromRGB(170, 176, 190)
+		ui.nameBox.Visible = false
+		ui.send.Visible = false
+		ui.leave.Visible = false
+	else
+		ui.status.Text = "SOLO\nTYPE A USERNAME"
+		ui.status.TextColor3 = Color3.fromRGB(205, 210, 220)
+		ui.nameBox.Visible = true
+		ui.send.Visible = true
+		ui.leave.Visible = false
+	end
 end
 
 local function makeHUD(player)
@@ -652,6 +714,125 @@ local function makeHUD(player)
 	local coinsBoard = makeBoardPanel(0, "MOST COINS", GOLD)
 	local timeBoard = makeBoardPanel(0.51, "LONGEST SURVIVAL", GREEN)
 
+	local teamPanel = Instance.new("Frame")
+	teamPanel.Name = "TeamPanel"
+	teamPanel.AnchorPoint = Vector2.new(1, 0)
+	teamPanel.Position = UDim2.fromScale(0.985, 0.19)
+	teamPanel.Size = UDim2.new(0.27, 0, 0.36, 0)
+	teamPanel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+	teamPanel.BackgroundTransparency = 0.32
+	teamPanel.BorderSizePixel = 0
+	teamPanel.Active = true
+	teamPanel.Parent = gui
+
+	local teamCorner = Instance.new("UICorner")
+	teamCorner.CornerRadius = UDim.new(0, 8)
+	teamCorner.Parent = teamPanel
+
+	local teamPadding = Instance.new("UIPadding")
+	teamPadding.PaddingLeft = UDim.new(0, 8)
+	teamPadding.PaddingRight = UDim.new(0, 8)
+	teamPadding.PaddingTop = UDim.new(0, 6)
+	teamPadding.PaddingBottom = UDim.new(0, 6)
+	teamPadding.Parent = teamPanel
+
+	local teamTitle = Instance.new("TextLabel")
+	teamTitle.Name = "Title"
+	teamTitle.Size = UDim2.new(1, 0, 0.1, 0)
+	teamTitle.BackgroundTransparency = 1
+	teamTitle.Font = Enum.Font.GothamBlack
+	teamTitle.TextScaled = true
+	teamTitle.TextXAlignment = Enum.TextXAlignment.Left
+	teamTitle.TextColor3 = GOLD
+	teamTitle.Text = "TEAM"
+	teamTitle.Parent = teamPanel
+	local teamTitleLimit = Instance.new("UITextSizeConstraint")
+	teamTitleLimit.MaxTextSize = 16
+	teamTitleLimit.Parent = teamTitle
+
+	local teamStatus = Instance.new("TextLabel")
+	teamStatus.Name = "Status"
+	teamStatus.Position = UDim2.fromScale(0, 0.11)
+	teamStatus.Size = UDim2.new(1, 0, 0.25, 0)
+	teamStatus.BackgroundTransparency = 1
+	teamStatus.Font = Enum.Font.GothamBold
+	teamStatus.TextScaled = true
+	teamStatus.TextWrapped = true
+	teamStatus.TextXAlignment = Enum.TextXAlignment.Left
+	teamStatus.TextYAlignment = Enum.TextYAlignment.Top
+	teamStatus.TextColor3 = Color3.fromRGB(205, 210, 220)
+	teamStatus.Text = "SOLO\nTYPE A USERNAME"
+	teamStatus.Parent = teamPanel
+	local teamStatusLimit = Instance.new("UITextSizeConstraint")
+	teamStatusLimit.MaxTextSize = 13
+	teamStatusLimit.Parent = teamStatus
+
+	local teamNameBox = Instance.new("TextBox")
+	teamNameBox.Name = "NameBox"
+	teamNameBox.Position = UDim2.fromScale(0, 0.39)
+	teamNameBox.Size = UDim2.new(0.62, 0, 0.14, 0)
+	teamNameBox.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+	teamNameBox.BackgroundTransparency = 0.05
+	teamNameBox.BorderSizePixel = 0
+	teamNameBox.Font = Enum.Font.GothamBold
+	teamNameBox.TextScaled = true
+	teamNameBox.PlaceholderText = "USERNAME"
+	teamNameBox.PlaceholderColor3 = Color3.fromRGB(140, 146, 160)
+	teamNameBox.TextColor3 = WHITE
+	teamNameBox.Text = ""
+	teamNameBox.ClearTextOnFocus = false
+	teamNameBox.Parent = teamPanel
+	local teamNameLimit = Instance.new("UITextSizeConstraint")
+	teamNameLimit.MaxTextSize = 13
+	teamNameLimit.Parent = teamNameBox
+
+	local function makeTeamButton(name, position, size, color, text)
+		local button = Instance.new("TextButton")
+		button.Name = name
+		button.Position = position
+		button.Size = size
+		button.BackgroundColor3 = color
+		button.BorderSizePixel = 0
+		button.Font = Enum.Font.GothamBlack
+		button.TextScaled = true
+		button.TextColor3 = WHITE
+		button.Text = text
+		button.Parent = teamPanel
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = button
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 12
+		limit.Parent = button
+		return button
+	end
+
+	local teamSend = makeTeamButton(
+		"Send", UDim2.fromScale(0.65, 0.39), UDim2.new(0.35, 0, 0.14, 0),
+		Color3.fromRGB(90, 140, 220), "INVITE"
+	)
+	local teamAccept = makeTeamButton(
+		"Accept", UDim2.fromScale(0, 0.56), UDim2.new(0.48, 0, 0.14, 0),
+		Color3.fromRGB(70, 180, 100), "ACCEPT"
+	)
+	local teamDecline = makeTeamButton(
+		"Decline", UDim2.fromScale(0.52, 0.56), UDim2.new(0.48, 0, 0.14, 0),
+		Color3.fromRGB(200, 75, 70), "DECLINE"
+	)
+	local teamFollow = makeTeamButton(
+		"Follow", UDim2.fromScale(0, 0.74), UDim2.new(0.58, 0, 0.14, 0),
+		Color3.fromRGB(80, 170, 150), "JOIN LEADER"
+	)
+	local teamLeave = makeTeamButton(
+		"Leave", UDim2.fromScale(0.61, 0.74), UDim2.new(0.39, 0, 0.14, 0),
+		Color3.fromRGB(150, 80, 80), "LEAVE"
+	)
+
+	teamAccept.Visible = false
+	teamDecline.Visible = false
+	teamFollow.Visible = false
+	teamLeave.Visible = false
+
 	State.hud[player] = {
 		gui = gui,
 		wave = wave,
@@ -668,7 +849,18 @@ local function makeHUD(player)
 		timeBoard = timeBoard,
 		message = message,
 		messageToken = 0,
+		teamUi = {
+			panel = teamPanel,
+			status = teamStatus,
+			nameBox = teamNameBox,
+			send = teamSend,
+			accept = teamAccept,
+			decline = teamDecline,
+			follow = teamFollow,
+			leave = teamLeave,
+		},
 	}
+	refreshTeamUi(player)
 end
 
 local function showMessage(player, text, hold)
@@ -5186,8 +5378,306 @@ else
 	warn("DataStore unavailable: " .. tostring(storeResult))
 end
 
-local function savePlayer(player)
-	if not playerStore or not State.loaded[player] then
+----------------------------------------------------------------
+-- TEAMS / CLANS
+----------------------------------------------------------------
+local TEAM_REQUEST_TIMEOUT = 30
+local TEAM_LOOKUP_TOPIC = "TeamLookup_v1"
+local TEAM_REPLY_TOPIC = "TeamLookupReply_v1"
+local TEAM_PRESENCE_TOPIC = "TeamPresence_v1"
+
+local teamStore = nil
+local teamStoreOk, teamStoreResult = pcall(function()
+	return DataStoreService:GetDataStore("ZombieTownTeams_v1")
+end)
+if teamStoreOk then
+	teamStore = teamStoreResult
+else
+	warn("Team DataStore unavailable: " .. tostring(teamStoreResult))
+end
+
+local function fetchTeamRecord(code)
+	if not teamStore or type(code) ~= "string" or code == "" then
+		return nil, false
+	end
+	local ok, record = pcall(function()
+		return teamStore:GetAsync("team_" .. code)
+	end)
+	if ok then
+		if type(record) == "table" then
+			return record, false
+		end
+		return nil, true
+	end
+	warn("Team load failed: " .. tostring(record))
+	return nil, false
+end
+
+local function deleteTeamRecord(code)
+	if not teamStore or type(code) ~= "string" or code == "" then
+		return
+	end
+	pcall(function()
+		teamStore:RemoveAsync("team_" .. code)
+	end)
+end
+
+local function applyTeamRecord(player, record)
+	if type(record) ~= "table" or type(record.code) ~= "string" then
+		return false
+	end
+	if record.leaderId ~= player.UserId and record.memberId ~= player.UserId then
+		return false
+	end
+	State.team[player] = {
+		code = record.code,
+		leaderId = record.leaderId,
+		leaderName = record.leaderName,
+		memberId = record.memberId,
+		memberName = record.memberName,
+		isLeader = record.leaderId == player.UserId,
+	}
+	return true
+end
+
+local function loadTeamFor(player, code)
+	if type(code) ~= "string" or code == "" then
+		return false, true
+	end
+	local record, missing = fetchTeamRecord(code)
+	if record then
+		local applied = applyTeamRecord(player, record)
+		return applied, not applied
+	end
+	return false, missing
+end
+
+local messagingReady = false
+local teamLookups = {}
+
+local function clearTeamLookups(player)
+	for requestId, entry in pairs(teamLookups) do
+		if entry.player == player then
+			teamLookups[requestId] = nil
+		end
+	end
+end
+
+local savePlayer
+
+local function teleportToLeader(player, placeId, jobId)
+	if State.teamTeleporting[player] then
+		return
+	end
+	if not player or not player.Parent or type(jobId) ~= "string" or jobId == "" then
+		return
+	end
+	State.teamTeleporting[player] = true
+	notify(player, "JOINING YOUR TEAM LEADER...")
+	if savePlayer then
+		savePlayer(player)
+	end
+	local ok, err = pcall(function()
+		local options = Instance.new("TeleportOptions")
+		options.ServerInstanceId = jobId
+		TeleportService:TeleportAsync(placeId or game.PlaceId, { player }, options)
+	end)
+	if not ok then
+		State.teamTeleporting[player] = nil
+		notify(player, "COULD NOT JOIN LEADER - TRY AGAIN")
+		warn("Team teleport failed for " .. player.Name .. ": " .. tostring(err))
+		return
+	end
+
+	task.delay(30, function()
+		if State.teamTeleporting[player] then
+			State.teamTeleporting[player] = nil
+		end
+	end)
+end
+
+local function publishTeamPresence(leader)
+	if not messagingReady then
+		return
+	end
+	local team = State.team[leader]
+	if not team or not team.isLeader then
+		return
+	end
+	pcall(function()
+		MessagingService:PublishAsync(TEAM_PRESENCE_TOPIC, {
+			leaderId = leader.UserId,
+			leaderName = leader.Name,
+			jobId = game.JobId,
+			placeId = game.PlaceId,
+		})
+	end)
+end
+
+local function requestLeaderServer(player, silent)
+	local team = State.team[player]
+	if not team or team.isLeader then
+		return
+	end
+	if Players:GetPlayerByUserId(team.leaderId) then
+		if not silent then
+			notify(player, "YOUR LEADER IS IN THIS GAME")
+		end
+		return
+	end
+	if RunService:IsStudio() then
+		if not silent then
+			notify(player, "TEAM FOLLOW WORKS IN THE LIVE GAME, NOT STUDIO")
+		end
+		return
+	end
+	if not messagingReady then
+		if not silent then
+			notify(player, "TEAM FOLLOW IS UNAVAILABLE RIGHT NOW")
+		end
+		return
+	end
+
+	clearTeamLookups(player)
+	local requestId = tostring(player.UserId)
+		.. "_"
+		.. tostring(os.time())
+		.. "_"
+		.. tostring(math.random(100000, 999999))
+	teamLookups[requestId] = { player = player, silent = silent }
+	local ok = pcall(function()
+		MessagingService:PublishAsync(TEAM_LOOKUP_TOPIC, {
+			requestId = requestId,
+			leaderId = team.leaderId,
+		})
+	end)
+	if not ok then
+		teamLookups[requestId] = nil
+		if not silent then
+			notify(player, "TEAM FOLLOW IS UNAVAILABLE RIGHT NOW")
+		end
+		return
+	end
+
+	task.delay(6, function()
+		local entry = teamLookups[requestId]
+		if not entry then
+			return
+		end
+		teamLookups[requestId] = nil
+		if not entry.silent and entry.player.Parent and State.team[entry.player] then
+			notify(entry.player, "LEADER IS NOT IN A GAME RIGHT NOW")
+		end
+	end)
+end
+
+local function onTeamLoaded(player)
+	refreshTeamUi(player)
+	local team = State.team[player]
+	if not team then
+		return
+	end
+	if team.isLeader then
+		publishTeamPresence(player)
+	else
+		task.delay(2, function()
+			if player.Parent and State.team[player] then
+				requestLeaderServer(player, true)
+			end
+		end)
+	end
+end
+
+local function startTeamMessaging()
+	if RunService:IsStudio() then
+		return
+	end
+
+	local function onLookup(message)
+		local data = message and message.Data
+		if type(data) ~= "table"
+			or type(data.leaderId) ~= "number"
+			or type(data.requestId) ~= "string" then
+			return
+		end
+		local leader = Players:GetPlayerByUserId(data.leaderId)
+		if not leader then
+			return
+		end
+		local team = State.team[leader]
+		if not team or not team.isLeader then
+			return
+		end
+		pcall(function()
+			MessagingService:PublishAsync(TEAM_REPLY_TOPIC, {
+				requestId = data.requestId,
+				leaderId = data.leaderId,
+				jobId = game.JobId,
+				placeId = game.PlaceId,
+			})
+		end)
+	end
+
+	local function onReply(message)
+		local data = message and message.Data
+		if type(data) ~= "table" or type(data.requestId) ~= "string" then
+			return
+		end
+		local entry = teamLookups[data.requestId]
+		if not entry then
+			return
+		end
+		teamLookups[data.requestId] = nil
+		local player = entry.player
+		if not player or not player.Parent then
+			return
+		end
+		local team = State.team[player]
+		if not team or team.isLeader then
+			return
+		end
+		if data.jobId == game.JobId then
+			if not entry.silent then
+				notify(player, "YOUR LEADER IS IN THIS GAME")
+			end
+			return
+		end
+		teleportToLeader(player, data.placeId or game.PlaceId, data.jobId)
+	end
+
+	local function onPresence(message)
+		local data = message and message.Data
+		if type(data) ~= "table" or type(data.leaderId) ~= "number" then
+			return
+		end
+		if data.jobId == game.JobId then
+			return
+		end
+		for _, player in ipairs(Players:GetPlayers()) do
+			local team = State.team[player]
+			if team and not team.isLeader and team.leaderId == data.leaderId then
+				teleportToLeader(player, data.placeId or game.PlaceId, data.jobId)
+			end
+		end
+	end
+
+	local okLookup = pcall(function()
+		MessagingService:SubscribeAsync(TEAM_LOOKUP_TOPIC, onLookup)
+	end)
+	local okReply = pcall(function()
+		MessagingService:SubscribeAsync(TEAM_REPLY_TOPIC, onReply)
+	end)
+	local okPresence = pcall(function()
+		MessagingService:SubscribeAsync(TEAM_PRESENCE_TOPIC, onPresence)
+	end)
+	messagingReady = okLookup and okReply and okPresence
+	if not messagingReady then
+		warn("Team cross-server messaging unavailable")
+	end
+end
+
+savePlayer = function(player)
+	if not playerStore or not State.loaded[player] or State.saveDisabled[player] then
 		return
 	end
 
@@ -5210,6 +5700,7 @@ local function savePlayer(player)
 		permSpeed = State.permSpeed[player] or 0,
 		permHealth = State.permHealth[player] or 0,
 		permSlots = State.permSlots[player] or 0,
+		teamCode = State.teamCode[player] or nil,
 	}
 
 	local ok, err = pcall(function()
@@ -5298,15 +5789,288 @@ local function loadPlayer(player)
 				equipWeapon(player, State.weapon[player])
 			end
 		end
+
+		if type(data.teamCode) == "string" then
+			State.teamCode[player] = data.teamCode
+			local applied, missing = loadTeamFor(player, data.teamCode)
+			if missing then
+				State.teamCode[player] = nil
+			end
+			if not applied and not missing then
+				-- Keep the code so a temporary DataStore error cannot destroy the team.
+				State.teamCode[player] = data.teamCode
+			end
+		end
 	elseif not ok then
 		warn("Load failed for " .. player.Name .. ": " .. tostring(data))
 		State.loading[player] = nil
+		State.loaded[player] = true
+		State.saveDisabled[player] = true
+		onTeamLoaded(player)
 		return
 	end
 
 	State.loading[player] = nil
 	State.loaded[player] = true
+	onTeamLoaded(player)
 end
+
+local function formTeam(leader, member)
+	if not leader.Parent or not member.Parent then
+		return
+	end
+	if State.team[leader] or State.team[member] then
+		notify(leader, "ONE OF YOU IS ALREADY IN A TEAM")
+		return
+	end
+
+	local code = tostring(leader.UserId)
+		.. "_"
+		.. tostring(os.time())
+		.. "_"
+		.. tostring(math.random(1000, 9999))
+	local record = {
+		code = code,
+		leaderId = leader.UserId,
+		leaderName = leader.Name,
+		memberId = member.UserId,
+		memberName = member.Name,
+		createdAt = os.time(),
+	}
+	local saved = false
+	if teamStore then
+		local ok, err = pcall(function()
+			teamStore:SetAsync("team_" .. code, record)
+		end)
+		saved = ok
+		if not ok then
+			warn("Team save failed (session-only team): " .. tostring(err))
+		end
+	end
+
+	State.team[leader] = {
+		code = code,
+		isLeader = true,
+		leaderId = leader.UserId,
+		leaderName = leader.Name,
+		memberId = member.UserId,
+		memberName = member.Name,
+	}
+	State.team[member] = {
+		code = code,
+		isLeader = false,
+		leaderId = leader.UserId,
+		leaderName = leader.Name,
+		memberId = member.UserId,
+		memberName = member.Name,
+	}
+	State.teamIncoming[member] = nil
+	State.teamOutgoing[leader] = nil
+	State.teamCode[leader] = saved and code or nil
+	State.teamCode[member] = saved and code or nil
+	savePlayer(leader)
+	savePlayer(member)
+	refreshTeamUi(leader)
+	refreshTeamUi(member)
+	notify(leader, member.Name .. " JOINED YOUR TEAM")
+	notify(member, "YOU JOINED " .. leader.Name .. "'S TEAM")
+	announce(leader.Name .. " AND " .. member.Name .. " FORMED A TEAM")
+	publishTeamPresence(leader)
+end
+
+local function sendTeamRequest(player, rawName)
+	if not State.loaded[player] then
+		notify(player, "LOADING YOUR SAVE - TRY AGAIN")
+		return
+	end
+	if State.team[player] then
+		notify(player, "LEAVE YOUR TEAM FIRST")
+		return
+	end
+	if State.teamOutgoing[player] then
+		notify(player, "A TEAM REQUEST IS ALREADY SENT")
+		return
+	end
+	if State.teamIncoming[player] then
+		notify(player, "ACCEPT OR DECLINE THE REQUEST FIRST")
+		return
+	end
+
+	local name = tostring(rawName or "")
+	name = name:match("^%s*(.-)%s*$") or name
+	if name == "" then
+		notify(player, "TYPE A USERNAME")
+		return
+	end
+	if string.lower(player.Name) == string.lower(name)
+		or string.lower(player.DisplayName) == string.lower(name) then
+		notify(player, "YOU CAN'T INVITE YOURSELF")
+		return
+	end
+
+	local target = nil
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player
+			and (string.lower(other.Name) == string.lower(name)
+				or string.lower(other.DisplayName) == string.lower(name)) then
+			target = other
+			break
+		end
+	end
+	if not target then
+		notify(player, "PLAYER NOT IN THIS SERVER")
+		return
+	end
+	if not State.loaded[target] then
+		notify(player, target.Name .. " IS STILL LOADING - TRY AGAIN")
+		return
+	end
+	if State.team[target] then
+		notify(player, target.Name .. " IS ALREADY IN A TEAM")
+		return
+	end
+	if State.teamIncoming[target] or State.teamOutgoing[target] then
+		notify(player, target.Name .. " IS BUSY WITH ANOTHER REQUEST")
+		return
+	end
+
+	State.teamIncoming[target] = { from = player, at = os.clock() }
+	State.teamOutgoing[player] = { to = target, at = os.clock() }
+	refreshTeamUi(target)
+	refreshTeamUi(player)
+	notify(player, "TEAM REQUEST SENT TO " .. target.Name)
+	notify(target, player.Name .. " WANTS TO TEAM - ACCEPT OR DECLINE")
+
+	task.delay(TEAM_REQUEST_TIMEOUT, function()
+		local incoming = State.teamIncoming[target]
+		local outgoing = State.teamOutgoing[player]
+		if not incoming or incoming.from ~= player then
+			return
+		end
+		if not outgoing or outgoing.to ~= target then
+			return
+		end
+		State.teamIncoming[target] = nil
+		State.teamOutgoing[player] = nil
+		if target.Parent then
+			refreshTeamUi(target)
+			notify(target, "TEAM REQUEST EXPIRED")
+		end
+		if player.Parent then
+			refreshTeamUi(player)
+			notify(player, "TEAM REQUEST EXPIRED")
+		end
+	end)
+end
+
+local function acceptTeamRequest(player)
+	if not State.loaded[player] then
+		notify(player, "LOADING YOUR SAVE - TRY AGAIN")
+		return
+	end
+	local incoming = State.teamIncoming[player]
+	if not incoming then
+		notify(player, "NO TEAM REQUEST TO ACCEPT")
+		return
+	end
+	local leader = incoming.from
+	State.teamIncoming[player] = nil
+	if not leader or not leader.Parent then
+		notify(player, "THE REQUESTER LEFT THE GAME")
+		refreshTeamUi(player)
+		return
+	end
+	if State.team[player] or State.team[leader] then
+		State.teamOutgoing[leader] = nil
+		refreshTeamUi(player)
+		refreshTeamUi(leader)
+		notify(player, "ONE OF YOU IS ALREADY IN A TEAM")
+		return
+	end
+	State.teamOutgoing[leader] = nil
+	formTeam(leader, player)
+end
+
+local function declineTeamRequest(player)
+	local incoming = State.teamIncoming[player]
+	if not incoming then
+		return
+	end
+	local leader = incoming.from
+	State.teamIncoming[player] = nil
+	if leader and State.teamOutgoing[leader] and State.teamOutgoing[leader].to == player then
+		State.teamOutgoing[leader] = nil
+	end
+	refreshTeamUi(player)
+	if leader and leader.Parent then
+		refreshTeamUi(leader)
+		notify(leader, player.Name .. " DECLINED THE TEAM REQUEST")
+	end
+end
+
+local function leaveTeam(player)
+	local team = State.team[player]
+	if not team then
+		notify(player, "YOU ARE NOT IN A TEAM")
+		return
+	end
+
+	local otherId = team.isLeader and team.memberId or team.leaderId
+	local other = Players:GetPlayerByUserId(otherId)
+
+	State.team[player] = nil
+	State.teamCode[player] = nil
+	State.teamIncoming[player] = nil
+	State.teamOutgoing[player] = nil
+	State.teamTeleporting[player] = nil
+	clearTeamLookups(player)
+	deleteTeamRecord(team.code)
+	savePlayer(player)
+	refreshTeamUi(player)
+	notify(player, "YOU LEFT THE TEAM")
+
+	if other and other.Parent then
+		State.team[other] = nil
+		State.teamCode[other] = nil
+		State.teamIncoming[other] = nil
+		State.teamOutgoing[other] = nil
+		State.teamTeleporting[other] = nil
+		clearTeamLookups(other)
+		savePlayer(other)
+		refreshTeamUi(other)
+		notify(other, player.Name .. " LEFT THE TEAM")
+	end
+
+	announce(player.Name .. " LEFT THEIR TEAM")
+end
+
+-- Retry the leader lookup while both players are online but on different servers.
+task.spawn(function()
+	while true do
+		task.wait(45)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local team = State.team[player]
+			if team and not team.isLeader and not State.teamTeleporting[player] then
+				if not Players:GetPlayerByUserId(team.leaderId) then
+					requestLeaderServer(player, true)
+				end
+			end
+		end
+	end
+end)
+
+TeleportService.TeleportInitFailed:Connect(function(player, result, errorMessage)
+	State.teamTeleporting[player] = nil
+	if player and player.Parent then
+		notify(player, "COULD NOT JOIN LEADER - TRY AGAIN")
+	end
+	warn("Team teleport failed for "
+		.. (player and player.Name or "?")
+		.. ": "
+		.. tostring(result)
+		.. " "
+		.. tostring(errorMessage))
+end)
 
 game:BindToClose(function()
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -5395,6 +6159,7 @@ end
 buildWorld()
 buildLobby()
 startDayNight()
+startTeamMessaging()
 
 local damagePad = makePad(Vector3.new(-30, 0.3, -94), Color3.fromRGB(220, 85, 60), buyDamage)
 damagePad.title.Text = "DAMAGE +12%"
@@ -5437,6 +6202,23 @@ swapEvent.Name = "SwapGun"
 swapEvent.Parent = ReplicatedStorage
 swapEvent.OnServerEvent:Connect(cycleWeapon)
 
+local teamEvent = Instance.new("RemoteEvent")
+teamEvent.Name = "TeamAction"
+teamEvent.Parent = ReplicatedStorage
+teamEvent.OnServerEvent:Connect(function(player, action, data)
+	if action == "send" then
+		sendTeamRequest(player, data)
+	elseif action == "accept" then
+		acceptTeamRequest(player)
+	elseif action == "decline" then
+		declineTeamRequest(player)
+	elseif action == "leave" then
+		leaveTeam(player)
+	elseif action == "follow" then
+		requestLeaderServer(player, false)
+	end
+end)
+
 Players.PlayerAdded:Connect(setupPlayer)
 for _, player in ipairs(Players:GetPlayers()) do
 	setupPlayer(player)
@@ -5455,6 +6237,30 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	savePlayer(player)
+
+	local incoming = State.teamIncoming[player]
+	local outgoing = State.teamOutgoing[player]
+	State.team[player] = nil
+	State.teamCode[player] = nil
+	State.teamIncoming[player] = nil
+	State.teamOutgoing[player] = nil
+	State.teamTeleporting[player] = nil
+	clearTeamLookups(player)
+
+	if incoming and incoming.from and incoming.from.Parent
+		and State.teamOutgoing[incoming.from]
+		and State.teamOutgoing[incoming.from].to == player then
+		State.teamOutgoing[incoming.from] = nil
+		refreshTeamUi(incoming.from)
+		notify(incoming.from, player.Name .. " LEFT THE GAME")
+	end
+	if outgoing and outgoing.to and outgoing.to.Parent
+		and State.teamIncoming[outgoing.to]
+		and State.teamIncoming[outgoing.to].from == player then
+		State.teamIncoming[outgoing.to] = nil
+		refreshTeamUi(outgoing.to)
+	end
+
 	State.hud[player] = nil
 	State.shotCooldown[player] = nil
 	State.damageLevel[player] = nil
@@ -5475,6 +6281,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil
 	State.maxSlots[player] = nil
+	State.saveDisabled[player] = nil
 end)
 
 task.spawn(function()
@@ -5822,6 +6629,36 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 RunService.RenderStepped:Connect(tryFire)
+
+-- Team panel buttons. The panel itself is built by the server script.
+local playerGui = player:WaitForChild("PlayerGui")
+local hud = playerGui:WaitForChild("ZombieWaveHUD")
+local teamPanel = hud:WaitForChild("TeamPanel")
+local teamEvent = ReplicatedStorage:WaitForChild("TeamAction")
+local nameBox = teamPanel:WaitForChild("NameBox")
+
+local function sendTeamRequest()
+	teamEvent:FireServer("send", nameBox.Text)
+end
+
+teamPanel:WaitForChild("Send").MouseButton1Click:Connect(sendTeamRequest)
+nameBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		sendTeamRequest()
+	end
+end)
+teamPanel:WaitForChild("Accept").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("accept")
+end)
+teamPanel:WaitForChild("Decline").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("decline")
+end)
+teamPanel:WaitForChild("Leave").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("leave")
+end)
+teamPanel:WaitForChild("Follow").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("follow")
+end)
 ]]></ProtectedString>
 			</Properties>
 		</Item>

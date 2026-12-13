@@ -589,3 +589,37 @@ Added two live top-5 leaderboards and a native survival stat.
 - Server compiles; analyzer clean; place rebuilt, XML validated.
 - Needs a playtest: reach 1,000 kills, confirm the boss spawns at the gate, the
   overhead bar drains, and the defeat announcement fires.
+
+## 2026-12-13 - Teams / clans (v19)
+
+- Added a **TEAM panel** on the top-right: username box + ASK button,
+  ACCEPT / DECLINE prompt, JOIN LEADER and LEAVE buttons.
+- Any player can send a request to any other player in the same server by
+  username or display name. The sender becomes the leader; the accepter becomes
+  the member. Teams are exactly 2 players.
+- Teams are saved in a new `ZombieTownTeams_v1` DataStore; each player's save
+  now stores `teamCode`. A failed team fetch keeps the code, so a temporary
+  DataStore error cannot silently break a team.
+- Cross-server follow:
+  - `MessagingService` topics find the leader's current server and announce
+    leader joins.
+  - The member is teleported with `TeleportAsync` + `TeleportOptions.ServerInstanceId`
+    when the leader is in a different server.
+  - The member retries every 45 seconds while the leader is offline.
+  - JOIN LEADER runs the lookup manually.
+  - Studio skips teleporting (Roblox cannot move players between servers in
+    Studio) and tells the player.
+- Teleport failures clear the guard and retry later; `TeleportInitFailed` is
+  handled.
+- Player leave keeps the team intact so the pair can rejoin later; only LEAVE
+  deletes the team record. Stale request links are cleared on leave.
+- Client script wires the team buttons to a new `TeamAction` RemoteEvent; the
+  server validates every action.
+- README updated with the team panel, saved fields and live-game limitation.
+
+**Verification**
+
+- Server and client compile; analyzer clean; place rebuilt, XML validated.
+- Needs a live test with two accounts: form a team in one server, have the
+  leader join a different server, confirm the member is teleported in. In Studio
+  only the request/accept/leave flow can be tested.

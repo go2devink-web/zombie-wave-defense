@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 1,000 / 3,000 / 5,000**.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 1,000 / 3,000 / 5,000**. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -21,6 +21,8 @@ No waves. The horde starts small and **grows the longer you survive without dyin
 Nothing else to install. No models or assets to import.
 
 > Studio asks you to sign in the first time. That is Roblox, not this project.
+>
+> **Team follow across servers only works after you publish the place to Roblox.** Studio can form and test teams, but Roblox does not allow server-to-server teleports from Studio.
 
 ## The loop
 
@@ -155,7 +157,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 
 ## Bosses (kill milestones)
 
-Kills are counted **server-wide**: solo they are your kills, in co-op they are the team's total. The HUD under the day/night timer shows `KILLS x - NEXT BOSS AT y`.
+Kills are counted **server-wide**: solo they are your kills, with teammates in the same server they are the team's total. The HUD under the day/night timer shows `KILLS x - NEXT BOSS AT y`.
 
 | At kills | Boss | Look | HP | Speed | Close damage | Coins |
 |---|---|---|---|---|---|---|
@@ -250,6 +252,26 @@ Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store,
 - Dropped guns become physical floor pickups anyone can grab. They despawn after 60 seconds.
 - The HUD shows `GUNS x/y`, the equipped gun, the other carried guns, and your skin.
 
+## Teams / clans
+
+The **TEAM** panel sits on the top-right of the screen.
+
+- Type a player's **username** (or display name) into the box and press **INVITE** or Enter. They get an **ACCEPT / DECLINE** prompt.
+- **The player who sends the request is the leader.** The player who accepts is the member.
+- A team is exactly **2 players**.
+- You can invite anyone in the same server. If either player is already in a team, the request is refused.
+- **LEAVE** ends the team for both players.
+
+### Playing together across servers
+
+- The team link is **saved**, so it survives leaving and rejoining.
+- When the **leader joins a game**, the member is pulled into the leader's server automatically (if the member is online).
+- If the member joins first, they look for the leader and join the leader's server.
+- **JOIN LEADER** re-runs the lookup manually.
+- If the leader isn't in a game right now, the member stays put and retries every 45 seconds.
+- Teleporting between servers is a Roblox **live game** feature. It works in the published experience, not in Studio. In Studio you can still form and leave a team with 2 test players.
+- The member follows the leader — the leader never gets pulled to the member.
+
 ## Coins
 
 | Source | Payout |
@@ -278,6 +300,7 @@ Saved with Roblox DataStore:
 - **Owned skins + your selected skin**
 - **Flashlight**
 - **Permanent speed, health and gun-slot levels**
+- **Team link (leader, member and team code)**
 
 Not saved (session-only): carried guns/loadout, damage/fire/health upgrades, fort wire and turrets.
 
@@ -318,6 +341,7 @@ Two live top-5 boards sit on the left side of the screen:
 15. **Repair the fort** if a wandering horde chews through it.
 16. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
 17. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
+18. **Team up.** The player who sends the request is the leader; the member follows them into their server automatically.
 
 ## Tuning the game
 
@@ -371,6 +395,7 @@ rojo serve
 - Balanced for 1–4 players; chaotic with 8.
 - Saved: coins, best survival, owned skins, flashlight, and permanent speed/health/gun-slot levels. Session-only: carried guns, in-run upgrades, fort defenses and boss kill counts.
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
+- Team follow across servers needs the **published game** (Roblox teleport). Studio can form teams but cannot move players between servers.
 - A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
 - Prototype art: everything is Roblox parts built by code.
 - Interior hordes refill via the 10-second kill queue and fresh visits; buildings are not permanently cleared.

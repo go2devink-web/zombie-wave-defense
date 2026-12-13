@@ -88,3 +88,33 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 RunService.RenderStepped:Connect(tryFire)
+
+-- Team panel buttons. The panel itself is built by the server script.
+local playerGui = player:WaitForChild("PlayerGui")
+local hud = playerGui:WaitForChild("ZombieWaveHUD")
+local teamPanel = hud:WaitForChild("TeamPanel")
+local teamEvent = ReplicatedStorage:WaitForChild("TeamAction")
+local nameBox = teamPanel:WaitForChild("NameBox")
+
+local function sendTeamRequest()
+	teamEvent:FireServer("send", nameBox.Text)
+end
+
+teamPanel:WaitForChild("Send").MouseButton1Click:Connect(sendTeamRequest)
+nameBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		sendTeamRequest()
+	end
+end)
+teamPanel:WaitForChild("Accept").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("accept")
+end)
+teamPanel:WaitForChild("Decline").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("decline")
+end)
+teamPanel:WaitForChild("Leave").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("leave")
+end)
+teamPanel:WaitForChild("Follow").MouseButton1Click:Connect(function()
+	teamEvent:FireServer("follow")
+end)
