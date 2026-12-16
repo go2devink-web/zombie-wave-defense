@@ -615,7 +615,6 @@ local State = {
 	nextMechKills = 1000,
 	totalKills = 0,
 	nextBossMilestone = 1,
-	nextEndlessBoss = 700,
 	bunker = { active = false, doctor = nil, cooldownUntil = 0, lastPlayerSeen = 0 },
 	baseSpawn = nil,
 	lobbySpawn = nil,
@@ -1315,14 +1314,23 @@ local function updateHUD()
 			end
 
 			local nextMilestone = BOSS_MILESTONES[State.nextBossMilestone]
-			local nextBossKills = nextMilestone and nextMilestone.kills or State.nextEndlessBoss
-			hud.boss.Text = string.format(
-				"KILLS %d  -  NEXT BOSS AT %d",
-				State.totalKills,
-				nextBossKills
-			)
-
 			local mech = State.mech
+			if nextMilestone then
+				hud.boss.Text = string.format(
+					"KILLS %d  -  NEXT BOSS AT %d",
+					State.totalKills,
+					nextMilestone.kills
+				)
+			elseif mech and not mech.dead then
+				hud.boss.Text = string.format("KILLS %d  -  ZOMBIE MECH ACTIVE", State.totalKills)
+			else
+				hud.boss.Text = string.format(
+					"KILLS %d  -  NEXT BOSS AT %d",
+					State.totalKills,
+					State.nextMechKills
+				)
+			end
+
 			if hud.mechBar then
 				if mech and not mech.dead then
 					hud.mechBar.Visible = true
@@ -2323,6 +2331,23 @@ local function buildZombieModel(variant)
 		local glow = Color3.fromRGB(255, 80, 40)
 		local ventGlow = Color3.fromRGB(255, 130, 50)
 
+		local armLeftPivot = Vector3.new(-12.5, 14, 0)
+		local armRightPivot = Vector3.new(12.5, 14, 0)
+		local function armDetail(name, size, offset, color, material, side)
+			local part = detail(name, size, offset, color, material)
+			local pivot = side < 0 and armLeftPivot or armRightPivot
+			table.insert(anim, {
+				part = part,
+				pivot = pivot,
+				link = offset - pivot,
+				phase = side < 0 and math.pi or 0,
+				swing = 0.42,
+				kind = "armDetail",
+				side = side,
+			})
+			return part
+		end
+
 		torso = add("Torso", Vector3.new(18, 20, 9), Vector3.new(0, 0, 0), dark, SHELL_MAT)
 		add("Head", Vector3.new(9, 9, 9), Vector3.new(0, 14.5, 0), dark, Enum.Material.Metal)
 		add("ArmL", Vector3.new(6, 24, 6.5), Vector3.new(-12.5, 2, 0), dark, Enum.Material.Metal)
@@ -2369,17 +2394,18 @@ local function buildZombieModel(variant)
 			end
 		end
 
-		-- forearms, left claw hand, right cannon arm
-		detail("ForearmL", Vector3.new(6.6, 5.5, 7.2), Vector3.new(-12.5, -4, 0), armor, PLATE_MAT)
-		detail("ForearmR", Vector3.new(6.6, 5.5, 7.2), Vector3.new(12.5, -4, 0), armor, PLATE_MAT)
-		detail("FistL", Vector3.new(7, 6, 7.5), Vector3.new(-12.5, -12.5, 0), Color3.fromRGB(28, 30, 36), Enum.Material.Metal)
-		for _, dx in ipairs({ -1.7, 0, 1.7 }) do
-			detail("MechClaw", Vector3.new(1.3, 5.6, 1.4), Vector3.new(-12.5 + dx, -18.0, -0.5), metalLight, Enum.Material.Metal)
-		end
-		detail("FistR", Vector3.new(7, 6, 7.5), Vector3.new(12.5, -12.5, 0), Color3.fromRGB(28, 30, 36), Enum.Material.Metal)
-		detail("CannonBarrel", Vector3.new(3.0, 3.0, 7.0), Vector3.new(12.5, -13.5, -6.2), Color3.fromRGB(44, 48, 58), Enum.Material.Metal)
-		detail("CannonMuzzle", Vector3.new(3.3, 3.3, 0.7), Vector3.new(12.5, -13.5, -9.8), glow, Enum.Material.Neon)
-		detail("CannonGlow", Vector3.new(1.6, 1.6, 0.4), Vector3.new(12.5, -13.5, -10.3), Color3.fromRGB(255, 170, 90), Enum.Material.Neon)
+		-- forearms, hands, claws and cannon follow the arm bones when they swing
+		armDetail("ForearmL", Vector3.new(6.6, 5.5, 7.2), Vector3.new(-12.5, -4, 0), armor, PLATE_MAT, -1)
+		armDetail("ForearmR", Vector3.new(6.6, 5.5, 7.2), Vector3.new(12.5, -4, 0), armor, PLATE_MAT, 1)
+		armDetail("FistL", Vector3.new(7, 6, 7.5), Vector3.new(-12.5, -12.5, 0), Color3.fromRGB(28, 30, 36), Enum.Material.Metal, -1)
+		-- Three claws ring the palm opening so the poison tube can slide out between them.
+		armDetail("MechClawL", Vector3.new(1.3, 5.6, 1.4), Vector3.new(-15.6, -18.0, 0), metalLight, Enum.Material.Metal, -1)
+		armDetail("MechClawC", Vector3.new(1.3, 5.6, 1.4), Vector3.new(-12.5, -18.0, -3.15), metalLight, Enum.Material.Metal, -1)
+		armDetail("MechClawR", Vector3.new(1.3, 5.6, 1.4), Vector3.new(-9.4, -18.0, 0), metalLight, Enum.Material.Metal, -1)
+		armDetail("FistR", Vector3.new(7, 6, 7.5), Vector3.new(12.5, -12.5, 0), Color3.fromRGB(28, 30, 36), Enum.Material.Metal, 1)
+		armDetail("CannonBarrel", Vector3.new(3.0, 3.0, 7.0), Vector3.new(12.5, -13.5, -6.2), Color3.fromRGB(44, 48, 58), Enum.Material.Metal, 1)
+		armDetail("CannonMuzzle", Vector3.new(3.3, 3.3, 0.7), Vector3.new(12.5, -13.5, -9.8), glow, Enum.Material.Neon, 1)
+		armDetail("CannonGlow", Vector3.new(1.6, 1.6, 0.4), Vector3.new(12.5, -13.5, -10.3), Color3.fromRGB(255, 170, 90), Enum.Material.Neon, 1)
 
 		-- exhaust stacks behind the shoulders
 		for _, side in ipairs({ -1, 1 }) do
@@ -2397,9 +2423,21 @@ local function buildZombieModel(variant)
 			detail("MechTooth", Vector3.new(0.55, 1.4, 0.4), Vector3.new(tx, 11.6, -5.55), Color3.fromRGB(170, 170, 178), Enum.Material.Metal)
 		end
 
-		local eyeColor = Color3.fromRGB(255, 70, 40)
-		eye(-2.2, 15.6, -4.56, 1.8, 1.0, eyeColor)
-		eye(2.2, 15.6, -4.56, 1.8, 1.0, eyeColor)
+		-- huge glowing red eyes with light halos that cut through the fog
+		local eyeColor = Color3.fromRGB(255, 22, 16)
+		ball("EyeHaloL", 3.8, Vector3.new(-2.2, 15.6, -4.5), Color3.fromRGB(255, 36, 22), Enum.Material.Neon, { transparency = 0.42 })
+		ball("EyeHaloR", 3.8, Vector3.new(2.2, 15.6, -4.5), Color3.fromRGB(255, 36, 22), Enum.Material.Neon, { transparency = 0.42 })
+		local eyeL = eye(-2.2, 15.6, -4.7, 2.3, 1.25, eyeColor)
+		local eyeR = eye(2.2, 15.6, -4.7, 2.3, 1.25, eyeColor)
+		for _, eyePart in ipairs({ eyeL, eyeR }) do
+			local eyeLight = Instance.new("PointLight")
+			eyeLight.Name = "EyeGlow"
+			eyeLight.Color = Color3.fromRGB(255, 30, 20)
+			eyeLight.Brightness = 9
+			eyeLight.Range = 46
+			eyeLight.Shadows = false
+			eyeLight.Parent = eyePart
+		end
 	else
 		local skin = Color3.fromRGB(112, 134, 96)
 		local skinDark = Color3.fromRGB(88, 108, 76)
@@ -2595,6 +2633,7 @@ local bloaterBurst
 local onDoctorKilled
 local onMechKilled
 local cleanupBossSpecial
+local createPoisonPool
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -2639,6 +2678,9 @@ local function killZombie(zombie, player)
 	end
 
 	if zombie.kind == "bunker" then
+		return
+	end
+	if zombie.mechHorde then
 		return
 	end
 
@@ -3026,8 +3068,54 @@ end
 -- ZOMBIE MECH (super boss at 1,000+ kills)
 ----------------------------------------------------------------
 local spawnMechBoss
+local spawnMechHorde
 local onMechPresenceChanged
 do
+	local MECH_MUSIC_ID = "rbxassetid://128007000574959"
+	local MECH_HORDE_LIMIT = 96
+	local MECH_HORDE_MIX = {
+		{ variant = "normal", count = 14 },
+		{ variant = "sprinter", count = 7 },
+		{ variant = "stalker", count = 6 },
+		{ variant = "spitter", count = 5 },
+		{ variant = "bloater", count = 4 },
+		{ variant = "brute", count = 2 },
+		{ variant = "runner", count = 2 },
+	}
+	local HORDE_FIRST_MIN = 5
+	local HORDE_FIRST_MAX = 8
+
+	local function countMechHorde()
+		local count = 0
+		for _, zombie in ipairs(State.zombies) do
+			if not zombie.dead and zombie.mechHorde then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	local function pickHordeSpawnPoint(center)
+		for _ = 1, 28 do
+			local angle = math.random() * math.pi * 2
+			local radius = randRange(13, 36)
+			local x = center.X + math.cos(angle) * radius
+			local z = center.Z + math.sin(angle) * radius
+			local point = Vector3.new(x, 0, z)
+			if math.abs(x) < 440 and z > -440 and z < 440
+				and not insideBase(point) and not insideBuilding(point) then
+				return point
+			end
+		end
+		for _ = 1, 20 do
+			local point = Vector3.new(randRange(-24, 24), 0, randRange(20, 46))
+			if not insideBase(point) and not insideBuilding(point) then
+				return point
+			end
+		end
+		return Vector3.new(0, 0, 28)
+	end
+
 	spawnMechBoss = function()
 		if State.mech and not State.mech.dead then
 			return false
@@ -3037,6 +3125,15 @@ do
 			return false
 		end
 		State.mech = mech
+		mech.nextHordeAt = os.clock() + randRange(HORDE_FIRST_MIN, HORDE_FIRST_MAX)
+		local music = Instance.new("Sound")
+		music.Name = "ZombieMechBossMusic"
+		music.SoundId = MECH_MUSIC_ID
+		music.Looped = true
+		music.Volume = 0.9
+		music.Parent = workspace
+		music:Play()
+		mech.music = music
 		if onMechPresenceChanged then
 			onMechPresenceChanged(true)
 		end
@@ -3045,14 +3142,54 @@ do
 		return true
 	end
 
+	spawnMechHorde = function(mech)
+		local room = MECH_HORDE_LIMIT - countMechHorde()
+		if room <= 0 then
+			return 0
+		end
+		local pool = {}
+		for _, entry in ipairs(MECH_HORDE_MIX) do
+			for _ = 1, entry.count do
+				table.insert(pool, entry.variant)
+			end
+		end
+		for index = #pool, 2, -1 do
+			local swapIndex = math.random(index)
+			pool[index], pool[swapIndex] = pool[swapIndex], pool[index]
+		end
+		local center = mech.model:GetPivot().Position
+		local spawned = 0
+		for index = 1, math.min(#pool, room) do
+			if countAliveZombies() >= CONFIG.hordeSafetyLimit then
+				break
+			end
+			local minion = spawnZombieAt(pickHordeSpawnPoint(center), "ambient", nil, pool[index])
+			if minion then
+				minion.mechHorde = true
+				spawned += 1
+				popEffect(minion.model:GetPivot().Position)
+			end
+		end
+		return spawned
+	end
+
 	onMechKilled = function(mech, killer)
 		State.mech = nil
+		if mech.music then
+			mech.music:Stop()
+			mech.music:Destroy()
+			mech.music = nil
+		end
 		if onMechPresenceChanged then
 			onMechPresenceChanged(false)
 		end
 		announce("THE ZOMBIE MECH HAS BEEN DESTROYED!")
 		if killer and killer.Parent then
-			notify(killer, "ZOMBIE MECH DESTROYED - +" .. (mech.coinValue or 5000) .. " COINS")
+			local reward = mech.coinValue or 5000
+			if State.bloodMoon then
+				reward *= 2
+			end
+			notify(killer, "ZOMBIE MECH DESTROYED - +" .. reward .. " COINS")
 		end
 	end
 end
@@ -3278,91 +3415,209 @@ end
 local animateZombie
 local updateBossSpecial
 do
+	local MECH_POISON = {
+		circles = 18,
+		radius = CONFIG.poisonRadius,
+		minSpacing = 12.5,
+		windup = 3.2,
+		openTime = 0.55,
+		extendTime = 0.65,
+		ballInterval = 0.075,
+		ballFlightMin = 0.5,
+		ballFlightMax = 0.9,
+		cooldownMin = 17,
+		cooldownMax = 23,
+		recover = 0.8,
+	}
+	local MECH_HORDE_MOVE = {
+		windup = 1.7,
+		recover = 0.75,
+		cooldownMin = 22,
+		cooldownMax = 28,
+	}
+	local TUBE_ROT = CFrame.Angles(0, 0, math.rad(90))
+	local function smooth01(t)
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+
 	cleanupBossSpecial = function(zombie)
-	local special = zombie.special
-	if not special then
-		return
-	end
-	if special.telegraph then
-		special.telegraph:Destroy()
-	end
-	if special.light then
-		special.light:Destroy()
-	end
-	zombie.special = nil
-end
-
-animateZombie = function(zombie, now, delta, moving)
-	local anim = zombie.anim
-	if not anim or #anim == 0 then
-		return
-	end
-
-	local special = zombie.special
-	local blend = zombie.walkBlend or 0
-	blend += ((moving and 1 or 0) - blend) * math.min(1, delta * 9)
-	zombie.walkBlend = blend
-
-	local phase = zombie.walkPhase or 0
-	if moving then
-		phase += delta * (5 + (zombie.speed or 6) * 0.75)
-	else
-		phase += delta * 1.4
-	end
-	zombie.walkPhase = phase
-
-	local scale = zombie.animScale or 1
-	local attackAge = now - (zombie.attackAt or -10)
-	local attackSwing = 0
-	if attackAge >= 0 and attackAge < 0.32 then
-		attackSwing = math.sin((attackAge / 0.32) * math.pi) * 1.25
-	end
-
-	local armOverride = nil
-	local legOverride = nil
-	if special then
-		if special.kind == "slam" then
-			if special.phase == "windup" then
-				local windup = math.max(0.05, (special.windupEnds or now) - (special.startedAt or now))
-				local t = math.clamp((now - (special.startedAt or now)) / windup, 0, 1)
-				armOverride = 0.35 + 2.1 * t + math.sin(now * 38) * 0.05 * t
-				legOverride = -0.14 * t
-			else
-				armOverride = 0.25
-				legOverride = 0.1
-			end
-		elseif special.kind == "charge" then
-			if special.phase == "windup" then
-				local windup = math.max(0.05, (special.windupEnds or now) - (special.startedAt or now))
-				local t = math.clamp((now - (special.startedAt or now)) / windup, 0, 1)
-				armOverride = -0.55 - 0.25 * t + math.sin(now * 42) * 0.05 * t
-				legOverride = 0.22 * t
-			elseif special.phase == "active" then
-				armOverride = 1.15
-				legOverride = math.sin(now * 26 + phase) * 0.85
-			else
-				armOverride = 0.2
-				legOverride = 0.08
+		local special = zombie.special
+		if not special then
+			return
+		end
+		if special.telegraph then
+			special.telegraph:Destroy()
+		end
+		if special.telegraphs then
+			for _, part in ipairs(special.telegraphs) do
+				part:Destroy()
 			end
 		end
+		if special.tubeParts then
+			for _, entry in ipairs(special.tubeParts) do
+				entry.part:Destroy()
+			end
+		end
+		if special.targets then
+			for _, target in ipairs(special.targets) do
+				if target.circle then
+					target.circle:Destroy()
+				end
+			end
+		end
+		if special.light then
+			special.light:Destroy()
+		end
+		zombie.special = nil
 	end
 
-	local pivotCF = zombie.model:GetPivot()
-	for _, limb in ipairs(anim) do
-		local angle
-		if limb.kind == "arm" and armOverride then
-			angle = armOverride * scale + math.sin(now * 2.2 + limb.phase) * 0.02
-		elseif limb.kind == "leg" and legOverride then
-			angle = legOverride * scale
+	animateZombie = function(zombie, now, delta, moving)
+		local anim = zombie.anim
+		if not anim or #anim == 0 then
+			return
+		end
+
+		local special = zombie.special
+		local blend = zombie.walkBlend or 0
+		blend += ((moving and 1 or 0) - blend) * math.min(1, delta * 9)
+		zombie.walkBlend = blend
+
+		local phase = zombie.walkPhase or 0
+		if moving then
+			phase += delta * (5 + (zombie.speed or 6) * 0.75)
 		else
-			angle = math.sin(phase + limb.phase) * limb.swing * blend * scale
-			if limb.kind == "arm" and attackSwing > 0 then
-				angle += attackSwing * 0.9
+			phase += delta * 1.4
+		end
+		zombie.walkPhase = phase
+
+		local scale = zombie.animScale or 1
+		local attackAge = now - (zombie.attackAt or -10)
+		local attackSwing = 0
+		if attackAge >= 0 and attackAge < 0.32 then
+			attackSwing = math.sin((attackAge / 0.32) * math.pi) * 1.25
+		end
+
+		local armOverride = nil
+		local armLeftOverride = nil
+		local armRightOverride = nil
+		local legOverride = nil
+		if special then
+			if special.kind == "slam" then
+				if special.phase == "windup" then
+					local windup = math.max(0.05, (special.windupEnds or now) - (special.startedAt or now))
+					local t = math.clamp((now - (special.startedAt or now)) / windup, 0, 1)
+					armOverride = 0.35 + 2.1 * t + math.sin(now * 38) * 0.05 * t
+					legOverride = -0.14 * t
+				else
+					armOverride = 0.25
+					legOverride = 0.1
+				end
+			elseif special.kind == "charge" then
+				if special.phase == "windup" then
+					local windup = math.max(0.05, (special.windupEnds or now) - (special.startedAt or now))
+					local t = math.clamp((now - (special.startedAt or now)) / windup, 0, 1)
+					armOverride = -0.55 - 0.25 * t + math.sin(now * 42) * 0.05 * t
+					legOverride = 0.22 * t
+				elseif special.phase == "active" then
+					armOverride = 1.15
+					legOverride = math.sin(now * 26 + phase) * 0.85
+				else
+					armOverride = 0.2
+					legOverride = 0.08
+				end
+			elseif special.kind == "poison" then
+				local started = special.startedAt or now
+				if special.phase == "windup" then
+					local raiseT = math.clamp((now - started) / 0.95, 0, 1)
+					local ease = 1 - (1 - raiseT) * (1 - raiseT)
+					-- The Mech rig's animation scale is 0.4, so values are 2.5x the desired radians.
+					armLeftOverride = 0.5 + 3.3 * ease + math.sin(now * 36) * 0.09 * ease
+					armRightOverride = -0.2 * ease
+					legOverride = 0.06 * ease
+				elseif special.phase == "fire" then
+					armLeftOverride = 3.75 + math.sin(now * 46) * 0.09 - math.sin(now * 12) * 0.05
+					armRightOverride = -0.2
+					legOverride = 0.06
+				else
+					local remaining = math.clamp(((special.recoverEnds or now) - now) / MECH_POISON.recover, 0, 1)
+					armLeftOverride = 3.75 * remaining + math.sin(now * 22) * 0.04 * remaining
+					armRightOverride = -0.2 * remaining
+					legOverride = 0.06 * remaining
+				end
+			elseif special.kind == "horde" then
+				local started = special.startedAt or now
+				if special.phase == "windup" then
+					local windup = math.max(0.05, (special.windupEnds or now) - started)
+					local t = math.clamp((now - started) / windup, 0, 1)
+					local ease = 1 - (1 - t) * (1 - t)
+					armOverride = 0.5 * (1 - ease) + 6.2 * ease + math.sin(now * 30) * 0.16 * ease
+					legOverride = -0.08 * ease
+				else
+					local remaining = math.clamp(((special.recoverEnds or now) - now) / MECH_HORDE_MOVE.recover, 0, 1)
+					armOverride = 6.2 * remaining + math.sin(now * 24) * 0.08 * remaining
+					legOverride = 0.04 * remaining
+				end
 			end
 		end
-		limb.part.CFrame = pivotCF * CFrame.new(limb.pivot) * CFrame.Angles(angle, 0, 0) * CFrame.new(limb.link)
+
+		local pivotCF = zombie.model:GetPivot()
+		for _, limb in ipairs(anim) do
+			local kind = limb.kind
+			local isArm = kind == "arm" or kind == "armDetail"
+			local override = nil
+			if isArm then
+				if limb.side and limb.side < 0 and armLeftOverride ~= nil then
+					override = armLeftOverride
+				elseif limb.side and limb.side > 0 and armRightOverride ~= nil then
+					override = armRightOverride
+				else
+					override = armOverride
+				end
+			elseif kind == "leg" then
+				override = legOverride
+			end
+			local angle
+			if override ~= nil then
+				angle = override * scale
+				if kind == "arm" then
+					angle += math.sin(now * 2.2 + limb.phase) * 0.02
+				end
+			else
+				local limbPhase = limb.phase
+				local swing = limb.swing
+				if kind == "armDetail" then
+					limbPhase = (limb.side or 1) > 0 and 0 or math.pi
+					swing = 0.42
+				end
+				angle = math.sin(phase + limbPhase) * swing * blend * scale
+				if isArm and attackSwing > 0 then
+					angle += attackSwing * 0.9
+				end
+			end
+			limb.part.CFrame = pivotCF * CFrame.new(limb.pivot)
+				* CFrame.Angles(angle, 0, 0) * CFrame.new(limb.link)
+		end
+
+		-- The poison tube is attached to the Mech's raised left hand.
+		if special and special.kind == "poison" and special.tubeParts and special.arm
+			and special.arm.Parent then
+			local elapsed = now - (special.startedAt or now)
+			local openT = smooth01((elapsed - 0.1) / MECH_POISON.openTime)
+			local extT = smooth01((elapsed - 0.18) / MECH_POISON.extendTime)
+			local armCF = special.arm.CFrame
+			for _, entry in ipairs(special.tubeParts) do
+				local cf = armCF * entry.offset
+				if entry.openShift then
+					cf += entry.openShift * openT
+				end
+				if entry.extendShift then
+					cf += entry.extendShift * extT
+				end
+				entry.part.CFrame = cf
+			end
+		end
 	end
-end
 
 local BOSS_CHARGES = {
 	boss2 = { windup = 0.75, speed = 38, duration = 0.6, damage = 32, radius = 4.6, cooldown = 7.5, width = 5, endSlam = false },
@@ -3513,10 +3768,403 @@ local function startBossCharge(zombie, now, info, dir, targetDistance)
 	TweenService:Create(telegraph, TweenInfo.new(info.windup, Enum.EasingStyle.Linear), { Transparency = 0.36 }):Play()
 end
 
+	local function pickMechPoisonTargets(zombie)
+		local mechPos = zombie.model:GetPivot().Position
+		local targets = {}
+		local minDistSq = MECH_POISON.minSpacing * MECH_POISON.minSpacing
+		local function canPlace(x, z)
+			if x < -440 or x > 440 or z < -430 or z > 440 then
+				return false
+			end
+			local flat = Vector3.new(x, 1, z)
+			if insideBase(flat) or insideBuilding(flat) then
+				return false
+			end
+			for _, other in ipairs(targets) do
+				local dx = other.x - x
+				local dz = other.z - z
+				if dx * dx + dz * dz < minDistSq then
+					return false
+				end
+			end
+			return true
+		end
+		local function addAround(cx, cz, rMin, rMax, count)
+			local added = 0
+			for _ = 1, count * 14 do
+				if added >= count then
+					break
+				end
+				local angle = math.random() * math.pi * 2
+				local radius = rMin + math.sqrt(math.random()) * (rMax - rMin)
+				local x = cx + math.cos(angle) * radius
+				local z = cz + math.sin(angle) * radius
+				if canPlace(x, z) then
+					table.insert(targets, { x = x, z = z })
+					added += 1
+				end
+			end
+			return added
+		end
+
+		local candidates = {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if humanoid and humanoid.Health > 0 and root then
+				local dx = root.Position.X - mechPos.X
+				local dz = root.Position.Z - mechPos.Z
+				local dist = math.sqrt(dx * dx + dz * dz)
+				if dist <= 95 then
+					table.insert(candidates, { x = root.Position.X, z = root.Position.Z, dist = dist })
+				end
+			end
+		end
+		table.sort(candidates, function(a, b)
+			return a.dist < b.dist
+		end)
+		if candidates[1] then
+			addAround(candidates[1].x, candidates[1].z, 2.5, 16, 6)
+		end
+		if candidates[2] then
+			addAround(candidates[2].x, candidates[2].z, 2.5, 15, 4)
+		end
+		local anchor = candidates[1] or { x = mechPos.X, z = mechPos.Z + 24 }
+		addAround(anchor.x, anchor.z, 12, 36, MECH_POISON.circles - #targets)
+		local guard = 0
+		while #targets < MECH_POISON.circles and guard < 160 do
+			guard += 1
+			local angle = math.random() * math.pi * 2
+			local radius = 8 + math.sqrt(math.random()) * 34
+			local x = mechPos.X + math.cos(angle) * radius
+			local z = mechPos.Z + math.sin(angle) * radius
+			if canPlace(x, z) then
+				table.insert(targets, { x = x, z = z })
+			end
+		end
+		return targets
+	end
+
+	local function buildMechPoisonTube(zombie)
+		local arm = zombie.model:FindFirstChild("ArmL")
+		if not arm then
+			return nil, nil
+		end
+		local parts = {}
+		local darkMetal = Color3.fromRGB(42, 46, 56)
+		local steel = Color3.fromRGB(104, 112, 126)
+		local toxic = Color3.fromRGB(120, 255, 100)
+		local extendShift = Vector3.new(0, -11.5, 0)
+		local function add(name, size, offset, color, material, shape, opts)
+			opts = opts or {}
+			local part = newPart({
+				Name = name,
+				Size = size,
+				CFrame = arm.CFrame * offset,
+				Color = color,
+				Material = material or Enum.Material.Metal,
+				Shape = shape or Enum.PartType.Block,
+				Transparency = opts.transparency or 0,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, workspace)
+			table.insert(parts, {
+				part = part,
+				offset = offset,
+				openShift = opts.openShift,
+				extendShift = opts.extendShift,
+			})
+			return part
+		end
+
+		-- Four palm plates slide apart as the hand opens.
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				add("MechHandHatch", Vector3.new(2.9, 0.65, 2.9),
+					CFrame.new(sx * 1.55, -18.85, sz * 1.65), steel, Enum.Material.DiamondPlate,
+					Enum.PartType.Block,
+					{ openShift = Vector3.new(sx * 1.9, 0.1, sz * 1.9) })
+			end
+		end
+		-- Frame bars surround the hatch.
+		add("MechHatchFrameTop", Vector3.new(7.8, 0.7, 0.8), CFrame.new(0, -18.3, -3.85), darkMetal)
+		add("MechHatchFrameBottom", Vector3.new(7.8, 0.7, 0.8), CFrame.new(0, -18.3, 3.85), darkMetal)
+		add("MechHatchFrameLeft", Vector3.new(0.8, 0.7, 7.8), CFrame.new(-3.85, -18.3, 0), darkMetal)
+		add("MechHatchFrameRight", Vector3.new(0.8, 0.7, 7.8), CFrame.new(3.85, -18.3, 0), darkMetal)
+
+		-- Retracted offsets sit inside the palm; extendShift slides the tube out.
+		add("MechPoisonTubeCore", Vector3.new(11.2, 4.6, 4.6),
+			CFrame.new(0, -11.5, 0) * TUBE_ROT, toxic, Enum.Material.Neon,
+			Enum.PartType.Cylinder, { extendShift = extendShift, transparency = 0.05 })
+		add("MechPoisonTubeMuzzle", Vector3.new(1.8, 7.6, 7.6),
+			CFrame.new(0, -16.85, 0) * TUBE_ROT, darkMetal, Enum.Material.Metal,
+			Enum.PartType.Cylinder, { extendShift = extendShift })
+		add("MechPoisonTubeLip", Vector3.new(0.8, 5.6, 5.6),
+			CFrame.new(0, -17.95, 0) * TUBE_ROT, Color3.fromRGB(190, 255, 160), Enum.Material.Neon,
+			Enum.PartType.Cylinder, { extendShift = extendShift, transparency = 0.1 })
+		for _, sign in ipairs({ -1, 1 }) do
+			add("MechTubeRailX", Vector3.new(1.0, 11.4, 1.0),
+				CFrame.new(sign * 2.55, -11.5, 0), steel, Enum.Material.Metal,
+				Enum.PartType.Block, { extendShift = extendShift })
+			add("MechTubeRailZ", Vector3.new(1.0, 11.4, 1.0),
+				CFrame.new(0, -11.5, sign * 2.55), steel, Enum.Material.Metal,
+				Enum.PartType.Block, { extendShift = extendShift })
+		end
+		return parts, arm
+	end
+
+	local function updateMechPoisonCircles(special, now)
+		for index, target in ipairs(special.targets) do
+			local circle = target.circle
+			if circle and circle.Parent then
+				if now < target.appearAt then
+					circle.Transparency = 1
+				else
+					local blink = math.floor(now * 7 + index * 0.37) % 2 == 0
+					circle.Transparency = blink and 0.12 or 0.68
+					circle.Color = blink and Color3.fromRGB(255, 72, 52) or Color3.fromRGB(150, 22, 22)
+				end
+			end
+		end
+	end
+
+	local function startMechPoison(zombie, now)
+		local targets = pickMechPoisonTargets(zombie)
+		local tubeParts, arm = buildMechPoisonTube(zombie)
+		for index, target in ipairs(targets) do
+			local circle = newPart({
+				Name = "MechPoisonCircle",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.1, MECH_POISON.radius * 2 + 0.8, MECH_POISON.radius * 2 + 0.8),
+				CFrame = CFrame.new(target.x, 0.26, target.z) * TUBE_ROT,
+				Color = Color3.fromRGB(255, 56, 40),
+				Material = Enum.Material.Neon,
+				Transparency = 1,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, workspace)
+			target.index = index
+			target.circle = circle
+			target.position = Vector3.new(target.x, 0.26, target.z)
+			target.appearAt = now + 0.15 + index * 0.07
+		end
+		local light = Instance.new("PointLight")
+		light.Brightness = 6
+		light.Range = 42
+		light.Color = Color3.fromRGB(120, 255, 100)
+		light.Parent = zombie.torso
+		zombie.special = {
+			kind = "poison",
+			phase = "windup",
+			startedAt = now,
+			windupEnds = now + MECH_POISON.windup,
+			recoverEnds = nil,
+			fireEnds = nil,
+			nextBall = 1,
+			nextBallAt = now + MECH_POISON.windup,
+			targets = targets,
+			tubeParts = tubeParts or {},
+			arm = arm,
+			light = light,
+			cooldownMin = MECH_POISON.cooldownMin,
+			cooldownMax = MECH_POISON.cooldownMax,
+		}
+	end
+
+	local function launchMechPoisonBall(zombie, special, target)
+		local arm = special.arm
+		local startPos
+		if arm and arm.Parent then
+			startPos = (arm.CFrame * CFrame.new(
+				randRange(-1.3, 1.3), -29.8, randRange(-1.3, 1.3)
+			)).Position
+		else
+			startPos = zombie.model:GetPivot().Position + Vector3.new(0, 12, -10)
+		end
+		local endPos = target.position
+		local ball = newPart({
+			Name = "MechPoisonBall",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2.8, 2.8, 2.8),
+			CFrame = CFrame.new(startPos),
+			Color = Color3.fromRGB(120, 255, 105),
+			Material = Enum.Material.Neon,
+			Transparency = 0.05,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+		local light = Instance.new("PointLight")
+		light.Brightness = 3
+		light.Range = 14
+		light.Color = Color3.fromRGB(100, 255, 100)
+		light.Parent = ball
+		local distance = (endPos - startPos).Magnitude
+		local flightTime = math.clamp(
+			distance / 110, MECH_POISON.ballFlightMin, MECH_POISON.ballFlightMax
+		)
+		local arcHeight = math.clamp(distance * 0.10, 3, 9)
+		task.spawn(function()
+			local started = os.clock()
+			while ball.Parent do
+				local t = math.clamp((os.clock() - started) / flightTime, 0, 1)
+				local position = startPos:Lerp(endPos, t)
+				position += Vector3.new(0, math.sin(t * math.pi) * arcHeight, 0)
+				ball.CFrame = CFrame.new(position)
+				if t >= 1 then
+					break
+				end
+				task.wait(0.025)
+			end
+			if not ball.Parent then
+				return
+			end
+			ball:Destroy()
+			createPoisonPool(endPos)
+			if target.circle and target.circle.Parent then
+				target.circle:Destroy()
+			end
+			local splash = newPart({
+				Name = "MechPoisonSplash",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(2.4, 2.4, 2.4),
+				CFrame = CFrame.new(endPos + Vector3.new(0, 1.2, 0)),
+				Color = Color3.fromRGB(130, 255, 110),
+				Material = Enum.Material.Neon,
+				Transparency = 0.25,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, workspace)
+			TweenService:Create(splash, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+				Size = Vector3.new(15, 15, 15),
+				Transparency = 1,
+			}):Play()
+			task.delay(0.5, function()
+				splash:Destroy()
+			end)
+		end)
+	end
+
+	local function startMechHorde(zombie, now)
+		local position = zombie.model:GetPivot().Position
+		local floorY = zombie.floorY or 0
+		local outer = newPart({
+			Name = "MechHordePortal",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.14, 64, 64),
+			CFrame = CFrame.new(position.X, floorY + 0.14, position.Z) * TUBE_ROT,
+			Color = Color3.fromRGB(255, 70, 36),
+			Material = Enum.Material.Neon,
+			Transparency = 0.66,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+		local inner = newPart({
+			Name = "MechHordePortalCore",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.18, 42, 42),
+			CFrame = CFrame.new(position.X, floorY + 0.2, position.Z) * TUBE_ROT,
+			Color = Color3.fromRGB(255, 150, 60),
+			Material = Enum.Material.Neon,
+			Transparency = 0.58,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+		local light = Instance.new("PointLight")
+		light.Brightness = 6
+		light.Range = 48
+		light.Color = Color3.fromRGB(255, 120, 60)
+		light.Parent = zombie.torso
+		zombie.special = {
+			kind = "horde",
+			phase = "windup",
+			startedAt = now,
+			windupEnds = now + MECH_HORDE_MOVE.windup,
+			recoverEnds = nil,
+			telegraph = outer,
+			telegraphs = { inner },
+			light = light,
+		}
+	end
+
 updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 	local special = zombie.special
 	if special then
-		if special.kind == "slam" then
+		if special.kind == "horde" then
+			if special.phase == "windup" then
+				local pulse = 0.5 + 0.5 * math.sin(now * 14)
+				if special.telegraph and special.telegraph.Parent then
+					special.telegraph.Transparency = 0.48 + pulse * 0.26
+				end
+				if special.telegraphs then
+					for index, part in ipairs(special.telegraphs) do
+						if part.Parent then
+							part.Transparency = 0.4 + (1 - pulse) * 0.26 + index * 0.02
+						end
+					end
+				end
+				if now >= special.windupEnds then
+					local spawned = 0
+					if spawnMechHorde then
+						spawned = spawnMechHorde(zombie)
+					end
+					local position = zombie.model:GetPivot().Position
+					local floorY = zombie.floorY or 0
+					slamShockwave(position.X, floorY, position.Z, 32, Color3.fromRGB(255, 130, 50))
+					if spawned > 0 then
+						announce("THE ZOMBIE MECH SUMMONS A HORDE!")
+					end
+					special.phase = "recover"
+					special.recoverEnds = now + MECH_HORDE_MOVE.recover
+				end
+			elseif special.phase == "recover" and now >= special.recoverEnds then
+				cleanupBossSpecial(zombie)
+				zombie.nextHordeAt = now + math.random(MECH_HORDE_MOVE.cooldownMin, MECH_HORDE_MOVE.cooldownMax)
+				zombie.nextAbility = now + 1.5
+				return false
+			end
+			return true
+		elseif special.kind == "poison" then
+			if special.phase == "windup" then
+				updateMechPoisonCircles(special, now)
+				if now >= special.windupEnds then
+					special.phase = "fire"
+					special.nextBall = 1
+					special.nextBallAt = now
+					special.fireEnds = now + #special.targets * MECH_POISON.ballInterval
+						+ MECH_POISON.ballFlightMax + 0.35
+				end
+				return true
+			elseif special.phase == "fire" then
+				while special.nextBall <= #special.targets and now >= special.nextBallAt do
+					local target = special.targets[special.nextBall]
+					special.nextBall += 1
+					special.nextBallAt = math.max(special.nextBallAt, now) + MECH_POISON.ballInterval
+					launchMechPoisonBall(zombie, special, target)
+				end
+				updateMechPoisonCircles(special, now)
+				if special.nextBall > #special.targets and now >= special.fireEnds then
+					special.phase = "recover"
+					special.recoverEnds = now + MECH_POISON.recover
+				end
+				return true
+			elseif special.phase == "recover" then
+				if now >= special.recoverEnds then
+					cleanupBossSpecial(zombie)
+					zombie.nextPoisonAt = now + math.random(special.cooldownMin, special.cooldownMax)
+					zombie.nextAbility = now + 1.8
+					return false
+				end
+				return true
+			end
+			return true
+		elseif special.kind == "slam" then
 			if special.phase == "windup" then
 				if now >= special.windupEnds then
 					if special.telegraph then
@@ -3611,6 +4259,24 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 	if now < zombie.nextAbility then
 		return false
 	end
+
+	if zombie.variant == "mech" then
+		if zombie.hp / zombie.maxHP < 0.75 then
+			if not zombie.poisonArmed then
+				zombie.poisonArmed = true
+				zombie.nextPoisonAt = now + math.random(2, 5)
+			end
+			if now >= (zombie.nextPoisonAt or math.huge) then
+				startMechPoison(zombie, now)
+				return true
+			end
+		end
+		if now >= (zombie.nextHordeAt or math.huge) then
+			startMechHorde(zombie, now)
+			return true
+		end
+	end
+
 	local slamInfo = BOSS_SLAMS[zombie.variant]
 	if slamInfo then
 		if targetPlayer and targetDistance then
@@ -3650,7 +4316,7 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 end
 end
 
-local function createPoisonPool(position)
+createPoisonPool = function(position)
 	local filter = {}
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player.Character then
@@ -8053,10 +8719,6 @@ local function startSurvival()
 			if milestone and State.totalKills >= milestone.kills then
 				State.nextBossMilestone += 1
 				spawnBoss(milestone.variant)
-			end
-			if State.totalKills >= State.nextEndlessBoss then
-				State.nextEndlessBoss += 200
-				spawnBoss("boss3")
 			end
 			if State.totalKills >= State.nextMechKills and (not State.mech or State.mech.dead) then
 				if spawnMechBoss() then

@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in and the giant **Zombie Mech** super boss rises. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling giant hordes and firing a hand-tube poison barrage below 75% HP. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -43,7 +43,7 @@ The game is **first person everywhere except the death lobby**:
 3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
 4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
 5. **Survive the outside.** The horde grows with your streak, and every kill is replaced **10 seconds later**.
-6. **Watch the kill counter.** At 100 / 300 / 500 server kills, a boss walks to the fort gate. After 500, the Colossus returns every +200.
+6. **Watch the kill counter.** At 100 / 300 / 500 server kills, a boss walks to the fort gate. The Mutant Colossus does not repeat after 500 — the next boss is the **Zombie Mech** at 1,000 kills (then every +1,000).
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
@@ -245,8 +245,8 @@ Kills are counted **server-wide**: solo they are your kills, with teammates in t
 - Bosses see players from **200 studs** away (normal zombies: 32) and smash walls/wire for **40 damage per hit**.
 - The 500-kill boss is the **fastest zombie in the game** and hits for **50 per close hit** — do not let it corner you.
 - A boss does **not** spawn a replacement and cannot turn into a crawler when it dies. It just drops its coins and announces its defeat.
-- After 500, the **Mutant Colossus returns every +200 kills** (700, 900, 1,100, ...) so long runs keep escalating.
-- **At 1,000 kills the Zombie Mech super boss rises** — and again every +1,000 kills after that. See below.
+- The **Mutant Colossus only appears once, at 500 kills** — it no longer returns at 700, 900, 1,000, ... Those kill marks are gone.
+- The next boss after 500 is the **Zombie Mech super boss at 1,000 kills**, and again at every **+1,000**: 2,000, 3,000, 4,000, ...
 - Kill counts reset when the server shuts down; they are not saved.
 
 ### Super boss: the Zombie Mech (1,000 kills)
@@ -259,20 +259,43 @@ At **1,000 server kills** — and again at **2,000, 3,000, ...** — the **Zombi
 | Speed | 6 (slow, heavy) |
 | Melee | **60** damage |
 | Ground Slam | **45** damage in a **28-stud** circle (1.5s wind-up, 8s cooldown) |
+| Horde Call | raises both arms for **1.7s**, then summons **40 zombies** around itself |
+| Poison Barrage | **below 75% HP**: 3.2s hand-and-tube wind-up, **18 green poison balls** |
 | Coins | **5,000** (10,000 during a Blood Moon) |
 | Structure damage | 80 per hit |
 
-- **Giant silhouette:** about **55 studs tall** — more than 5× the Colossus — built from near-black corroded metal with glowing red eyes, a chest reactor, exhaust stacks, a clawed left hand, a cannon right arm and tattered zombie rags. In first person you can't take all of him in at once.
+- **Giant silhouette:** about **55 studs tall** — more than 5× the Colossus — built from near-black corroded metal with a chest reactor, exhaust stacks, a clawed left hand, a cannon right arm and tattered zombie rags. In first person you can't take all of him in at once. His arms, hands, claws and cannon now swing with his arm bones.
+- **Glowing red eyes:** two oversized pure-red neon eyes sit inside translucent red halos, and each eye carries a bright red point light (brightness 9, range 46) so they burn through the fog even at night.
+- **Super epic boss music:** when the Mech rises, `Epic Boss Battle` (Roblox audio `rbxassetid://128007000574959`, a verified public track) starts looping for the whole server at volume 0.9. It stops and is cleaned up the moment he is destroyed, and it does not play for the 100/300/500 bosses.
 - **Fog closes in:** while the Mech is alive the sky fogs up over 4 seconds — `FogStart 8`, `FogEnd 105–118` depending on day/night/Blood Moon, high haze/density — so he looms as a dark giant in the mist. The fog stays through phase changes and lifts over 4 seconds after he's destroyed.
 - **Screen-top boss bar:** a large bar at the top-centre of the screen reads **ZOMBIE MECH** with his current HP (e.g. `12000 / 12000`) and a draining orange-red fill. It appears when he rises and hides when he dies.
 - **One Mech at a time:** if the next 1,000-kill mark is reached while a Mech is still alive, the new Mech waits and rises as soon as the current one falls.
-- **Defeat:** announces `THE ZOMBIE MECH HAS BEEN DESTROYED!`, lifts the fog, pays the killer **5,000 coins** (double in a Blood Moon), and queues the next Mech at the next 1,000-kill mark.
+- **Defeat:** announces `THE ZOMBIE MECH HAS BEEN DESTROYED!`, stops the music, lifts the fog, pays the killer **5,000 coins** (10,000 in a Blood Moon), and queues the next Mech at the next 1,000-kill mark.
+
+#### Mech move 1 — Giant Horde Call
+
+- About **5–8 seconds** after rising, then every **22–28 seconds**, the Mech stops, raises both arms overhead and a huge **red-orange summoning portal** (64-stud outer disc, 42-stud core) pulses on the ground under him for **1.7 seconds**.
+- When it detonates, he summons up to **40 zombies** in a ring 13–36 studs around himself (never inside the fort or a building): **14 regular, 7 sprinters, 6 stalkers, 5 spitters, 4 bloaters, 2 brutes and 2 runners**.
+- He only summons up to **96 living horde zombies** at once; the global 350-zombie safety ceiling still applies.
+- Horde zombies are summoned, not replacements: when killed they **do not queue a 10-second respawn**, though they still pay their normal coins (doubled in a Blood Moon).
+- The server announces `THE ZOMBIE MECH SUMMONS A HORDE!` and an orange shockwave bursts out from the gate.
+
+#### Mech move 2 — Hand-Tube Poison Barrage (below 75% HP)
+
+- Only unlocks **below 75% HP** (under 9,000 HP). Once below 75%, the first barrage starts after a random **2–5 seconds**, then every **17–23 seconds**. It takes priority over a slam or horde call when ready.
+- **Wind-up (3.2 seconds):**
+  - The Mech raises its **left hand in front of itself**; the four armour plates on its palm slide open, and a **decently big glowing green tube** (about 12 studs long with a 7.6-stud muzzle ring and four metal rails) slides out of the middle of the hand.
+  - As the hand rises, **18 red circles** (radius 8 studs, slightly wider than a spitter pool) appear one by one on the ground and **blink bright red/dim red** at about 3.5 blinks per second. Six are placed around the nearest player, four around a second nearby player, and the rest fill the area toward the players/around the Mech, always over 12.5 studs apart, outside buildings and outside the fort.
+- **Fire (about 1.3 seconds):** a stream of **18 glowing green balls** shoots out of the tube every 0.075 seconds, each arcing through the air directly to one blinking circle. Each circle keeps blinking until its ball lands.
+- **Impact:** each ball becomes the **same green poison pool as the Spitter** — 8-stud radius, lasts **6 seconds**, deals **4 damage every 0.5 seconds** (8 per second) to players standing in it. A green splash marks each landing.
+- The pools only hurt players; zombies cross them safely. The tube, rings and circles disappear at the end of the attack, but pools that have already landed run their full 6 seconds.
+- The Mech is stationary and fully open to gunfire during the whole barrage — shoot the glowing green tube and keep moving out of the blinking circles.
 
 **Bunker boss:** **The Doctor** waits in the B7 Research Bunker under Mercy Hospital. He is not tied to the kill milestones — see the bunker section above for his stats, blinding flash and mutant summons.
 
 ### Boss special moves and telegraphs
 
-Bosses are no longer just big HP bars — each one has a telegraphed move it starts about 4 seconds after locking onto a player. A **red glowing shape appears on the ground** for the wind-up (and the boss's arms/legs animate), so you have time to step out of it.
+Bosses are no longer just big HP bars — each one has telegraphed moves it starts about 4 seconds after locking onto a player. A **red glowing shape appears on the ground** for the wind-up (and the boss's arms/legs animate), so you have time to step out of it.
 
 | Boss | Move | Telegraph | What it does | Cooldown |
 |---|---|---|---|---|
@@ -281,11 +304,14 @@ Bosses are no longer just big HP bars — each one has a telegraphed move it sta
 | **Mutant Colossus** | **Stampede Charge** | red lane, 6 wide × ~27 long, 0.85s | charges at speed 34 for **45 contact damage**, then ends in a **shockwave slam (12-stud radius, 34 damage)** | 10s |
 | **The Doctor** | **Syringe Rush** | red lane, ~15 long, 0.6s | darts at speed 30 for **28 contact damage** (in addition to his blind and summons) | 13s |
 | **Zombie Mech** | **Mega Ground Slam** | red circle, **28-stud radius**, 1.5s | raises its giant arms and slams: **45 damage** to everyone in the circle | 8s |
+| **Zombie Mech** | **Giant Horde Call** | orange-red portal, 32-stud radius, 1.7s | raises both arms and summons ~40 zombies around itself (no respawns; up to 96 alive at once) | 22–28s |
+| **Zombie Mech** | **Poison Barrage** (below 75% HP) | 18 blinking red circles, radius 8, 3.2s | opens its left hand, extends a green tube and fires 18 green balls that each leave an 8-stud, 6-second poison pool | 17–23s |
 
 - Charge lanes are sized to reach the target's distance at wind-up (at least 12 studs, up to the max length shown), so the red lane always shows exactly where the dash will go.
 - Charges stop early if the boss hits a building or the bunker wall.
 - Each charge can hit a player only once.
 - A boss is stationary and vulnerable during wind-up and recovery — that's the time to unload.
+- The Mech picks **Poison Barrage** first when it is ready and under 75% HP; otherwise it checks for **Horde Call**, then a close-range **Mega Ground Slam**. While a Mech move is running it does not walk, slam or turn.
 
 ## The fort
 
@@ -515,7 +541,9 @@ Two live top-5 boards sit on the left side of the screen:
 24. **Respect red floor shapes.** A red circle or lane under a boss is a wind-up, not decoration — step out of it before it fills.
 25. **Blood Moons are paydays.** Every second night doubles zombies *and* coin payouts — bring your best gun or stay near the fort.
 26. **Chase the gold beam.** A supply drop lands every ~2.5 minutes with 120–240 coins or a free high-tier gun; it expires 90 seconds after landing.
-27. **At 1,000 kills, the fog rolling in means the Zombie Mech has risen.** Watch the top-of-screen bar, bring a Railgun or RPG, and clear its 28-stud red slam circle during the 1.5-second wind-up.
+27. **At 1,000 kills, the fog rolling in and red eyes mean the Zombie Mech has risen.** Watch the top-of-screen bar, bring a Railgun or RPG, and clear its 28-stud red slam circle during the 1.5-second wind-up.
+28. **When the Mech starts its Horde Call, don't stand next to it.** The orange 32-stud portal bursts after 1.7 seconds with ~40 zombies around him. They don't respawn, so a Flamethrower, Grenade Launcher, RPG or turret line thins them fast.
+29. **When the Mech raises its left hand below 75% HP, get ready to dodge.** Its palm opens into a green tube, 18 red circles blink on the ground, and a stream of green balls lands in those circles and leaves 8-stud poison pools for 6 seconds. Keep running out of the circles — the Mech is stationary while you shoot the tube.
 
 ## Tuning the game
 
@@ -535,11 +563,12 @@ Content and numbers live at the top of
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
 - `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
 - `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.
+- `MECH_POISON` / `MECH_HORDE_MOVE`, `startMechPoison()`, `startMechHorde()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight and horde portal timings.
 - `BLOOD_NIGHT_LIGHTING` / `startDayNight()` — night lighting and which nights are Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
 - `SUPPLY_*` constants, `SUPPLY_GUNS`, `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
-- `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig.
-- `MECH_FOG_BY_PHASE`, `spawnMechBoss()` / `onMechKilled()`, `BOSS_SLAMS.mech` — the Zombie Mech's 1,000-kill schedule, fog look, slam stats and top-bar HP.
+- `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig (including the Mech's arm-following hands/cannon and the poison hand pose).
+- `MECH_FOG_BY_PHASE`, `spawnMechBoss()`, `spawnMechHorde()`, `MECH_HORDE_MIX`, `MECH_HORDE_LIMIT`, `MECH_MUSIC_ID`, `onMechKilled()`, `BOSS_SLAMS.mech` — the Zombie Mech's 1,000-kill schedule, fog look, red-eye glow, boss music, horde mix/cap, slam stats and top-bar HP.
 
 Change a number, rebuild, press Play.
 
@@ -570,10 +599,11 @@ rojo serve
 ## Roadmap
 
 - [x] B7 Research Bunker under Mercy Hospital with **The Doctor** (blinding flash + mutant summons)
-- [x] Zombie Mech super boss at 1,000+ kills (55-stud fog silhouette + screen-top "ZOMBIE MECH" bar + 28-stud mega slam)
-- [x] Zombie + boss walk/attack animations and boss special moves (slam + telegraphed charge dashes)
+- [x] Zombie Mech super boss at 1,000+ kills (55-stud fog silhouette, glowing red eyes, looping boss music, screen-top "ZOMBIE MECH" bar, 28-stud mega slam, giant horde call and hand-tube poison barrage below 75% HP)
+- [x] Removed the repeated Mutant Colossus at 700 / 900 / 1,000+ — the next boss after the 500-kill Colossus is the Zombie Mech at 1,000
+- [x] Zombie + boss walk/attack animations and boss special moves (slam, telegraphed charge dashes, horde call, poison barrage)
 - [x] Blood Moon nights (double zombies + double coins + red sky) and gold-beam supply drops
-- [ ] Sound: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
+- [ ] Sound effects: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
 - [ ] Save boss kill counts and carried guns between sessions
 - [ ] More mutants: armored juggernaut, hive mother
 - [ ] More town: school, police HQ, sewers

@@ -881,4 +881,68 @@ Added two live top-5 leaderboards and a native survival stat.
   confirm the Mech spawns at the gate, fog closes in, the top bar reads
   ZOMBIE MECH and drains, the 28-stud slam telegraph is fair, killing it
   lifts the fog and pays 5,000 (10,000 in Blood Moon), and the next Mech
-  appears at 2,000 kills.
+  appears at 2,000 kills.\n
+## 2026-12-16 - Zombie Mech eyes, boss music, Horde Call and Poison Barrage (v27)
+
+- Removed the endless Mutant Colossus repeats at 700, 900, 1,100, ...:
+  deleted `State.nextEndlessBoss` and the +200 loop in the milestone task.
+  The 100 / 300 / 500 milestones stay; after 500 the next boss is the Mech
+  at 1,000, then every +1,000. HUD now shows "NEXT BOSS AT 1,000" after
+  the Colossus and "ZOMBIE MECH ACTIVE" while he lives.
+- Mech eyes: replaced the small orange-red eyes with oversized pure-red
+  neon eyes (2.3 x 1.25), two translucent `EyeHalo` balls and a bright
+  red PointLight on each eye (brightness 9, range 46) so the glow cuts
+  through the fog.
+- Mech boss music: `spawnMechBoss()` creates a looping Sound in workspace
+  using `rbxassetid://128007000574959` ("Epic Boss Battle", public track),
+  volume 0.9, and plays it for the whole server. `onMechKilled()` stops
+  and destroys it (Blood Moon kill notice now shows the doubled reward).
+- Mech arm details (`ForearmL/R`, `FistL/R`, `MechClaw`, `CannonBarrel`,
+  `CannonMuzzle`, `CannonGlow`) are now `armDetail` animation entries that
+  follow the arm bones, so raised-hand moves actually bring the hand and
+  cannon with them. The animator supports separate left/right arm
+  overrides (used by the poison hand raise).
+- Move 1 - Giant Horde Call: new `spawnMechHorde()` in the ZOMBIE MECH
+  block. First call 5-8s after spawning, then every 22-28s. A 64-stud
+  orange-red portal + 42-stud core pulses for 1.7s while the Mech raises
+  both arms; then up to 40 zombies spawn in a ring 13-36 studs around him
+  (14 normal, 7 sprinter, 6 stalker, 5 spitter, 4 bloater, 2 brute,
+  2 runner), shuffled, avoiding the fort and buildings. Cap of 96 living
+  `mechHorde` zombies; they are flagged `mechHorde` so `killZombie` does
+  not queue their 10s respawns. Announces "THE ZOMBIE MECH SUMMONS A
+  HORDE!" and fires an orange shockwave.
+- Move 2 - Hand-Tube Poison Barrage: unlocks only below 75% HP
+  (`hp / maxHP < 0.75`, i.e. under 9,000 of 12,000). First barrage starts
+  after a random 2-5s, then repeats every 17-23s. 3.2s wind-up: the Mech
+  raises its left hand in front; `buildMechPoisonTube()` adds 4 sliding
+  palm hatch plates, a frame, a glowing green 11.2-stud tube with muzzle,
+  lip and four rails that slide 11.5 studs out of the hand. 18 red neon
+  circles (radius 8.4 studs, 8-stud poison pool size) appear staggered
+  over ~1.3s and blink at 7 toggles/s, parked on outdoor ground outside
+  buildings and the fort, at least 12.5 studs apart: 6 near the nearest
+  player, 4 near a second player, the rest around them/around the Mech.
+  Then over ~1.3s, 18 green neon balls launch from the tube mouth every
+  0.075s and arc to the circles; each landing calls `createPoisonPool`
+  (same 8-stud, 6-second, 4-damage-per-0.5s pool as the Spitter) and
+  plays a green splash. Circles keep blinking until their ball lands.
+  Tube/circles are cleaned up in `cleanupBossSpecial`; already-launched
+  balls still land and make pools if the Mech dies mid-flight.
+- Ability priority while Mech is alive and off cooldown: Poison Barrage
+  (if armed/due) -> Horde Call (if due) -> Mega Ground Slam. Horde and
+  poison set their own next timers on completion.
+- README/WORKLOG updated (removed +200 Colossus text, added eyes/music
+  and both move sections, specials table, tips 28-29, tuning, roadmap).
+  `ZombieWaveDefense.rbxlx` rebuilt.
+
+**Verification**
+
+- Server + client compile; analyzer shows no new non-global warnings.
+- Needs a Studio playtest (temporarily lower `nextMechKills` or use a test
+  command to reach the Mech quickly):
+  1,000 kills should spawn only the Mech (no Colossus at 700/900/1,000);
+  red eye glow visible in fog; boss music loops and stops on death; hordes
+  of ~40 spawn every 22-28s with the portal telegraph, cap at 96 and do
+  not respawn; below 9,000 HP the hand raises, hatch plates open, green
+  tube extends, 18 red circles blink, 18 green balls arc out and create
+  poison pools; once Mech dies the fog lifts and music stops; next boss
+  waits for 2,000 kills.
