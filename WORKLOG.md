@@ -945,4 +945,47 @@ Added two live top-5 leaderboards and a native survival stat.
   not respawn; below 9,000 HP the hand raises, hatch plates open, green
   tube extends, 18 red circles blink, 18 green balls arc out and create
   poison pools; once Mech dies the fog lifts and music stops; next boss
-  waits for 2,000 kills.
+  waits for 2,000 kills.\n
+## 2026-12-16 - Horde reduced to 10 + Crushing Stomp below 25% HP (v28)
+
+- Horde Call is now **10 zombies** per call: `MECH_HORDE_MIX` changed from
+  40 (14/7/6/5/4/2/2) to 10 -> 3 normal, 2 sprinter, 1 stalker,
+  1 spitter, 1 bloater, 1 brute, 1 runner. Still shuffled around the Mech
+  in a 13-36 stud ring, still capped at 96 living `mechHorde` zombies and
+  still no 10s respawns. README renamed the move to "Horde Call".
+- New Mech move 3 - **Crushing Stomp**, unlocked below 25% HP (under 3,000
+  of 12,000): the Mech starts attacking on its own. `MECH_STOMP` constants
+  in the animation/special block: windup 0.55s, 3 steps, stepInterval
+  1.8s, warnTime 0.55s, speed 3.2 (very slow), foot radius 8, damage 15,
+  recover 0.8s, cooldown 10-14s. Added `startMechStomp()` and a "stomp"
+  branch in `updateBossSpecial`.
+- Stomp behaviour: first arming is 1.5-3s after dropping below 25% (once
+  `nextAbility` is free). Windup -> active: the Mech marches toward the
+  nearest player at 3.2 studs/s with the same building-avoidance fan the
+  normal AI uses. For each of 3 alternating footsteps (left, right, left),
+  an orange 8-stud `MechStompCircle` appears 0.55s early at the predicted
+  landing spot (foot lateral offset 5.5 + forward 1.6 + walk advance) and
+  tweens brighter/grows; at impact it is destroyed, `slamShockwave` pops an
+  orange 8-stud ring, and players on the ground within 8.5 studs of the
+  ring take 15 damage. After the third step he recovers 0.8s, sets
+  `nextStompAt = now + 10-14s`, then keeps mixing in slams, horde calls
+  and poison barrages. `cleanupBossSpecial` destroys any pending stomp
+  circle on death.
+- Animations: `animateZombie` now supports separate `legLeftOverride` /
+  `legRightOverride` (like the arm overrides). During Crushing Stomp the
+  upcoming leg lifts forward while the other braces, arms come forward
+  with a small sway, and recover eases back. Other zombies are unchanged.
+- Ability priority below 25%: Poison (if due) -> Horde (if due) -> Crushing
+  Stomp (if due) -> Mega Ground Slam. Hordes are 10 now, so the 40-zombie
+  overlap concern is gone.
+- README/WORKLOG updated: horde count and mix, move 3 section, stats table,
+  special-moves table + priority, tip 30, tuning entries, roadmap.
+  `ZombieWaveDefense.rbxlx` rebuilt.
+
+**Verification**
+
+- Server + client compile; analyzer clean except expected Roblox globals.
+- Needs a Studio playtest: confirm 10 zombies appear per Horde Call; below
+  25% HP the Mech starts a slow stomp march, each footstep shows an orange
+  8-stud circle, left/right legs alternate, the footstep deals 15 damage
+  only when you are inside the circle, and the stomps repeat every 10-14s.

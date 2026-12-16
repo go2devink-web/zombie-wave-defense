@@ -3074,13 +3074,13 @@ do
 	local MECH_MUSIC_ID = "rbxassetid://128007000574959"
 	local MECH_HORDE_LIMIT = 96
 	local MECH_HORDE_MIX = {
-		{ variant = "normal", count = 14 },
-		{ variant = "sprinter", count = 7 },
-		{ variant = "stalker", count = 6 },
-		{ variant = "spitter", count = 5 },
-		{ variant = "bloater", count = 4 },
-		{ variant = "brute", count = 2 },
-		{ variant = "runner", count = 2 },
+		{ variant = "normal", count = 3 },
+		{ variant = "sprinter", count = 2 },
+		{ variant = "stalker", count = 1 },
+		{ variant = "spitter", count = 1 },
+		{ variant = "bloater", count = 1 },
+		{ variant = "brute", count = 1 },
+		{ variant = "runner", count = 1 },
 	}
 	local HORDE_FIRST_MIN = 5
 	local HORDE_FIRST_MAX = 8
@@ -3435,6 +3435,18 @@ do
 		cooldownMin = 22,
 		cooldownMax = 28,
 	}
+	local MECH_STOMP = {
+		windup = 0.55,
+		steps = 3,
+		stepInterval = 1.8,
+		warnTime = 0.55,
+		speed = 3.2,
+		radius = 8,
+		damage = 15,
+		recover = 0.8,
+		cooldownMin = 10,
+		cooldownMax = 14,
+	}
 	local TUBE_ROT = CFrame.Angles(0, 0, math.rad(90))
 	local function smooth01(t)
 		t = math.clamp(t, 0, 1)
@@ -3465,6 +3477,9 @@ do
 					target.circle:Destroy()
 				end
 			end
+		end
+		if special.pendingStep and special.pendingStep.circle then
+			special.pendingStep.circle:Destroy()
 		end
 		if special.light then
 			special.light:Destroy()
@@ -3502,6 +3517,8 @@ do
 		local armLeftOverride = nil
 		local armRightOverride = nil
 		local legOverride = nil
+		local legLeftOverride = nil
+		local legRightOverride = nil
 		if special then
 			if special.kind == "slam" then
 				if special.phase == "windup" then
@@ -3558,6 +3575,30 @@ do
 					armOverride = 6.2 * remaining + math.sin(now * 24) * 0.08 * remaining
 					legOverride = 0.04 * remaining
 				end
+			elseif special.kind == "stomp" then
+				local started = special.startedAt or now
+				if special.phase == "windup" then
+					local t = math.clamp((now - started) / MECH_STOMP.windup, 0, 1)
+					armOverride = 1.6 * t
+					legOverride = -0.15 * t
+				elseif special.phase == "active" then
+					armOverride = 1.5 + math.sin(now * 10) * 0.18
+					local landingAt = special.nextStepAt or (now + MECH_STOMP.stepInterval)
+					local t = math.clamp(1 - (landingAt - now) / MECH_STOMP.stepInterval, 0, 1)
+					local lift = 1.8 * smooth01(t)
+					local nextSide = ((special.stepsLanded or 0) % 2 == 0) and -1 or 1
+					if nextSide < 0 then
+						legLeftOverride = lift
+						legRightOverride = -0.18
+					else
+						legRightOverride = lift
+						legLeftOverride = -0.18
+					end
+				else
+					local remaining = math.clamp(((special.recoverEnds or now) - now) / MECH_STOMP.recover, 0, 1)
+					armOverride = 1.5 * remaining
+					legOverride = 0
+				end
 			end
 		end
 
@@ -3575,7 +3616,13 @@ do
 					override = armOverride
 				end
 			elseif kind == "leg" then
-				override = legOverride
+				if limb.side and limb.side < 0 and legLeftOverride ~= nil then
+					override = legLeftOverride
+				elseif limb.side and limb.side > 0 and legRightOverride ~= nil then
+					override = legRightOverride
+				else
+					override = legOverride
+				end
 			end
 			local angle
 			if override ~= nil then
@@ -4093,6 +4140,21 @@ end
 		}
 	end
 
+	local function startMechStomp(zombie, now)
+		zombie.special = {
+			kind = "stomp",
+			phase = "windup",
+			startedAt = now,
+			windupEnds = now + MECH_STOMP.windup,
+			recoverEnds = nil,
+			nextStepAt = nil,
+			stepsLanded = 0,
+			pendingStep = nil,
+			cooldownMin = MECH_STOMP.cooldownMin,
+			cooldownMax = MECH_STOMP.cooldownMax,
+		}
+	end
+
 updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 	local special = zombie.special
 	if special then
@@ -4159,6 +4221,129 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 					cleanupBossSpecial(zombie)
 					zombie.nextPoisonAt = now + math.random(special.cooldownMin, special.cooldownMax)
 					zombie.nextAbility = now + 1.8
+					return false
+				end
+				return true
+			end
+			return true
+		elseif special.kind == "stomp" then
+			if special.phase == "windup" then
+				if now >= special.windupEnds then
+					special.phase = "active"
+					special.stepsLanded = 0
+					special.pendingStep = nil
+					special.nextStepAt = now + MECH_STOMP.stepInterval
+				end
+				return true
+			elseif special.phase == "active" then
+				local position = zombie.model:GetPivot().Position
+				local dir = special.dir
+				if targetPlayer and targetPlayer.Character then
+					local root = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+					if root then
+						local flat = Vector3.new(root.Position.X - position.X, 0, root.Position.Z - position.Z)
+						if flat.Magnitude > 1 then
+							dir = flat.Unit
+						end
+					end
+				end
+				if not dir or dir.Magnitude < 0.1 then
+					local look = zombie.model:GetPivot().LookVector
+					dir = Vector3.new(look.X, 0, look.Z)
+					if dir.Magnitude > 0.1 then
+						dir = dir.Unit
+					else
+						dir = Vector3.new(0, 0, 1)
+					end
+				end
+				local moveStep = MECH_STOMP.speed * math.min(delta, 0.08)
+				local newPosition = nil
+				local movedDir = dir
+				for _, angle in ipairs({ 0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65 }) do
+					local candidateDir = angle == 0 and dir or rotateFlat(dir, angle)
+					local candidate = position + candidateDir * moveStep
+					if math.abs(candidate.X) < 455 and math.abs(candidate.Z) < 455
+						and not insideBuilding(Vector3.new(candidate.X, 0, candidate.Z)) then
+						newPosition = candidate
+						movedDir = candidateDir
+						break
+					end
+				end
+				if newPosition then
+					local basePos = Vector3.new(newPosition.X, zombie.baseY, newPosition.Z)
+					zombie.model:PivotTo(CFrame.lookAt(basePos, basePos + movedDir))
+					special.dir = movedDir
+				end
+
+				local floorY = zombie.floorY or 0
+				if not special.pendingStep and (special.stepsLanded or 0) < MECH_STOMP.steps
+					and now >= special.nextStepAt - MECH_STOMP.warnTime then
+					local side = ((special.stepsLanded or 0) % 2 == 0) and -1 or 1
+					local pivotCF = zombie.model:GetPivot()
+					local ahead = 1.6 + MECH_STOMP.speed * MECH_STOMP.warnTime
+					local world = pivotCF:PointToWorldSpace(Vector3.new(side * 5.5, 0, -ahead))
+					local landPos = Vector3.new(world.X, floorY, world.Z)
+					local radius = MECH_STOMP.radius
+					local circle = newPart({
+						Name = "MechStompCircle",
+						Shape = Enum.PartType.Cylinder,
+						Size = Vector3.new(0.12, radius * 2, radius * 2),
+						CFrame = CFrame.new(landPos.X, floorY + 0.24, landPos.Z) * TUBE_ROT,
+						Color = Color3.fromRGB(255, 150, 50),
+						Material = Enum.Material.Neon,
+						Transparency = 0.72,
+						CanCollide = false,
+						CanQuery = false,
+						CastShadow = false,
+					}, workspace)
+					TweenService:Create(circle, TweenInfo.new(MECH_STOMP.warnTime, Enum.EasingStyle.Quad), {
+						Transparency = 0.3,
+						Size = Vector3.new(0.14, radius * 2 + 1.5, radius * 2 + 1.5),
+					}):Play()
+					local landAt = math.max(special.nextStepAt, now + 0.3)
+					special.pendingStep = {
+						position = landPos,
+						circle = circle,
+						at = landAt,
+						side = side,
+					}
+				end
+
+				local pending = special.pendingStep
+				if pending and now >= pending.at then
+					if pending.circle then
+						pending.circle:Destroy()
+					end
+					special.pendingStep = nil
+					special.stepsLanded = (special.stepsLanded or 0) + 1
+					special.nextStepAt = pending.at + MECH_STOMP.stepInterval
+					slamShockwave(pending.position.X, floorY, pending.position.Z,
+						MECH_STOMP.radius, Color3.fromRGB(255, 160, 70))
+					for _, player in ipairs(Players:GetPlayers()) do
+						local character = player.Character
+						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if humanoid and humanoid.Health > 0 and root then
+							local dx = root.Position.X - pending.position.X
+							local dz = root.Position.Z - pending.position.Z
+							if math.abs(root.Position.Y - (floorY + 3)) < 8
+								and math.sqrt(dx * dx + dz * dz) <= MECH_STOMP.radius + 0.5 then
+								humanoid:TakeDamage(MECH_STOMP.damage)
+							end
+						end
+					end
+				end
+
+				if special.stepsLanded >= MECH_STOMP.steps and not special.pendingStep then
+					special.phase = "recover"
+					special.recoverEnds = now + MECH_STOMP.recover
+				end
+				return true
+			elseif special.phase == "recover" then
+				if now >= special.recoverEnds then
+					cleanupBossSpecial(zombie)
+					zombie.nextStompAt = now + math.random(special.cooldownMin, special.cooldownMax)
+					zombie.nextAbility = now + 1.5
 					return false
 				end
 				return true
@@ -4274,6 +4459,16 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 		if now >= (zombie.nextHordeAt or math.huge) then
 			startMechHorde(zombie, now)
 			return true
+		end
+		if zombie.hp / zombie.maxHP < 0.25 then
+			if not zombie.stompArmed then
+				zombie.stompArmed = true
+				zombie.nextStompAt = now + math.random(1.5, 3)
+			end
+			if now >= (zombie.nextStompAt or math.huge) then
+				startMechStomp(zombie, now)
+				return true
+			end
 		end
 	end
 

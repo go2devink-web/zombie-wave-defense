@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling giant hordes and firing a hand-tube poison barrage below 75% HP. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -259,8 +259,9 @@ At **1,000 server kills** — and again at **2,000, 3,000, ...** — the **Zombi
 | Speed | 6 (slow, heavy) |
 | Melee | **60** damage |
 | Ground Slam | **45** damage in a **28-stud** circle (1.5s wind-up, 8s cooldown) |
-| Horde Call | raises both arms for **1.7s**, then summons **40 zombies** around itself |
+| Horde Call | raises both arms for **1.7s**, then summons **10 zombies** around itself |
 | Poison Barrage | **below 75% HP**: 3.2s hand-and-tube wind-up, **18 green poison balls** |
+| Crushing Stomp | **below 25% HP**: slow automatic stomp march, **15 damage** per footstep |
 | Coins | **5,000** (10,000 during a Blood Moon) |
 | Structure damage | 80 per hit |
 
@@ -272,11 +273,11 @@ At **1,000 server kills** — and again at **2,000, 3,000, ...** — the **Zombi
 - **One Mech at a time:** if the next 1,000-kill mark is reached while a Mech is still alive, the new Mech waits and rises as soon as the current one falls.
 - **Defeat:** announces `THE ZOMBIE MECH HAS BEEN DESTROYED!`, stops the music, lifts the fog, pays the killer **5,000 coins** (10,000 in a Blood Moon), and queues the next Mech at the next 1,000-kill mark.
 
-#### Mech move 1 — Giant Horde Call
+#### Mech move 1 - Horde Call
 
 - About **5–8 seconds** after rising, then every **22–28 seconds**, the Mech stops, raises both arms overhead and a huge **red-orange summoning portal** (64-stud outer disc, 42-stud core) pulses on the ground under him for **1.7 seconds**.
-- When it detonates, he summons up to **40 zombies** in a ring 13–36 studs around himself (never inside the fort or a building): **14 regular, 7 sprinters, 6 stalkers, 5 spitters, 4 bloaters, 2 brutes and 2 runners**.
-- He only summons up to **96 living horde zombies** at once; the global 350-zombie safety ceiling still applies.
+- When it detonates, he summons **10 zombies** in a ring 13–36 studs around himself (never inside the fort or a building): **3 regular, 2 sprinters, 1 stalker, 1 spitter, 1 bloater, 1 brute and 1 runner** (shuffled around him).
+- He only keeps up to **96 living horde zombies** at once; the global 350-zombie safety ceiling still applies.
 - Horde zombies are summoned, not replacements: when killed they **do not queue a 10-second respawn**, though they still pay their normal coins (doubled in a Blood Moon).
 - The server announces `THE ZOMBIE MECH SUMMONS A HORDE!` and an orange shockwave bursts out from the gate.
 
@@ -291,6 +292,14 @@ At **1,000 server kills** — and again at **2,000, 3,000, ...** — the **Zombi
 - The pools only hurt players; zombies cross them safely. The tube, rings and circles disappear at the end of the attack, but pools that have already landed run their full 6 seconds.
 - The Mech is stationary and fully open to gunfire during the whole barrage — shoot the glowing green tube and keep moving out of the blinking circles.
 
+#### Mech move 3 — Crushing Stomp (below 25% HP)
+
+- Unlocks **below 25% HP** (under 3,000 HP). Once unlocked, the Mech starts **attacking on its own**: about 1.5–3 seconds after dropping below 25%, then every **10–14 seconds**, he launches into a slow stomping march whether or not you are close enough to slam you.
+- **Very slow march:** a **0.55-second wind-up** (arms come forward, one leg lifts), then he walks toward the nearest player at only **3.2 studs per second** for **3 alternating footsteps** (about 6 seconds total).
+- **Every footstep:** 0.55 seconds before a foot lands, an **orange circle 8 studs in radius** appears and brightens on the ground where that foot (left, right, left) will come down. When it lands there is an orange shockwave ring; every player still within the circle on the ground takes **15 damage**.
+- The circles are easy to sidestep at his slow march speed, but he keeps coming — and he still mixes in his **Mega Ground Slam**, **Horde Call** and **Poison Barrage** between stomping marches.
+- After the third step he pauses for **0.8 seconds**, then resumes normal movement for 10–14 seconds before stomping again as long as he stays below 25% HP.
+
 **Bunker boss:** **The Doctor** waits in the B7 Research Bunker under Mercy Hospital. He is not tied to the kill milestones — see the bunker section above for his stats, blinding flash and mutant summons.
 
 ### Boss special moves and telegraphs
@@ -304,14 +313,15 @@ Bosses are no longer just big HP bars — each one has telegraphed moves it star
 | **Mutant Colossus** | **Stampede Charge** | red lane, 6 wide × ~27 long, 0.85s | charges at speed 34 for **45 contact damage**, then ends in a **shockwave slam (12-stud radius, 34 damage)** | 10s |
 | **The Doctor** | **Syringe Rush** | red lane, ~15 long, 0.6s | darts at speed 30 for **28 contact damage** (in addition to his blind and summons) | 13s |
 | **Zombie Mech** | **Mega Ground Slam** | red circle, **28-stud radius**, 1.5s | raises its giant arms and slams: **45 damage** to everyone in the circle | 8s |
-| **Zombie Mech** | **Giant Horde Call** | orange-red portal, 32-stud radius, 1.7s | raises both arms and summons ~40 zombies around itself (no respawns; up to 96 alive at once) | 22–28s |
+| **Zombie Mech** | **Horde Call** | orange-red portal, 32-stud radius, 1.7s | raises both arms and summons **10 zombies** around itself (no respawns; up to 96 alive at once) | 22–28s |
 | **Zombie Mech** | **Poison Barrage** (below 75% HP) | 18 blinking red circles, radius 8, 3.2s | opens its left hand, extends a green tube and fires 18 green balls that each leave an 8-stud, 6-second poison pool | 17–23s |
+| **Zombie Mech** | **Crushing Stomp** (below 25% HP) | 3 orange footstep circles, radius 8, 0.55s each | marches slowly on its own at 3.2 speed for 3 alternating steps; a footstep deals **15 damage** to players it lands on | 10–14s |
 
 - Charge lanes are sized to reach the target's distance at wind-up (at least 12 studs, up to the max length shown), so the red lane always shows exactly where the dash will go.
 - Charges stop early if the boss hits a building or the bunker wall.
 - Each charge can hit a player only once.
 - A boss is stationary and vulnerable during wind-up and recovery — that's the time to unload.
-- The Mech picks **Poison Barrage** first when it is ready and under 75% HP; otherwise it checks for **Horde Call**, then a close-range **Mega Ground Slam**. While a Mech move is running it does not walk, slam or turn.
+- The Mech picks **Poison Barrage** first when it is ready and under 75% HP; otherwise it checks for **Horde Call**, then **Crushing Stomp** (below 25% HP), then a close-range **Mega Ground Slam**. While a slam, horde or poison move is running he stays still; during Crushing Stomp he marches slowly on his own.
 
 ## The fort
 
@@ -542,8 +552,9 @@ Two live top-5 boards sit on the left side of the screen:
 25. **Blood Moons are paydays.** Every second night doubles zombies *and* coin payouts — bring your best gun or stay near the fort.
 26. **Chase the gold beam.** A supply drop lands every ~2.5 minutes with 120–240 coins or a free high-tier gun; it expires 90 seconds after landing.
 27. **At 1,000 kills, the fog rolling in and red eyes mean the Zombie Mech has risen.** Watch the top-of-screen bar, bring a Railgun or RPG, and clear its 28-stud red slam circle during the 1.5-second wind-up.
-28. **When the Mech starts its Horde Call, don't stand next to it.** The orange 32-stud portal bursts after 1.7 seconds with ~40 zombies around him. They don't respawn, so a Flamethrower, Grenade Launcher, RPG or turret line thins them fast.
+28. **When the Mech starts its Horde Call, don't stand next to it.** The orange 32-stud portal bursts after 1.7 seconds with **10 zombies** around him. They don't respawn, so a Flamethrower, Grenade Launcher, RPG or turret line thins them fast.
 29. **When the Mech raises its left hand below 75% HP, get ready to dodge.** Its palm opens into a green tube, 18 red circles blink on the ground, and a stream of green balls lands in those circles and leaves 8-stud poison pools for 6 seconds. Keep running out of the circles — the Mech is stationary while you shoot the tube.
+30. **Below 25% HP the Mech stomps on its own.** It marches very slowly (3.2 speed) for 3 alternating footsteps. An orange 8-stud circle shows exactly where each foot will land — step out before it lands or take 15 damage. Keep moving; don't try to tank the steps.
 
 ## Tuning the game
 
@@ -563,7 +574,7 @@ Content and numbers live at the top of
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
 - `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
 - `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.
-- `MECH_POISON` / `MECH_HORDE_MOVE`, `startMechPoison()`, `startMechHorde()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight and horde portal timings.
+- `MECH_POISON` / `MECH_HORDE_MOVE` / `MECH_STOMP`, `startMechPoison()`, `startMechHorde()`, `startMechStomp()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight, horde portal timings (horde mix in `MECH_HORDE_MIX`, 10 per call) and slow Crushing Stomp march (below 25% HP; speed, step timing, radius 8, 15 damage, 10–14s cooldown).
 - `BLOOD_NIGHT_LIGHTING` / `startDayNight()` — night lighting and which nights are Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
 - `SUPPLY_*` constants, `SUPPLY_GUNS`, `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
@@ -599,9 +610,9 @@ rojo serve
 ## Roadmap
 
 - [x] B7 Research Bunker under Mercy Hospital with **The Doctor** (blinding flash + mutant summons)
-- [x] Zombie Mech super boss at 1,000+ kills (55-stud fog silhouette, glowing red eyes, looping boss music, screen-top "ZOMBIE MECH" bar, 28-stud mega slam, giant horde call and hand-tube poison barrage below 75% HP)
+- [x] Zombie Mech super boss at 1,000+ kills (55-stud fog silhouette, glowing red eyes, looping boss music, screen-top "ZOMBIE MECH" bar, 28-stud mega slam, 10-zombie horde call, hand-tube poison barrage below 75% HP and slow Crushing Stomp march below 25% HP)
 - [x] Removed the repeated Mutant Colossus at 700 / 900 / 1,000+ — the next boss after the 500-kill Colossus is the Zombie Mech at 1,000
-- [x] Zombie + boss walk/attack animations and boss special moves (slam, telegraphed charge dashes, horde call, poison barrage)
+- [x] Zombie + boss walk/attack animations and boss special moves (slam, telegraphed charge dashes, horde call, poison barrage, stomping march)
 - [x] Blood Moon nights (double zombies + double coins + red sky) and gold-beam supply drops
 - [ ] Sound effects: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
 - [ ] Save boss kill counts and carried guns between sessions
