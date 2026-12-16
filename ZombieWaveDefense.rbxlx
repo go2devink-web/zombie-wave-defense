@@ -559,6 +559,16 @@ local SKINS = {
 	{ id = "candy", name = "CANDY", color = Color3.fromRGB(255, 125, 200), material = Enum.Material.SmoothPlastic },
 	{ id = "circuit", name = "CIRCUIT", color = Color3.fromRGB(80, 255, 220), material = Enum.Material.Neon },
 	{ id = "rust", name = "RUST", color = Color3.fromRGB(160, 95, 55), material = Enum.Material.CorrodedMetal },
+	-- Exclusive drop from destroying the Zombie Mech. Never appears in the 500-coin skin spin.
+	{
+		id = "mech",
+		name = "MECH CORE",
+		color = Color3.fromRGB(48, 52, 62),
+		material = Enum.Material.CorrodedMetal,
+		glowColor = Color3.fromRGB(255, 78, 36),
+		labelColor = Color3.fromRGB(255, 122, 66),
+		exclusive = true,
+	},
 }
 
 local SKIN_BY_ID = {}
@@ -1403,7 +1413,7 @@ local function updateHUD()
 
 			local skin = SKIN_BY_ID[State.skin[player]]
 			hud.skin.Text = "SKIN: " .. (skin and skin.name or "NONE")
-			hud.skin.TextColor3 = skin and skin.color or Color3.fromRGB(170, 176, 190)
+			hud.skin.TextColor3 = skin and (skin.labelColor or skin.color) or Color3.fromRGB(170, 176, 190)
 
 			local loadout = State.loadout[player] or {}
 			local maxSlots = State.maxSlots[player] or 2
@@ -2654,6 +2664,7 @@ local onDoctorKilled
 local onMechKilled
 local cleanupBossSpecial
 local createPoisonPool
+local equipWeapon
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -3203,13 +3214,43 @@ do
 		if onMechPresenceChanged then
 			onMechPresenceChanged(false)
 		end
-		announce("THE ZOMBIE MECH HAS BEEN DESTROYED!")
+		local killerName = killer and killer.Parent and killer.DisplayName or "A SURVIVOR"
+		announce("THE ZOMBIE MECH HAS BEEN DESTROYED - " .. killerName .. " CLAIMED THE MECH CORE!")
 		if killer and killer.Parent then
 			local reward = mech.coinValue or 5000
 			if State.bloodMoon then
 				reward *= 2
 			end
-			notify(killer, "ZOMBIE MECH DESTROYED - +" .. reward .. " COINS")
+			State.ownedSkins[killer] = State.ownedSkins[killer] or {}
+			local firstCore = not State.ownedSkins[killer].mech
+			State.ownedSkins[killer].mech = true
+			State.skin[killer] = "mech"
+			if equipWeapon then
+				equipWeapon(killer, State.weapon[killer] or "pistol")
+			end
+			local coreSkin = SKIN_BY_ID.mech
+			local character = killer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				floatingText(
+					root.Position,
+					firstCore and "MECH CORE UNLOCKED!" or "MECH CORE RE-EQUIPPED!",
+					coreSkin.labelColor
+				)
+			end
+			if firstCore then
+				showMessage(
+					killer,
+					"ZOMBIE MECH DESTROYED - +" .. reward .. " COINS\nMECH CORE SKIN UNLOCKED AND EQUIPPED!",
+					4.5
+				)
+			else
+				showMessage(
+					killer,
+					"ZOMBIE MECH DESTROYED - +" .. reward .. " COINS\nMECH CORE SKIN RE-EQUIPPED!",
+					3.5
+				)
+			end
 		end
 	end
 end
@@ -4774,7 +4815,7 @@ local function styleGunPart(part, tone, weapon, skin)
 		part.Color = weapon.gripColor or Color3.fromRGB(46, 36, 30)
 		part.Material = weapon.gripMaterial or Enum.Material.Leather
 	elseif tone == "glow" then
-		part.Color = weapon.glowColor or Color3.fromRGB(255, 180, 70)
+		part.Color = (skin and skin.glowColor) or weapon.glowColor or Color3.fromRGB(255, 180, 70)
 		part.Material = Enum.Material.Neon
 	else
 		part.Color = Color3.fromRGB(26, 28, 34)
@@ -4845,7 +4886,7 @@ local function buildGunDisplay(weapon, skin, originCFrame, parent)
 	return model, body
 end
 
-local function equipWeapon(player, weaponId)
+equipWeapon = function(player, weaponId)
 	local weapon = WEAPON_BY_ID[weaponId] or WEAPON_BY_ID.pistol
 	local character = player.Character
 	if not character then
@@ -7243,12 +7284,12 @@ local function buySkinSpin(player)
 
 	local unowned = {}
 	for _, skin in ipairs(SKINS) do
-		if not State.ownedSkins[player][skin.id] then
+		if not skin.exclusive and not State.ownedSkins[player][skin.id] then
 			table.insert(unowned, skin)
 		end
 	end
 	if #unowned == 0 then
-		notify(player, "YOU OWN EVERY SKIN")
+		notify(player, "YOU OWN EVERY SPIN SKIN - DEFEAT THE ZOMBIE MECH FOR MECH CORE")
 		return
 	end
 	if stats.Coins.Value < CONFIG.skinCost then

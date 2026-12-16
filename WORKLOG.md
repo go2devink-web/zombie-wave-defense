@@ -988,4 +988,40 @@ Added two live top-5 leaderboards and a native survival stat.
 - Needs a Studio playtest: confirm 10 zombies appear per Horde Call; below
   25% HP the Mech starts a slow stomp march, each footstep shows an orange
   8-stud circle, left/right legs alternate, the footstep deals 15 damage
-  only when you are inside the circle, and the stomps repeat every 10-14s.
+  only when you are inside the circle, and the stomps repeat every 10-14s.\n
+## 2026-12-16 - Exclusive MECH CORE skin as the Zombie Mech kill reward (v29)
+
+- Added a 9th gun skin `mech` / "MECH CORE" to `SKINS`: body color
+  48,52,62 with CorrodedMetal (dark mech alloy) instead of Lava's bright
+  neon; `glowColor` 255,78,36 makes all weapon glow parts a reactor
+  red-orange; `labelColor` 255,122,66 for the HUD and floating text;
+  `exclusive = true` keeps it out of the 500-coin SKIN SPIN. Updated
+  `styleGunPart()` so `tone == "glow"` uses `skin.glowColor` when present
+  (existing skins have no glowColor, so their weapons are unchanged).
+- Reward: `onMechKilled()` now unlocks `State.ownedSkins[killer].mech`,
+  auto-equips it (`State.skin[killer] = "mech"`), recolors the held gun
+  immediately via `equipWeapon()` (now forward-declared beside the other
+  early locals and assigned later), and floating-texts "MECH CORE
+  UNLOCKED!" over the killer. First kill: "MECH CORE SKIN UNLOCKED AND
+  EQUIPPED!"; repeat kills: "MECH CORE SKIN RE-EQUIPPED!". The server-wide
+  announcement now reads "THE ZOMBIE MECH HAS BEEN DESTROYED - <killer>
+  CLAIMED THE MECH CORE!" Killer still gets the normal 5,000 coins
+  (10,000 Blood Moon). Reward is per-player (teammates need their own
+  Mech kill), and no longer touches the destroyed Mech model.
+- Persistence: ownedSkins + selected skin already save/load through the
+  existing DataStore fields, so MECH CORE survives respawns/rejoins with
+  no schema change. SKIN LOCKER cycles it once owned; SKIN SPIN filters
+  `exclusive` skins and, when all 8 spin skins are owned, tells the player
+  to defeat the Zombie Mech for MECH CORE.
+- HUD skin label uses `labelColor` when present so MECH CORE shows in
+  orange-red instead of the dark body color.
+- README/WORKLOG updated (skin list, exclusivity, kill reward, coins
+  table, saved progress, tip 27, tuning, roadmap). Place rebuilt.
+
+**Verification**
+
+- Server + client compile; analyzer clean apart from expected Roblox
+  globals. Needs Studio playtest: kill the Mech, confirm the announcement
+  names the killer, gun turns dark corroded with red-orange glow, HUD says
+  SKIN: MECH CORE, the skin is not offered by the spin, it stays after
+  respawn/rejoin, and a second Mech kill re-equips it.
