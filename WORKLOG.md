@@ -1083,4 +1083,88 @@ Added two live top-5 leaderboards and a native survival stat.
   globals. Needs Studio playtest with 3 players: top damage gets 5,000 +
   MECH CORE, the other two each get 1,000 with the assist message and no
   skin change; verify Blood Moon pays 2,000 to each helper and 10,000 to
-  the top player.
+  the top player.\n
+## 2026-12-16 - Sound effects + 10 more guns (21 total) (v32)
+
+### 10 new guns (WEAPONS + WEAPON_RANKS now 21 entries)
+
+- `viper` VIPER SMG: 11 dmg, 0.064s, spread 0.03 (171.9 DPS); rank 3.
+  Gun Shop, Police, supply drops.
+- `carbine` ASSAULT CARBINE: 27 dmg, 0.115s, spread 0.018 (234.8 DPS);
+  rank 7. Gun Shop, Police, supply drops.
+- `autoshotgun` AUTO SHOTGUN: 7 pellets x 11, 0.40s, spread 0.115
+  (192.5 DPS close); rank 8. Gun Shop, Police, supply drops.
+- `crossbow` CROSSBOW: 230 dmg, 1.0s, pierce 3, range 380, green bolt;
+  rank 11. Hunting Store, supply drops.
+- `frostcannon` FROST CANNON: 5 pellets x 5, 0.055s, range 42, cyan
+  spray, Ice body (454.5 DPS close); rank 10. Hardware Store, supply.
+- `lmg` LMG: 22 dmg, 0.08s, spread 0.035, maxTracers 2, range 320
+  (275 DPS); rank 13. Military Surplus, supply drops.
+- `tesla` TESLA RIFLE: 64 dmg, 0.28s, pierce 5, range 360, electric
+  cyan; rank 15. Black Market, supply drops.
+- `plasma` PLASMA RIFLE: 90 dmg, 0.22s, pierce 3, range 420, violet
+  beam (409 DPS); rank 17. Military Checkpoint, supply drops.
+- `rocketpod` ROCKET POD: rocket, 0.8s, blastRadius 9, blastDamage 115,
+  projectileSpeed 150; rank 20. Military Checkpoint, supply drops.
+- `doomsday` DOOMSDAY LAUNCHER: rocket, 2.1s, blastRadius 22,
+  blastDamage 320, speed 110, size 0.72; rank 21. Black Market, rare
+  supply drop (1 of 33 entries).
+- Each new gun has a 11-15 part model built from existing `parts` tones
+  (body/accent/grip/glow/dark) and cylinders, so existing skin tinting,
+  gun racks, floor pickups, HUD names, auto-equip, Q cycle and supply
+  drops all work unchanged. Existing 11 guns' rank numbers shifted up by
+  the new inserts (final order in `WEAPON_RANKS` 1..21).
+- Placement edits: fixed Gun Shop now 8 racks (added viper, carbine,
+  autoshotgun); Hardware Store gets a Frost Cannon rack; Police 4 racks
+  {smg, rifle, carbine, autoshotgun}; Hunting 4 racks {rifle, sniper,
+  shotgun, crossbow}; Surplus 4 racks {lmg, minigun, grenadelauncher,
+  shotgun}; Black Market 3 racks {railgun, tesla, doomsday}; Checkpoint
+  adds plasma (30,294) and rocketpod (50,294) next to the RPG; Supply
+  drops list 33 entries covering all 20 non-pistol guns.
+
+### Sound effects (new `SFX` block, 1 local table)
+
+- `SFX` is declared once early (before `getStats`) with 26 public Roblox
+  audio IDs (all checked public via the economy details API):
+  guns - pistol 1583819337, revolver 846233576, smg/mp5 110566678057336,
+  rifle/scar 799958673, carbine/g36c 4759267374, lmg/ak 1112730119,
+  shotgun/scatter 148358346, autoshotgun 134188543, sniper/rifle sfx
+  76727380063178, flame torch whoosh 83533788421264, frost ice breath
+  103071991415279; energy - laser 4400449399, twins laser/tesla
+  128458446710828, raygun/railgun 131340586597360; rocket launch
+  12222132; explosions 134201956270955 (normal), 140615626179933
+  (grenade), 138533090376585 (big); slam 91288569991875; boss roars
+  80990251150303 (normal) and 79342306473387 (big); zombie growls
+  186661028 + 131060145; coin 131471086248162; level-up 2686079706.
+- `playAt()` creates a temporary anchored SoundAnchor Part at the
+  position, 3D Sound (InverseTapered, RollOffMinDistance 10,
+  RollOffMaxDistance per sound), plays, cleans up on Ended or a fallback
+  delay. `GUN_SOUNDS` gives each of the 21 gun ids volume, pitch,
+  minInterval throttle, maxDist and lifetime. `SFX.lastGun` is per
+  player and cleared via `SFX.forget(player)` in PlayerRemoving.
+- Hooks: `shoot()` -> SFX.gun(player, weapon); `explode()` ->
+  SFX.explosion(position, radius) (>=20 big, >=12 normal, else grenade);
+  `slamShockwave()` -> SFX.slam (used by all boss slams, the Mech horde
+  burst and every Crushing Stomp footstep); `spawnBoss()` -> boss roar
+  (big for Colossus); `startBunkerEncounter()` -> Doctor roar;
+  `spawnMechBoss()` -> big roar + music; `startMechHorde()` and
+  `startMechPoison()` -> roars; poison windup->fire -> SFX.poisonFire;
+  turret fire -> SFX.turret; cash stash, supply coin, Mech assist ->
+  SFX.coin; supply gun reward, skin spin, permanent upgrades, every pad
+  purchase/upgrade, first MECH CORE unlock -> SFX.levelUp; gun rack
+  pickups -> soft coin. New ambient growl task picks a random non-boss
+  zombie within 55 studs of any player every 2-5s and plays a random
+  pitched growl (volume 0.42, max 85 studs).
+- README/WORKLOG updated: 21-gun table/ranks, shop tables, supply drop
+  pool, tips 31-32, SFX tuning notes, roadmap. Place rebuilt.
+
+**Verification**
+
+- Server + client compile cleanly; analyzer clean apart from expected
+  Roblox globals/shadows/types. All 26 audio IDs confirmed public via
+  Roblox's economy details endpoint. Place rebuilt and XML validated.
+- Needs Studio playtest: check each new gun renders and fires, sounds
+  play at reasonable volume/overlap (especially Flamethrower, Frost
+  Cannon and Minigun throttles), all 21 guns appear in racks/supply
+  drops, auto-equip rank order feels right, ambient growls are not too
+  frequent, and Doomsday Launcher's 22-stud blast is strong but fun.

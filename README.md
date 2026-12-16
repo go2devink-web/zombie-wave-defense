@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -57,11 +57,11 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Abandoned House A** | West | canned food, flashlight, 45-coin stash |
 | **Abandoned House B** | Northwest | medkit, soda, flashlight, 55-coin stash |
 | **Abandoned House C** | North | burger, canned food, 45-coin stash |
-| **Gun Shop** | North | free Magnum, SMG, Shotgun, Battle Rifle and Sniper racks, 70-coin stash |
+| **Gun Shop** | North | free Magnum, SMG, Viper SMG, Shotgun, Battle Rifle, Assault Carbine, Auto Shotgun and Sniper racks, 70-coin stash |
 | **Gas Station** | Northwest | sodas, burger, canned food, pumps and canopy |
 | **Church** | West | 2 medkits, flashlight, pews, steeple, graveyard |
 | **Warehouse** | Northeast | free Minigun and Flamethrower racks, medkit, 80-coin stash |
-| **Military Checkpoint** | Far north | **free RPG rack**, medkit, tents and sandbags |
+| **Military Checkpoint** | Far north | **free RPG, Plasma Rifle and Rocket Pod racks**, medkit, tents and sandbags |
 | **Mercy Hospital** | Far south | **14 mutants**, 5 medkits, flashlight, free SMG, 100 coins |
 
 ### 5 random house types
@@ -80,7 +80,7 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 |---|---|
 | **Grocery Store** | 2 burgers, soda, canned food, 60-coin stash |
 | **Pharmacy** | 3 medkits, soda, 50-coin stash |
-| **Hardware Store** | canned food, soda, medkit, 2 flashlights, **free Flamethrower rack**, 55-coin stash |
+| **Hardware Store** | canned food, soda, medkit, 2 flashlights, **free Flamethrower and Frost Cannon racks**, 55-coin stash |
 | **Liquor Store** | 4 sodas, 45-coin stash |
 | **Clothing Store** | soda, medkit, flashlight, 50-coin stash |
 
@@ -88,10 +88,10 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 
 | Shop | Guns | Extras |
 |---|---|---|
-| **Police Station** | SMG, Battle Rifle | medkit, 70-coin stash |
-| **Hunting Store** | Battle Rifle, **Sniper**, Shotgun | 50-coin stash |
-| **Military Surplus** | Shotgun, Minigun, **Grenade Launcher** | medkit, 60-coin stash |
-| **Black Market** | **Railgun, RPG** | 80-coin stash |
+| **Police Station** | SMG, Battle Rifle, **Assault Carbine, Auto Shotgun** | medkit, 70-coin stash |
+| **Hunting Store** | Battle Rifle, **Sniper**, Shotgun, **Crossbow** | 50-coin stash |
+| **Military Surplus** | **LMG**, Minigun, **Grenade Launcher**, Shotgun | medkit, 60-coin stash |
+| **Black Market** | **Railgun, Tesla Rifle, Doomsday Launcher** | 80-coin stash |
 | **Pawn Shop** | SMG, **Magnum**, Shotgun | 65-coin stash |
 
 All 15 extra buildings have interiors, framed windows, awnings or peaked roofs and a big sign over the door. Follow the glowing signs — there are no fixed roads to them.
@@ -395,7 +395,7 @@ Starting **90 seconds** into a server, and then every **2.5 minutes**, a supply 
 - The crate takes **2.4 seconds** to fall. When it lands, the server announces the landing and each player gets a private message like `SUPPLY DROP ~180 STUDS NORTH-EAST`.
 - Walk up and **click the crate** to open it (first player to click gets the loot):
   - **45%:** **120–240 coins**
-  - **55%:** a **free gun** — weighted toward SMGs, Magnums, Shotguns, Battle Rifles, Flamethrowers, Snipers and Miniguns, with rarer Grenade Launchers, Railguns and RPGs.
+  - **55%:** a **free gun** — any of the **20 non-pistol guns** can drop. Mid-tier guns are common; high-tier guns (Grenade Launcher, Railgun, RPG, Tesla Rifle, Plasma Rifle, Rocket Pod and the 1-in-33 **Doomsday Launcher**) are rare.
 - The drop disappears **90 seconds** after landing if nobody opens it (`THE SUPPLY DROP EXPIRED`).
 - Only **one supply drop** is active at a time.
 
@@ -419,33 +419,56 @@ Found in the abandoned houses, hardware store, clothing store, church and hospit
 Cash registers and money piles give **45–100 coins**, once per player per session.
 
 ### Free guns
-Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop, hardware store and hospital give a weapon **for free**. No gun is sold at the fort — the town is the only place to get guns.
+Gun racks across town give a weapon **for free**:
+- **Gun Shop:** SMG, Viper SMG, Shotgun, Battle Rifle, Magnum, Assault Carbine, Auto Shotgun, Sniper.
+- **Warehouse:** Minigun, Flamethrower.
+- **Hardware Store:** Flamethrower, Frost Cannon.
+- **Police Station:** SMG, Battle Rifle, Assault Carbine, Auto Shotgun.
+- **Hunting Store:** Battle Rifle, Sniper, Shotgun, Crossbow.
+- **Military Surplus:** LMG, Minigun, Grenade Launcher, Shotgun.
+- **Military Checkpoint:** RPG, Plasma Rifle, Rocket Pod.
+- **Black Market:** Railgun, Tesla Rifle, Doomsday Launcher.
+- **Pawn Shop:** SMG, Magnum, Shotgun.
+- **Mercy Hospital:** SMG.
 
-## The 11 guns
+No gun is sold at the fort — the town is the only place to get guns.
+
+## The 21 guns
 
 | Gun | Damage | Cooldown | Notes | Found at |
 |---|---|---|---|---|
 | **Pistol** | 18 | 0.28s | starting gun | start |
 | **SMG** | 14 | 0.10s | fast spray | Gun Shop, Police, Pawn, Hospital |
+| **Viper SMG** | 11 | 0.064s | very fast suppressed SMG with green trims | Gun Shop, Police |
 | **Magnum** | 58 | 0.40s | heavy, accurate hand cannon | Gun Shop, Pawn |
-| **Shotgun** | 8 × 16 | 0.75s | wide pellet spread | Gun Shop, Hunting, Surplus, Pawn |
+| **Shotgun** | 8 × 16 | 0.75s | wide 8-pellet spread | Gun Shop, Hunting, Surplus, Pawn |
 | **Battle Rifle** | 46 | 0.26s | scoped all-rounder | Gun Shop, Police, Hunting |
+| **Assault Carbine** | 27 | 0.115s | fast, accurate rifle | Gun Shop, Police |
+| **Auto Shotgun** | 7 × 11 | 0.40s | rapid drum-fed 7-pellet shotgun | Gun Shop, Police |
 | **Flamethrower** | 4 × 7 | 0.06s | **38-stud flame cone**, melts crowds up close | Warehouse, Hardware Store |
+| **Frost Cannon** | 5 × 5 | 0.055s | **42-stud icy cone**, 5-pellet cyan spray | Hardware Store |
+| **Crossbow** | 230 | 1.0s | **pierces 3 zombies**, 380-stud range, green bolt | Hunting Store |
 | **Sniper** | 260 | 1.15s | **pierces 4 zombies**, 520-stud range, cyan shot | Gun Shop, Hunting Store |
+| **LMG** | 22 | 0.08s | belt-fed automatic rifle, brass tracers | Military Surplus |
 | **Minigun** | 19 | 0.055s | huge sustained fire | Warehouse, Surplus |
+| **Tesla Rifle** | 64 | 0.28s | **pierces 5 zombies**, electric cyan arc, 360 range | Black Market |
 | **Railgun** | 190 | 0.90s | **pierces 8 zombies**, thick cyan beam, 480 range | Black Market |
+| **Plasma Rifle** | 90 | 0.22s | **pierces 3 zombies**, violet beam, 420 range | Military Checkpoint |
 | **Grenade Launcher** | 120 blast | 0.90s | faster grenades, **12-stud blast radius** | Military Surplus |
-| **RPG** | 170 blast | 1.50s | slow rocket, **16-stud blast radius** | Checkpoint, Black Market |
+| **RPG** | 170 blast | 1.50s | slow rocket, **16-stud blast radius** | Military Checkpoint |
+| **Rocket Pod** | 115 blast | 0.80s | rapid 4-tube rockets, **9-stud blast radius** | Military Checkpoint |
+| **Doomsday Launcher** | 320 blast | 2.10s | massive warhead, **22-stud blast radius** | Black Market, rare supply drop |
 
-- Every gun is a real multi-part model (barrels, scopes, magazines, stocks, glow sights), tinted by your skin.
-- **Piercing** shots (Sniper, Railgun) hit every zombie in a line until they reach their pierce limit or a wall.
-- **Explosive** shots (Grenade Launcher, RPG) damage every zombie in the blast radius with falloff.
+- Every gun is a real multi-part model (barrels, scopes, magazines, stocks, glow sights, coils, rocket tubes), tinted by your skin.
+- **Piercing** shots (Crossbow, Sniper, Tesla Rifle, Railgun, Plasma Rifle) hit every zombie in a line until they reach their pierce limit or a wall.
+- **Explosive** shots (Grenade Launcher, RPG, Rocket Pod, Doomsday Launcher) damage every zombie in the blast radius with falloff.
+- **Frost Cannon** and **Flamethrower** are short-range cone weapons — great for hordes, useless at long range.
 - **Q swaps** between carried guns; the highest-ranked gun auto-equips when you pick something up.
 
 ## Gun slots
 
 - You start with a **Pistol** and **2 gun slots**; the lobby can permanently raise that to **5**.
-- Better order: **Pistol → SMG → Magnum → Shotgun → Battle Rifle → Flamethrower → Sniper → Minigun → Railgun → Grenade Launcher → RPG**.
+- Better order: **Pistol → SMG → Viper SMG → Magnum → Shotgun → Battle Rifle → Assault Carbine → Auto Shotgun → Flamethrower → Frost Cannon → Crossbow → Sniper → LMG → Minigun → Tesla Rifle → Railgun → Plasma Rifle → Grenade Launcher → RPG → Rocket Pod → Doomsday Launcher**.
 - With a free slot, the new gun is kept and the best carried gun auto-equips.
 - When every slot is full, the **worst gun among your carried guns plus the new one is dropped on the floor** — unless the new gun is the worst, in which case the new one drops.
 - The better gun always auto-equips after a pickup.
@@ -529,9 +552,9 @@ Two live top-5 boards sit on the left side of the screen:
 
 ## Tips that actually work
 
-1. **Follow the glowing signs.** The 15 extra buildings — and the black market's Railgun and RPG — spawn somewhere new every server.
+1. **Follow the glowing signs.** The 15 extra buildings - including the black market's Tesla Rifle, Railgun and Doomsday Launcher - spawn somewhere new every server.
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
-3. **Grab the free guns early.** You start with a pistol and 2 slots — an SMG or shotgun is a big step up.
+3. **Grab the free guns early.** You start with a pistol and 2 slots - an SMG, Viper SMG, shotgun or Assault Carbine is a big step up.
 4. **Q swaps your carried guns.** The best one auto-equips on pickup; if every slot is full, the worst drops.
 5. **Food is your health bar.** Every building has some; medkits are +60.
 6. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle, sniper or minigun; the brutes are bullet sponges and hit for 20.
@@ -559,6 +582,8 @@ Two live top-5 boards sit on the left side of the screen:
 28. **When the Mech starts its Horde Call, don't stand next to it.** The orange 32-stud portal bursts after 1.7 seconds with **10 zombies** around him. They don't respawn, so a Flamethrower, Grenade Launcher, RPG or turret line thins them fast.
 29. **When the Mech raises its left hand below 75% HP, get ready to dodge.** Its palm opens into a green tube, 18 red circles blink on the ground, and a stream of green balls lands in those circles and leaves 8-stud poison pools for 6 seconds. Keep running out of the circles — the Mech is stationary while you shoot the tube.
 30. **Below 25% HP the Mech stomps on its own.** It marches very slowly (3.2 speed) for 3 alternating footsteps. An orange 8-stud circle shows exactly where each foot will land — step out before it lands or take 15 damage. Keep moving; don't try to tank the steps.
+31. **New mid-tier toys:** the **Viper SMG** (super-fast tiny SMG), **Assault Carbine** (fast accurate rifle) and **Auto Shotgun** (drum-fed 7-pellet shotgun) are in the Gun Shop and Police Station; the **Crossbow** is in the Hunting Store; the **Frost Cannon** is in the Hardware Store; the **LMG** is in Military Surplus.
+32. **Go high-tier:** the Military Checkpoint now has the **Plasma Rifle** (pierces 3, violet beam) and **Rocket Pod** (rapid rockets); the Black Market has the **Tesla Rifle** (pierces 5), **Railgun** and **Doomsday Launcher** (22-stud, 320-damage blast). The Doomsday Launcher also rarely drops from supply crates.
 
 ## Tuning the game
 
@@ -566,8 +591,9 @@ Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
 - `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker stats, coins, wire, turrets, rocket, food respawn.
-- `WEAPONS` — gun stats, materials, colours and the `parts` list used to build each gun model (guns are found, not bought).
-- `WEAPON_RANKS` — auto-equip / drop order for all 11 guns.
+- `WEAPONS` — all **21 guns**: stats, materials, colours, tracer/rocket fields and the `parts` list used to build each gun model (guns are found, not bought). New entries: `viper`, `carbine`, `autoshotgun`, `crossbow`, `frostcannon`, `lmg`, `tesla`, `plasma`, `rocketpod`, `doomsday`.
+- `WEAPON_RANKS` — auto-equip / drop order for all 21 guns.
+- `SFX` — all sound-effect IDs (26 verified public Roblox audio assets under `IDS`), `playAt` positional playback, `GUN_SOUNDS` (per-gun sound, volume, pitch, throttle interval, max distance, lifetime) and the `SFX.gun` / `SFX.explosion` / `SFX.slam` / `SFX.bossRoar` / `SFX.zombieGrowl` / `SFX.coin` / `SFX.levelUp` / `SFX.turret` / `SFX.poisonFire` / `SFX.atPlayer` helpers. Hooks live in `shoot()`, `explode()`, `slamShockwave()`, `spawnBoss()`, `spawnMechBoss()`, `startBunkerEncounter()`, the Mech horde/poison moves, turret firing, loot/supply pickups, purchases and upgrades, and the ambient zombie growl loop near the bottom of the script.
 - `FOOD_DEFS` — food names and heal amounts.
 - `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
 - `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot.
@@ -581,7 +607,7 @@ Content and numbers live at the top of
 - `MECH_POISON` / `MECH_HORDE_MOVE` / `MECH_STOMP`, `startMechPoison()`, `startMechHorde()`, `startMechStomp()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight, horde portal timings (horde mix in `MECH_HORDE_MIX`, 10 per call) and slow Crushing Stomp march (below 25% HP; speed, step timing, radius 8, 15 damage, 10–14s cooldown).
 - `BLOOD_NIGHT_LIGHTING` / `startDayNight()` — night lighting and which nights are Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
-- `SUPPLY_*` constants, `SUPPLY_GUNS`, `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
+- `SUPPLY_*` constants, `SUPPLY_GUNS` (33-entry pool covering all 20 non-pistol guns), `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
 - `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig (including the Mech's arm-following hands/cannon and the poison hand pose).
 - `MECH_FOG_BY_PHASE`, `spawnMechBoss()`, `spawnMechHorde()`, `MECH_HORDE_MIX`, `MECH_HORDE_LIMIT`, `MECH_MUSIC_ID`, `onMechKilled()`, `BOSS_SLAMS.mech` — the Zombie Mech's 1,000-kill schedule, fog look, red-eye glow, boss music, horde mix/cap, slam stats and top-bar HP.
 - `SKINS` (the `mech` entry: color, corroded material, `glowColor`, `labelColor`, `exclusive = true`), `styleGunPart()` / `addGunDetailParts()` — the exclusive **MECH CORE** skin look and glow; `buySkinSpin()` skips exclusive skins, while `onMechKilled()` unlocks and equips `mech` for the reward player and saves it with `ownedSkins`.
@@ -620,7 +646,9 @@ rojo serve
 - [x] Removed the repeated Mutant Colossus at 700 / 900 / 1,000+ — the next boss after the 500-kill Colossus is the Zombie Mech at 1,000
 - [x] Zombie + boss walk/attack animations and boss special moves (slam, telegraphed charge dashes, horde call, poison barrage, stomping march)
 - [x] Blood Moon nights (double zombies + double coins + red sky) and gold-beam supply drops
-- [ ] Sound effects: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
+- [x] 10 more guns (21 total): Viper SMG, Assault Carbine, Auto Shotgun, Crossbow, Frost Cannon, LMG, Tesla Rifle, Plasma Rifle, Rocket Pod and Doomsday Launcher
+- [x] Sound effects: per-gun shots, explosions, zombie growls, boss roars, slams, stomps, poison fire, coins and upgrade jingles
+- [ ] Custom audio packs and ambient background tracks
 - [ ] Save boss kill counts and carried guns between sessions
 - [ ] More mutants: armored juggernaut, hive mother
 - [ ] More town: school, police HQ, sewers
