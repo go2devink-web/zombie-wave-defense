@@ -497,6 +497,7 @@ local BOSS_INFO = {
 	boss2 = { name = "SPRINT REAPER", hp = 1800, speed = 16, damage = 30, coins = 750, baseY = 6.1 },
 	boss3 = { name = "MUTANT COLOSSUS", hp = 5000, speed = 20, damage = 50, coins = 1500, baseY = 6.1 },
 	doctor = { name = "THE DOCTOR", hp = 3000, speed = 8.5, damage = 30, coins = 1000, baseY = 4.1 },
+	mech = { name = "ZOMBIE MECH", hp = 12000, speed = 6, damage = 60, coins = 5000, baseY = 34 },
 }
 
 -- Underground research bunker directly below Mercy Hospital.
@@ -609,6 +610,9 @@ local State = {
 	bloodMoon = false,
 	supplyDrop = nil,
 	nextSupplyAt = nil,
+	mech = nil,
+	mechFog = false,
+	nextMechKills = 1000,
 	totalKills = 0,
 	nextBossMilestone = 1,
 	nextEndlessBoss = 700,
@@ -1120,6 +1124,81 @@ local function makeHUD(player)
 	teamFollow.Visible = false
 	teamLeave.Visible = false
 
+	-- Screen-top super-boss bar used only while the Zombie Mech is alive.
+	local mechBar = Instance.new("Frame")
+	mechBar.Name = "MechBossBar"
+	mechBar.AnchorPoint = Vector2.new(0.5, 0)
+	mechBar.Position = UDim2.fromScale(0.5, 0.158)
+	mechBar.Size = UDim2.new(0.42, 0, 0.078, 0)
+	mechBar.BackgroundColor3 = Color3.fromRGB(18, 12, 12)
+	mechBar.BackgroundTransparency = 0.22
+	mechBar.BorderSizePixel = 0
+	mechBar.Visible = false
+	mechBar.Parent = gui
+
+	local mechCorner = Instance.new("UICorner")
+	mechCorner.CornerRadius = UDim.new(0, 10)
+	mechCorner.Parent = mechBar
+
+	local mechStroke = Instance.new("UIStroke")
+	mechStroke.Color = Color3.fromRGB(255, 120, 60)
+	mechStroke.Thickness = 2
+	mechStroke.Transparency = 0.1
+	mechStroke.Parent = mechBar
+
+	local mechTitle = Instance.new("TextLabel")
+	mechTitle.Name = "Title"
+	mechTitle.Size = UDim2.new(1, 0, 0.46, 0)
+	mechTitle.Position = UDim2.new(0, 0, 0.02, 0)
+	mechTitle.BackgroundTransparency = 1
+	mechTitle.Font = Enum.Font.GothamBlack
+	mechTitle.TextScaled = true
+	mechTitle.TextXAlignment = Enum.TextXAlignment.Center
+	mechTitle.TextColor3 = Color3.fromRGB(255, 150, 90)
+	mechTitle.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	mechTitle.TextStrokeTransparency = 0.25
+	mechTitle.Text = "ZOMBIE MECH"
+	mechTitle.Parent = mechBar
+	local mechTitleLimit = Instance.new("UITextSizeConstraint")
+	mechTitleLimit.MaxTextSize = 26
+	mechTitleLimit.Parent = mechTitle
+
+	local mechBarBack = Instance.new("Frame")
+	mechBarBack.Name = "HealthBack"
+	mechBarBack.Position = UDim2.new(0.04, 0, 0.54, 0)
+	mechBarBack.Size = UDim2.new(0.92, 0, 0.36, 0)
+	mechBarBack.BackgroundColor3 = Color3.fromRGB(44, 22, 18)
+	mechBarBack.BorderSizePixel = 0
+	mechBarBack.Parent = mechBar
+	local mechBarCorner = Instance.new("UICorner")
+	mechBarCorner.CornerRadius = UDim.new(0, 6)
+	mechBarCorner.Parent = mechBarBack
+
+	local mechFill = Instance.new("Frame")
+	mechFill.Name = "Fill"
+	mechFill.Size = UDim2.fromScale(1, 1)
+	mechFill.BackgroundColor3 = Color3.fromRGB(255, 90, 50)
+	mechFill.BorderSizePixel = 0
+	mechFill.Parent = mechBarBack
+	local mechFillCorner = Instance.new("UICorner")
+	mechFillCorner.CornerRadius = UDim.new(0, 6)
+	mechFillCorner.Parent = mechFill
+
+	local mechHp = Instance.new("TextLabel")
+	mechHp.Name = "Hp"
+	mechHp.Size = UDim2.fromScale(1, 1)
+	mechHp.BackgroundTransparency = 1
+	mechHp.Font = Enum.Font.GothamBold
+	mechHp.TextScaled = true
+	mechHp.TextColor3 = Color3.fromRGB(255, 255, 255)
+	mechHp.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	mechHp.TextStrokeTransparency = 0.25
+	mechHp.Text = ""
+	mechHp.Parent = mechBarBack
+	local mechHpLimit = Instance.new("UITextSizeConstraint")
+	mechHpLimit.MaxTextSize = 16
+	mechHpLimit.Parent = mechHp
+
 	local blindOverlay = Instance.new("Frame")
 	blindOverlay.Name = "BlindOverlay"
 	blindOverlay.Size = UDim2.fromScale(1, 1)
@@ -1149,6 +1228,9 @@ local function makeHUD(player)
 
 	State.hud[player] = {
 		gui = gui,
+		mechBar = mechBar,
+		mechFill = mechFill,
+		mechHp = mechHp,
 		blind = blindOverlay,
 		blindLabel = blindLabel,
 		blindToken = 0,
@@ -1239,6 +1321,18 @@ local function updateHUD()
 				State.totalKills,
 				nextBossKills
 			)
+
+			local mech = State.mech
+			if hud.mechBar then
+				if mech and not mech.dead then
+					hud.mechBar.Visible = true
+					local fraction = math.clamp(mech.hp / mech.maxHP, 0, 1)
+					hud.mechFill.Size = UDim2.fromScale(fraction, 1)
+					hud.mechHp.Text = string.format("%d / %d", math.max(0, math.ceil(mech.hp)), mech.maxHP)
+				elseif hud.mechBar.Visible then
+					hud.mechBar.Visible = false
+				end
+			end
 			if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
 				hud.info.Text = "IN THE LOBBY - SPIN OR RETURN"
 			else
@@ -1659,6 +1753,7 @@ local ZOMBIE_MODEL_NAMES = {
 	boss2 = "SprintReaperBoss",
 	boss3 = "MutantColossusBoss",
 	doctor = "DoctorBoss",
+	mech = "ZombieMechBoss",
 }
 
 local function buildZombieModel(variant)
@@ -2220,6 +2315,91 @@ local function buildZombieModel(variant)
 		local eyeColor = Color3.fromRGB(110, 245, 140)
 		eye(-0.38, 2.42, -0.87, 0.26, 0.16, eyeColor)
 		eye(0.38, 2.42, -0.87, 0.26, 0.16, eyeColor)
+	elseif variant == "mech" then
+		local dark = Color3.fromRGB(34, 38, 46)
+		local armor = Color3.fromRGB(52, 58, 70)
+		local metalLight = Color3.fromRGB(120, 126, 138)
+		local cloth = Color3.fromRGB(22, 24, 28)
+		local glow = Color3.fromRGB(255, 80, 40)
+		local ventGlow = Color3.fromRGB(255, 130, 50)
+
+		torso = add("Torso", Vector3.new(18, 20, 9), Vector3.new(0, 0, 0), dark, SHELL_MAT)
+		add("Head", Vector3.new(9, 9, 9), Vector3.new(0, 14.5, 0), dark, Enum.Material.Metal)
+		add("ArmL", Vector3.new(6, 24, 6.5), Vector3.new(-12.5, 2, 0), dark, Enum.Material.Metal)
+		add("ArmR", Vector3.new(6, 24, 6.5), Vector3.new(12.5, 2, 0), dark, Enum.Material.Metal)
+		add("LegL", Vector3.new(6, 24, 6.5), Vector3.new(-5.5, -22, 0), dark, Enum.Material.Metal)
+		add("LegR", Vector3.new(6, 24, 6.5), Vector3.new(5.5, -22, 0), dark, Enum.Material.Metal)
+
+		-- shoulders and spikes
+		detail("ShoulderL", Vector3.new(9, 5, 10), Vector3.new(-12.5, 12, 0), armor, PLATE_MAT)
+		detail("ShoulderR", Vector3.new(9, 5, 10), Vector3.new(12.5, 12, 0), armor, PLATE_MAT)
+		detail("SpikeL1", Vector3.new(2, 4.5, 2), Vector3.new(-15.5, 16.5, 0), metalLight, Enum.Material.Metal)
+		detail("SpikeL2", Vector3.new(1.6, 3.5, 1.6), Vector3.new(-10.5, 16.2, 1.5), metalLight, Enum.Material.Metal)
+		detail("SpikeR1", Vector3.new(2, 4.5, 2), Vector3.new(15.5, 16.5, 0), metalLight, Enum.Material.Metal)
+		detail("SpikeR2", Vector3.new(1.6, 3.5, 1.6), Vector3.new(10.5, 16.2, 1.5), metalLight, Enum.Material.Metal)
+
+		-- chest reactor, vents, bolts, waist
+		detail("ChestPlate", Vector3.new(13, 9, 1.2), Vector3.new(0, 2, -5.0), armor, PLATE_MAT)
+		detail("CoreRing", Vector3.new(5.2, 5.2, 0.5), Vector3.new(0, 2, -5.9), Color3.fromRGB(86, 92, 104), Enum.Material.Metal)
+		detail("Core", Vector3.new(3.2, 3.2, 0.7), Vector3.new(0, 2, -6.2), glow, Enum.Material.Neon)
+		for _, vy in ipairs({ 5.4, 4.4, 3.4 }) do
+			detail("VentL", Vector3.new(2.2, 0.38, 0.4), Vector3.new(-4.2, vy, -5.65), ventGlow, Enum.Material.Neon)
+			detail("VentR", Vector3.new(2.2, 0.38, 0.4), Vector3.new(4.2, vy, -5.65), ventGlow, Enum.Material.Neon)
+		end
+		for _, bx in ipairs({ -5.4, 5.4 }) do
+			for _, by in ipairs({ 5.6, -1.4 }) do
+				detail("Bolt", Vector3.new(0.9, 0.9, 0.5), Vector3.new(bx, by, -5.65), metalLight, Enum.Material.Metal)
+			end
+		end
+		detail("Waist", Vector3.new(16, 4.2, 8.2), Vector3.new(0, -8.6, 0), Color3.fromRGB(44, 48, 58), PLATE_MAT)
+		detail("BackPlate", Vector3.new(14, 12, 1.2), Vector3.new(0, 2, 5.0), armor, PLATE_MAT)
+
+		-- tattered zombie cloth
+		detail("RagFront", Vector3.new(6.5, 9, 0.7), Vector3.new(-4.2, -14.5, -4.2), cloth, CLOTH_MAT)
+		detail("RagFront2", Vector3.new(5, 7.5, 0.7), Vector3.new(4.6, -13.8, -4.2), cloth, CLOTH_MAT)
+		detail("RagBack", Vector3.new(12, 13, 0.8), Vector3.new(0, -3.5, 4.9), cloth, CLOTH_MAT)
+
+		-- legs, knees, feet and claws
+		for _, side in ipairs({ -1, 1 }) do
+			local lx = side * 5.5
+			detail("Knee", Vector3.new(6.6, 3.2, 7.2), Vector3.new(lx, -15.5, -0.3), armor, PLATE_MAT)
+			detail("Foot", Vector3.new(7, 3.2, 10.5), Vector3.new(lx, -32.3, -1.6), Color3.fromRGB(22, 24, 30), Enum.Material.Metal)
+			for _, dx in ipairs({ -2.2, 0, 2.2 }) do
+				detail("ToeClaw", Vector3.new(1.1, 1.3, 2.6), Vector3.new(lx + dx, -32.4, -6.8), metalLight, Enum.Material.Metal)
+			end
+		end
+
+		-- forearms, left claw hand, right cannon arm
+		detail("ForearmL", Vector3.new(6.6, 5.5, 7.2), Vector3.new(-12.5, -4, 0), armor, PLATE_MAT)
+		detail("ForearmR", Vector3.new(6.6, 5.5, 7.2), Vector3.new(12.5, -4, 0), armor, PLATE_MAT)
+		detail("FistL", Vector3.new(7, 6, 7.5), Vector3.new(-12.5, -12.5, 0), Color3.fromRGB(28, 30, 36), Enum.Material.Metal)
+		for _, dx in ipairs({ -1.7, 0, 1.7 }) do
+			detail("MechClaw", Vector3.new(1.3, 5.6, 1.4), Vector3.new(-12.5 + dx, -18.0, -0.5), metalLight, Enum.Material.Metal)
+		end
+		detail("FistR", Vector3.new(7, 6, 7.5), Vector3.new(12.5, -12.5, 0), Color3.fromRGB(28, 30, 36), Enum.Material.Metal)
+		detail("CannonBarrel", Vector3.new(3.0, 3.0, 7.0), Vector3.new(12.5, -13.5, -6.2), Color3.fromRGB(44, 48, 58), Enum.Material.Metal)
+		detail("CannonMuzzle", Vector3.new(3.3, 3.3, 0.7), Vector3.new(12.5, -13.5, -9.8), glow, Enum.Material.Neon)
+		detail("CannonGlow", Vector3.new(1.6, 1.6, 0.4), Vector3.new(12.5, -13.5, -10.3), Color3.fromRGB(255, 170, 90), Enum.Material.Neon)
+
+		-- exhaust stacks behind the shoulders
+		for _, side in ipairs({ -1, 1 }) do
+			detail("Exhaust", Vector3.new(2.2, 9, 2.2), Vector3.new(side * 7.5, 15.5, 5.2), Color3.fromRGB(40, 44, 52), Enum.Material.Metal)
+			detail("ExhaustTip", Vector3.new(1.7, 1.4, 1.7), Vector3.new(side * 7.5, 20.6, 5.2), glow, Enum.Material.Neon)
+		end
+
+		-- head: brow, side plates, jaw grille with teeth
+		detail("Brow", Vector3.new(8.6, 1.4, 1.4), Vector3.new(0, 17.2, -4.4), armor, PLATE_MAT)
+		detail("HeadSideL", Vector3.new(1.4, 6.5, 7.5), Vector3.new(-4.8, 14.5, 0.4), armor, PLATE_MAT)
+		detail("HeadSideR", Vector3.new(1.4, 6.5, 7.5), Vector3.new(4.8, 14.5, 0.4), armor, PLATE_MAT)
+		detail("Jaw", Vector3.new(6.4, 2.6, 1.2), Vector3.new(0, 11.6, -4.6), Color3.fromRGB(24, 26, 32), Enum.Material.Metal)
+		detail("Grille", Vector3.new(5.2, 1.7, 0.4), Vector3.new(0, 11.6, -5.25), Color3.fromRGB(12, 12, 16), Enum.Material.Metal)
+		for _, tx in ipairs({ -2, -1, 0, 1, 2 }) do
+			detail("MechTooth", Vector3.new(0.55, 1.4, 0.4), Vector3.new(tx, 11.6, -5.55), Color3.fromRGB(170, 170, 178), Enum.Material.Metal)
+		end
+
+		local eyeColor = Color3.fromRGB(255, 70, 40)
+		eye(-2.2, 15.6, -4.56, 1.8, 1.0, eyeColor)
+		eye(2.2, 15.6, -4.56, 1.8, 1.0, eyeColor)
 	else
 		local skin = Color3.fromRGB(112, 134, 96)
 		local skinDark = Color3.fromRGB(88, 108, 76)
@@ -2413,6 +2593,7 @@ end
 local spawnZombieAt
 local bloaterBurst
 local onDoctorKilled
+local onMechKilled
 local cleanupBossSpecial
 
 local function killZombie(zombie, player)
@@ -2449,6 +2630,8 @@ local function killZombie(zombie, player)
 	if zombie.isBoss then
 		if zombie.variant == "doctor" and onDoctorKilled then
 			onDoctorKilled(zombie, player)
+		elseif zombie.variant == "mech" and onMechKilled then
+			onMechKilled(zombie, player)
 		else
 			announce(zombie.bossName .. " HAS FALLEN!")
 		end
@@ -2577,7 +2760,7 @@ spawnZombieAt = function(position, kind, building, variant)
 	local floorY = baseY - pivotHeight
 	local animScale = 1
 	if bossInfo then
-		animScale = variant == "doctor" and 0.75 or 0.55
+		animScale = variant == "doctor" and 0.75 or (variant == "mech" and 0.4 or 0.55)
 	elseif variant == "crawler" then
 		animScale = 1.15
 	elseif variant == "brute" then
@@ -2610,7 +2793,7 @@ spawnZombieAt = function(position, kind, building, variant)
 		baseY = baseY,
 		isBoss = bossInfo ~= nil,
 		bossName = bossInfo and bossInfo.name or nil,
-		structureDamage = bossInfo and 40 or nil,
+		structureDamage = bossInfo and (variant == "mech" and 80 or 40) or nil,
 		sprintSpeed = variant == "sprinter" and CONFIG.sprinterBurstSpeed or nil,
 		nextSprint = 0,
 		sprintUntil = 0,
@@ -2624,7 +2807,7 @@ spawnZombieAt = function(position, kind, building, variant)
 	}
 	table.insert(State.zombies, zombie)
 	State.zombieByModel[model] = zombie
-	if bossInfo then
+	if bossInfo and variant ~= "mech" then
 		attachBossBar(zombie)
 	end
 	return zombie
@@ -2837,6 +3020,41 @@ local function spawnBoss(variant)
 		announce(info.name .. " HAS ARRIVED AT THE FORT GATE")
 	end
 	return boss
+end
+
+----------------------------------------------------------------
+-- ZOMBIE MECH (super boss at 1,000+ kills)
+----------------------------------------------------------------
+local spawnMechBoss
+local onMechPresenceChanged
+do
+	spawnMechBoss = function()
+		if State.mech and not State.mech.dead then
+			return false
+		end
+		local mech = spawnZombieAt(Vector3.new(0, 0, 15), "ambient", nil, "mech")
+		if not mech then
+			return false
+		end
+		State.mech = mech
+		if onMechPresenceChanged then
+			onMechPresenceChanged(true)
+		end
+		popEffect(mech.model:GetPivot().Position - Vector3.new(0, 30, 0))
+		announce("THE ZOMBIE MECH HAS RISEN - FOG CLOSES IN")
+		return true
+	end
+
+	onMechKilled = function(mech, killer)
+		State.mech = nil
+		if onMechPresenceChanged then
+			onMechPresenceChanged(false)
+		end
+		announce("THE ZOMBIE MECH HAS BEEN DESTROYED!")
+		if killer and killer.Parent then
+			notify(killer, "ZOMBIE MECH DESTROYED - +" .. (mech.coinValue or 5000) .. " COINS")
+		end
+	end
 end
 
 ----------------------------------------------------------------
@@ -3154,6 +3372,7 @@ local BOSS_CHARGES = {
 
 local BOSS_SLAMS = {
 	boss1 = { windup = 0.9, radius = 15, damage = 35, cooldown = 9 },
+	mech = { windup = 1.5, radius = 28, damage = 45, cooldown = 8 },
 }
 
 local function slamShockwave(x, floorY, z, radius, color)
@@ -3188,7 +3407,12 @@ local function performBossSlam(zombie, radius, damage)
 	local position = zombie.model:GetPivot().Position
 	local floorY = zombie.floorY or 0
 	zombie.attackAt = os.clock()
-	local color = zombie.variant == "boss3" and Color3.fromRGB(220, 110, 255) or Color3.fromRGB(255, 110, 60)
+	local color = Color3.fromRGB(255, 110, 60)
+	if zombie.variant == "boss3" then
+		color = Color3.fromRGB(220, 110, 255)
+	elseif zombie.variant == "mech" then
+		color = Color3.fromRGB(255, 150, 70)
+	end
 	slamShockwave(position.X, floorY, position.Z, radius, color)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
@@ -3389,9 +3613,21 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 	end
 	local slamInfo = BOSS_SLAMS[zombie.variant]
 	if slamInfo then
-		if targetPlayer and targetDistance and targetDistance < slamInfo.radius + 4 then
-			startBossSlam(zombie, now, slamInfo)
-			return true
+		if targetPlayer and targetDistance then
+			local flatDistance = targetDistance
+			if targetPlayer.Character then
+				local root = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+				if root then
+					local p = zombie.model:GetPivot().Position
+					local fdx = root.Position.X - p.X
+					local fdz = root.Position.Z - p.Z
+					flatDistance = math.sqrt(fdx * fdx + fdz * fdz)
+				end
+			end
+			if flatDistance < slamInfo.radius + 4 then
+				startBossSlam(zombie, now, slamInfo)
+				return true
+			end
 		end
 		return false
 	end
@@ -7822,6 +8058,11 @@ local function startSurvival()
 				State.nextEndlessBoss += 200
 				spawnBoss("boss3")
 			end
+			if State.totalKills >= State.nextMechKills and (not State.mech or State.mech.dead) then
+				if spawnMechBoss() then
+					State.nextMechKills += 1000
+				end
+			end
 		end
 	end)
 
@@ -8616,25 +8857,62 @@ local BLOOD_NIGHT_LIGHTING = {
 	FogEnd = 150,
 }
 
-local function tweenLighting(settings, isNight, isBlood)
+local MECH_FOG_BY_PHASE = {
+	day = { FogStart = 8, FogEnd = 118, FogColor = Color3.fromRGB(150, 158, 170) },
+	night = { FogStart = 8, FogEnd = 105, FogColor = Color3.fromRGB(20, 24, 34) },
+	blood = { FogStart = 8, FogEnd = 110, FogColor = Color3.fromRGB(54, 14, 16) },
+}
+
+local function tweenLighting(settings, isNight, isBlood, mechFog, duration)
+	local info = TweenInfo.new(duration or 8, Enum.EasingStyle.Sine)
 	for property, value in pairs(settings) do
-		TweenService:Create(Lighting, TweenInfo.new(8, Enum.EasingStyle.Sine), { [property] = value }):Play()
+		TweenService:Create(Lighting, info, { [property] = value }):Play()
 	end
 	if State.atmosphere then
-		TweenService:Create(State.atmosphere, TweenInfo.new(8, Enum.EasingStyle.Sine), {
-			Density = isNight and 0.45 or 0.28,
-			Haze = isNight and 2.2 or 1.4,
+		TweenService:Create(State.atmosphere, info, {
+			Density = mechFog and 0.58 or (isNight and 0.45 or 0.28),
+			Haze = mechFog and 3.4 or (isNight and 2.2 or 1.4),
 			Color = isBlood and Color3.fromRGB(120, 32, 32) or Color3.fromRGB(70, 80, 100),
 			Decay = isBlood and Color3.fromRGB(60, 14, 16) or Color3.fromRGB(30, 36, 52),
 		}):Play()
 	end
 	if State.colorCorrection then
-		TweenService:Create(State.colorCorrection, TweenInfo.new(8, Enum.EasingStyle.Sine), {
+		TweenService:Create(State.colorCorrection, info, {
 			TintColor = isBlood and Color3.fromRGB(255, 118, 108) or Color3.fromRGB(255, 255, 255),
 			Saturation = isBlood and 0.18 or 0,
 			Contrast = isBlood and 0.1 or 0,
 		}):Play()
 	end
+end
+
+local function currentSkySettings()
+	local isNight = State.phase == "night"
+	local isBlood = isNight and State.bloodMoon
+	local base = DAY_LIGHTING
+	if isNight then
+		base = isBlood and BLOOD_NIGHT_LIGHTING or NIGHT_LIGHTING
+	end
+	local settings = {}
+	for key, value in pairs(base) do
+		settings[key] = value
+	end
+	if State.mechFog then
+		local fog = MECH_FOG_BY_PHASE[isBlood and "blood" or (isNight and "night" or "day")]
+		settings.FogStart = fog.FogStart
+		settings.FogEnd = fog.FogEnd
+		settings.FogColor = fog.FogColor
+	end
+	return settings, isNight, isBlood
+end
+
+local function applyCurrentSky(duration)
+	local settings, isNight, isBlood = currentSkySettings()
+	tweenLighting(settings, isNight, isBlood, State.mechFog, duration or 8)
+end
+
+onMechPresenceChanged = function(active)
+	State.mechFog = active == true
+	applyCurrentSky(4)
 end
 
 local function startDayNight()
@@ -8646,11 +8924,7 @@ local function startDayNight()
 		State.bloodMoon = isNight and (State.dayNumber % 2 == 0)
 		local isBlood = State.bloodMoon
 		State.phaseEndsAt = os.clock() + (isNight and NIGHT_LENGTH or DAY_LENGTH)
-		local settings = DAY_LIGHTING
-		if isNight then
-			settings = isBlood and BLOOD_NIGHT_LIGHTING or NIGHT_LIGHTING
-		end
-		tweenLighting(settings, isNight, isBlood)
+		applyCurrentSky(8)
 		if isNight and isBlood then
 			announce("BLOOD MOON RISES - DOUBLE ZOMBIES AND DOUBLE COINS!")
 		elseif isNight then

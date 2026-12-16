@@ -841,3 +841,44 @@ Added two live top-5 leaderboards and a native survival stat.
   (normal, crawler, runner, boss3 3 arms/4 legs, Doctor), boss telegraphs and
   charge/slam hits, Blood Moon on Night 2 (red sky, double zombies, double
   coins, HUD label), and a supply drop landing, hint, opening and expiry.
+
+## 2026-12-16 - Zombie Mech super boss at 1,000 kills (v26)
+
+- New super boss "ZOMBIE MECH" at 1,000 server kills, then every +1,000 kills
+  (2,000, 3,000, ...). Only one Mech at a time: if the next mark is reached
+  while one is alive, the next spawns as soon as it dies.
+- Stats in BOSS_INFO: 12,000 HP, speed 6, 60 melee damage, 5,000 coins, 80
+  structure damage, baseY 34 (about 55 studs tall with exhaust stacks).
+- Giant silhouette rig in buildZombieModel (`variant == "mech"`): dark
+  corroded/metal zombie shape with giant torso, head, long arms and legs,
+  shoulder pads and spikes, chest plate with glowing core ring, vents, bolts,
+  tattered cloth rags, knee/foot armour with toe claws, left claw hand, right
+  cannon arm with glowing muzzle, back exhaust stacks with neon tips, brow,
+  side plates, jaw grille with teeth, and big glowing red-orange eyes.
+- Fog: `State.mechFog` + `MECH_FOG_BY_PHASE` (day/night/blood fog presets);
+  `onMechPresenceChanged(true/false)` tweens the current phase lighting with
+  FogStart 8, FogEnd 105-118, thicker atmosphere density/haze over 4 seconds.
+  Day/night phase changes keep the fog while the Mech lives, using
+  `applyCurrentSky()`; the fog lifts 4s after the Mech dies.
+- Screen-top boss bar: new `MechBossBar` Frame in the HUD (top centre below
+  the kill counter) with title "ZOMBIE MECH", HP text and orange-red fill,
+  updated in `updateHUD` and hidden when no Mech is alive. Mech skips the
+  floating head billboard bar.
+- Move: new `BOSS_SLAMS.mech` (1.5s wind-up, 28-stud radius, 45 damage, 8s
+  cooldown) with an orange shockwave ring; slam trigger now uses horizontal
+  distance so giant/tall bosses slam at the right range.
+- Spawn/defeat hooks: `spawnMechBoss()` and `onMechKilled()` in a scoped
+  block; milestone loop in `startSurvival` checks `State.nextMechKills`;
+  killZombie routes mech deaths to `onMechKilled`, which clears `State.mech`,
+  lifts fog, announces and notifies the killer.
+- README/WORKLOG updated (super boss section, special-moves table, tips,
+  tuning, roadmap).
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest: reach 1,000 kills (or temporarily lower nextMechKills),
+  confirm the Mech spawns at the gate, fog closes in, the top bar reads
+  ZOMBIE MECH and drains, the 28-stud slam telegraph is fair, killing it
+  lifts the fog and pays 5,000 (10,000 in Blood Moon), and the next Mech
+  appears at 2,000 kills.
