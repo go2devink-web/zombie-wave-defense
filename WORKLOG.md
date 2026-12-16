@@ -695,3 +695,24 @@ Added two live top-5 leaderboards and a native survival stat.
 - Needs a playtest: check gun model orientation in first person, pierce/blast
   behaviour, bloater burst fairness, stalker night pressure and building
   facade part counts/visuals.
+
+## 2026-12-16 - Permanently first-person camera (v22)
+
+- Locked the game to first person at every layer:
+  - `build/build_rbxlx.py` now writes `StarterPlayer` defaults:
+    `CameraMode = 1` (LockFirstPerson), `CameraMaxZoomDistance = 0.5`,
+    `CameraMinZoomDistance = 0.5`.
+  - Server `lockFirstPerson(player)` sets the camera mode and both zoom
+    distances on join and again in `onCharacterAdded` (every respawn / lobby
+    return / team teleport).
+  - Client script calls `lockFirstPerson()` immediately, on `CharacterAdded`,
+    and re-applies it if `CameraMode`, `CameraMinZoomDistance` or
+    `CameraMaxZoomDistance` ever change.
+- README updated with a First-person camera section.
+
+**Verification**
+
+- Server and client compile; analyzer clean; place rebuilt (266 KB),
+  XML validated with the new StarterPlayer camera properties.
+- Needs a quick Studio check: mouse wheel / pinch zoom does nothing and the
+  camera stays first person after dying and returning from the lobby.

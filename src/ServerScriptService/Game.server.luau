@@ -6217,6 +6217,12 @@ end
 ----------------------------------------------------------------
 -- PLAYERS
 ----------------------------------------------------------------
+local function lockFirstPerson(player)
+	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	player.CameraMinZoomDistance = 0.5
+	player.CameraMaxZoomDistance = 0.5
+end
+
 local function applyPermanentStats(player, humanoid)
 	if not humanoid then
 		return
@@ -6230,6 +6236,7 @@ local function applyPermanentStats(player, humanoid)
 end
 
 local function onCharacterAdded(player, character)
+	lockFirstPerson(player)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
@@ -6292,7 +6299,7 @@ local function setupPlayer(player)
 	State.bestSurvival[player] = 0
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
-	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	lockFirstPerson(player)
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
 	end

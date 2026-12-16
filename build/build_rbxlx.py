@@ -70,6 +70,20 @@ def container(class_name: str, name: str, children: str = "") -> str:
     return out
 
 
+def starter_player(children: str = "") -> str:
+    """StarterPlayer locked to first person (CameraMode 1 = LockFirstPerson)."""
+    out = f'\t<Item class="StarterPlayer" referent="{ref()}">\n'
+    out += "\t\t<Properties>\n"
+    out += '\t\t\t<string name="Name">StarterPlayer</string>\n'
+    out += '\t\t\t<token name="CameraMode">1</token>\n'
+    out += '\t\t\t<float name="CameraMaxZoomDistance">0.5</float>\n'
+    out += '\t\t\t<float name="CameraMinZoomDistance">0.5</float>\n'
+    out += "\t\t</Properties>\n"
+    out += children
+    out += "\t</Item>\n"
+    return out
+
+
 def build() -> str:
     COUNTER[0] = 0
     services = []
@@ -82,14 +96,12 @@ def build() -> str:
         container("ServerScriptService", "ServerScriptService", script_item("Script", "Game"))
     )
     services.append(
-        container(
-            "StarterPlayer",
-            "StarterPlayer",
+        starter_player(
             container(
                 "StarterPlayerScripts",
                 "StarterPlayerScripts",
                 script_item("LocalScript", "Client"),
-            ),
+            )
         )
     )
 

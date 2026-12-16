@@ -6237,6 +6237,12 @@ end
 ----------------------------------------------------------------
 -- PLAYERS
 ----------------------------------------------------------------
+local function lockFirstPerson(player)
+	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	player.CameraMinZoomDistance = 0.5
+	player.CameraMaxZoomDistance = 0.5
+end
+
 local function applyPermanentStats(player, humanoid)
 	if not humanoid then
 		return
@@ -6250,6 +6256,7 @@ local function applyPermanentStats(player, humanoid)
 end
 
 local function onCharacterAdded(player, character)
+	lockFirstPerson(player)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
@@ -6312,7 +6319,7 @@ local function setupPlayer(player)
 	State.bestSurvival[player] = 0
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
-	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	lockFirstPerson(player)
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
 	end
@@ -7686,6 +7693,9 @@ end)
 	<Item class="StarterPlayer" referent="RBX7">
 		<Properties>
 			<string name="Name">StarterPlayer</string>
+			<token name="CameraMode">1</token>
+			<float name="CameraMaxZoomDistance">0.5</float>
+			<float name="CameraMinZoomDistance">0.5</float>
 		</Properties>
 	<Item class="StarterPlayerScripts" referent="RBX6">
 		<Properties>
@@ -7710,6 +7720,26 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
+
+-- Permanently first person: lock the camera on join, on every respawn, and
+-- again if anything (a camera toggle, a script, a future update) changes it.
+local function lockFirstPerson()
+	if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	end
+	if player.CameraMinZoomDistance ~= 0.5 then
+		player.CameraMinZoomDistance = 0.5
+	end
+	if player.CameraMaxZoomDistance ~= 0.5 then
+		player.CameraMaxZoomDistance = 0.5
+	end
+end
+
+lockFirstPerson()
+player:GetPropertyChangedSignal("CameraMode"):Connect(lockFirstPerson)
+player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(lockFirstPerson)
+player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(lockFirstPerson)
+player.CharacterAdded:Connect(lockFirstPerson)
 
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400

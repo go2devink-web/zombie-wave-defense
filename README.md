@@ -24,6 +24,14 @@ Nothing else to install. No models or assets to import.
 >
 > **Team follow across servers only works after you publish the place to Roblox.** Studio can form and test teams, but Roblox does not allow server-to-server teleports from Studio.
 
+## First-person camera
+
+The game is **permanently first person**. There is no third-person toggle and no zooming out:
+
+- The place's `StarterPlayer` defaults are `CameraMode = LockFirstPerson` with min/max zoom both **0.5**.
+- The server re-applies the lock when you join and on **every respawn** (including after the death lobby and team teleports).
+- The client script also re-applies it if anything tries to change the camera mode or zoom distance.
+
 ## The loop
 
 1. **Pick a building.** Every building has 4–10 zombies inside (14 at the hospital), scaled to how long you've survived.

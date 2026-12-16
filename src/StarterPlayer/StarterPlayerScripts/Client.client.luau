@@ -15,6 +15,26 @@ local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 
+-- Permanently first person: lock the camera on join, on every respawn, and
+-- again if anything (a camera toggle, a script, a future update) changes it.
+local function lockFirstPerson()
+	if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	end
+	if player.CameraMinZoomDistance ~= 0.5 then
+		player.CameraMinZoomDistance = 0.5
+	end
+	if player.CameraMaxZoomDistance ~= 0.5 then
+		player.CameraMaxZoomDistance = 0.5
+	end
+end
+
+lockFirstPerson()
+player:GetPropertyChangedSignal("CameraMode"):Connect(lockFirstPerson)
+player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(lockFirstPerson)
+player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(lockFirstPerson)
+player.CharacterAdded:Connect(lockFirstPerson)
+
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400
 
