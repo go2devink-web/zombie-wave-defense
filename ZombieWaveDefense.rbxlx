@@ -225,9 +225,9 @@ local WEAPON_RANKS = {
 }
 
 local BOSS_MILESTONES = {
-	{ kills = 1000, variant = "boss1" },
-	{ kills = 3000, variant = "boss2" },
-	{ kills = 5000, variant = "boss3" },
+	{ kills = 100, variant = "boss1" },
+	{ kills = 300, variant = "boss2" },
+	{ kills = 500, variant = "boss3" },
 }
 
 local BOSS_INFO = {
@@ -325,7 +325,7 @@ local State = {
 	atmosphere = nil,
 	totalKills = 0,
 	nextBossMilestone = 1,
-	nextEndlessBoss = 7000,
+	nextEndlessBoss = 700,
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -5327,7 +5327,7 @@ local function startSurvival()
 				spawnBoss(milestone.variant)
 			end
 			if State.totalKills >= State.nextEndlessBoss then
-				State.nextEndlessBoss += 2000
+				State.nextEndlessBoss += 200
 				spawnBoss("boss3")
 			end
 		end

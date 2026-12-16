@@ -623,3 +623,22 @@ Added two live top-5 leaderboards and a native survival stat.
 - Needs a live test with two accounts: form a team in one server, have the
   leader join a different server, confirm the member is teleported in. In Studio
   only the request/accept/leave flow can be tested.
+
+## 2026-12-16 - Boss milestones retuned for normal play (v20)
+
+- Retuned boss milestones from 1,000 / 3,000 / 5,000 kills to
+  **100 / 300 / 500 kills** (same 1:3:5 shape). The endless Mutant Colossus now
+  repeats every **+200** kills (700, 900, 1,100, ...) instead of +2,000.
+- Why: at 10-30 coins per kill the old thresholds sat far past the point where
+  every permanent upgrade and skin is already bought; a normal 20-30 minute
+  session only produces a few hundred kills, so most players would never see
+  the first boss.
+- Boss stats, models, spawn point, health bars and rewards are unchanged.
+- The HUD `NEXT BOSS AT` text picks up the new numbers automatically.
+- README updated throughout.
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest: confirm the Abomination appears at 100 kills, Sprint Reaper
+  at 300, Mutant Colossus at 500, and the next Colossus at 700.

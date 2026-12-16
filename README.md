@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 1,000 / 3,000 / 5,000**. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -31,7 +31,7 @@ Nothing else to install. No models or assets to import.
 3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
 4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
 5. **Survive the outside.** The horde grows with your streak, and every kill is replaced **10 seconds later**.
-6. **Watch the kill counter.** At 1,000 / 3,000 / 5,000 server kills, a boss walks to the fort gate. After 5,000, the Colossus returns every +2,000.
+6. **Watch the kill counter.** At 100 / 300 / 500 server kills, a boss walks to the fort gate. After 500, the Colossus returns every +200.
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
@@ -118,7 +118,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 
 **Spawn mix:** normal buildings roll roughly **70% regular, 15% sprinter, 15% spitter**; ambient zombies use a similar mix. Crawlers are never placed directly — they come from deaths.
 
-> Normal zombies top out at the hospital's **3-Leg Runner (12.8 speed)**. The 1,000 and 3,000 kill bosses are faster, and the 5,000-kill boss is the fastest thing in the game.
+> Normal zombies top out at the hospital's **3-Leg Runner (12.8 speed)**. The 100 and 300 kill bosses are faster, and the 500-kill boss is the fastest thing in the game.
 
 ### Spitter poison
 
@@ -161,15 +161,15 @@ Kills are counted **server-wide**: solo they are your kills, with teammates in t
 
 | At kills | Boss | Look | HP | Speed | Close damage | Coins |
 |---|---|---|---|---|---|---|
-| **1,000** | **The Abomination** | huge red brute with two sets of arms | 2,500 | 6 | 25 | 500 |
-| **3,000** | **Sprint Reaper** | oversized green sprinter | 1,800 | **16** | 30 | 750 |
-| **5,000** | **Mutant Colossus** | purple mutant, **4 legs and 3 arms** | 5,000 | **20 (fastest)** | **50** | 1,500 |
+| **100** | **The Abomination** | huge red brute with two sets of arms | 2,500 | 6 | 25 | 500 |
+| **300** | **Sprint Reaper** | oversized green sprinter | 1,800 | **16** | 30 | 750 |
+| **500** | **Mutant Colossus** | purple mutant, **4 legs and 3 arms** | 5,000 | **20 (fastest)** | **50** | 1,500 |
 
 - Every boss spawns at the **fort gate** `(0, 0, 15)` with a glowing name and a **health bar above its head**.
 - Bosses see players from **200 studs** away (normal zombies: 32) and smash walls/wire for **40 damage per hit**.
-- The 5,000 boss is the **fastest zombie in the game** and hits for **50 per close hit** — do not let it corner you.
+- The 500-kill boss is the **fastest zombie in the game** and hits for **50 per close hit** — do not let it corner you.
 - A boss does **not** spawn a replacement and cannot turn into a crawler when it dies. It just drops its coins and announces its defeat.
-- After 5,000, the **Mutant Colossus returns every +2,000 kills** (7,000, 9,000, 11,000, ...) so long runs keep escalating.
+- After 500, the **Mutant Colossus returns every +200 kills** (700, 900, 1,100, ...) so long runs keep escalating.
 - Kill counts reset when the server shuts down; they are not saved.
 
 ## The fort
@@ -335,7 +335,7 @@ Two live top-5 boards sit on the left side of the screen:
 9. **Finish crawlers.** They're tiny and easy to miss after a big fight.
 10. **Plan around night.** It's 6 minutes of near-black fog — do long loot runs during the 5-minute day.
 11. **Buy permanent upgrades in the lobby.** Speed, health and extra gun slots save forever.
-12. **Watch the kill counter.** At 1,000 / 3,000 / 5,000 kills a boss walks to the fort gate — fight it in the open, never in a corner.
+12. **Watch the kill counter.** At 100 / 300 / 500 kills a boss walks to the fort gate - fight it in the open, never in a corner.
 13. **Hide in a building from ambient zombies** — but clear the residents first.
 14. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
 15. **Repair the fort** if a wandering horde chews through it.
