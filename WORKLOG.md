@@ -741,3 +741,51 @@ Added two live top-5 leaderboards and a native survival stat.
 - Needs a playtest: die -> lobby should be third person at 8-12 studs with
   zoom working; RETURN TO TOWN should snap back to locked first person;
   dying again should return to lobby third person.
+
+## 2026-12-16 - B7 Research Bunker + The Doctor (v24)
+
+- Added an underground lab (floor top at y = -75) under Mercy Hospital:
+  - Hospital entrance pad (`BUNKER ELEVATOR` at (0, 0.6, -242.6)) teleports
+    players down with a 2-second forcefield; an `ELEVATOR UP` pad in the bunker
+    returns them to the hospital.
+  - Arena: 54x44 room with metal walls, concrete floor/ceiling, 6 pillars with
+    light strips, 4 ceiling PointLight strips, 12 glass specimen tanks with
+    glowing fluid, 2 lab tables with monitors and vials, floor guides, a
+    hazard line, a glowing Doctor bay and wall/baseboard trim.
+  - Bunker signs use depth-tested billboards (AlwaysOnTop=false, MaxDistance
+    95) so they cannot be seen through the ground.
+- New bunker zombie kind `"bunker"`:
+  - Spawns relative to `BUNKER.floorY`; bypasses the 350 horde cap; never
+    queues the 10-second respawn and never converts to crawlers.
+  - AI: only targets players inside the bunker (checked by `isInBunker`),
+    wanders inside the arena bounds, clamps movement to the room, and is
+    ignored by fort turrets/wire.
+  - Encounters start when a player enters and reset (Doctor + mutants
+    despawn) after 4 seconds with nobody inside; 5-second re-entry cooldown.
+- **The Doctor** (boss):
+  - 3,000 HP, speed 8.5, 30 melee damage (6.8-stud reach), 1,000 coins.
+  - Custom 48-part model: white lab coat with tails, shirt/tie, belt, badge,
+    surgical mask + straps, head mirror, cap/hair, green glowing eyes,
+    stethoscope, rubber gloves, giant glowing syringe and scalpel.
+  - Boss bar uses MaxDistance 48 so it is only visible inside the bunker.
+  - **Blinding Flash:** first at 6s, then every 14s; flashes the room with a
+    neon sphere + light and calls `blindPlayer()` on every bunker player.
+    HUD has a new full-screen `BlindOverlay` frame (ZIndex 50) with
+    "BLINDED BY THE DOCTOR!" for 2.8s, fading out over 0.85s.
+  - **Summon Mutants:** first at 2.5s, then every 11s; spawns a 3-Leg Runner
+    or 4-Arm Brute at a random bunker point away from players, up to 4 alive.
+  - On defeat: announces server-wide, kills all remaining summoned mutants
+    (awarding their coins to the killer), sets a 90-second respawn cooldown
+    and shows a notification.
+- Camera stays first person in the bunker; deaths still send players to the
+  third-person lobby.
+- README updated (new bunker section, hospital pointer, boss note, coin table,
+  tips, tuning, roadmap).
+
+**Verification**
+
+- Server compiles; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest: ride the elevator down, confirm the Doctor spawns, the
+  blind overlay lasts ~2.8s and fades, mutants spawn up to 4, the Doctor's bar
+  is only visible in the bunker, killing him clears the room and pays out,
+  and leaving resets the fight.

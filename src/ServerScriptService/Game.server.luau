@@ -496,6 +496,30 @@ local BOSS_INFO = {
 	boss1 = { name = "THE ABOMINATION", hp = 2500, speed = 6, damage = 25, coins = 500, baseY = 5.7 },
 	boss2 = { name = "SPRINT REAPER", hp = 1800, speed = 16, damage = 30, coins = 750, baseY = 6.1 },
 	boss3 = { name = "MUTANT COLOSSUS", hp = 5000, speed = 20, damage = 50, coins = 1500, baseY = 6.1 },
+	doctor = { name = "THE DOCTOR", hp = 3000, speed = 8.5, damage = 30, coins = 1000, baseY = 4.1 },
+}
+
+-- Underground research bunker directly below Mercy Hospital.
+local BUNKER = {
+	cx = 0,
+	cz = -260,
+	floorY = -75,
+	halfX = 27,
+	halfZ = 22,
+	minX = -24,
+	maxX = 24,
+	minZ = -279,
+	maxZ = -241,
+	arrival = Vector3.new(4, -71.8, -243),
+	hospitalExit = Vector3.new(6, 3.3, -243.5),
+	doctorSpawn = Vector3.new(0, 0, -268),
+	respawnDelay = 90,
+	maxMinions = 4,
+	blindInterval = 14,
+	blindDuration = 2.8,
+	summonInterval = 11,
+	firstBlind = 6,
+	firstSummon = 2.5,
 }
 
 local FOOD_DEFS = {
@@ -584,6 +608,7 @@ local State = {
 	totalKills = 0,
 	nextBossMilestone = 1,
 	nextEndlessBoss = 700,
+	bunker = { active = false, doctor = nil, cooldownUntil = 0, lastPlayerSeen = 0 },
 	baseSpawn = nil,
 	lobbySpawn = nil,
 	spinDisplay = nil,
@@ -1091,8 +1116,38 @@ local function makeHUD(player)
 	teamFollow.Visible = false
 	teamLeave.Visible = false
 
+	local blindOverlay = Instance.new("Frame")
+	blindOverlay.Name = "BlindOverlay"
+	blindOverlay.Size = UDim2.fromScale(1, 1)
+	blindOverlay.BackgroundColor3 = Color3.fromRGB(240, 248, 255)
+	blindOverlay.BackgroundTransparency = 1
+	blindOverlay.BorderSizePixel = 0
+	blindOverlay.ZIndex = 50
+	blindOverlay.Active = false
+	blindOverlay.Parent = gui
+
+	local blindLabel = Instance.new("TextLabel")
+	blindLabel.Name = "BlindLabel"
+	blindLabel.Size = UDim2.fromScale(1, 0.12)
+	blindLabel.Position = UDim2.fromScale(0, 0.44)
+	blindLabel.BackgroundTransparency = 1
+	blindLabel.Font = Enum.Font.GothamBlack
+	blindLabel.TextScaled = true
+	blindLabel.TextColor3 = Color3.fromRGB(70, 20, 24)
+	blindLabel.Text = "BLINDED BY THE DOCTOR!"
+	blindLabel.TextTransparency = 1
+	blindLabel.ZIndex = 51
+	blindLabel.Parent = blindOverlay
+
+	local blindLimit = Instance.new("UITextSizeConstraint")
+	blindLimit.MaxTextSize = 52
+	blindLimit.Parent = blindLabel
+
 	State.hud[player] = {
 		gui = gui,
+		blind = blindOverlay,
+		blindLabel = blindLabel,
+		blindToken = 0,
 		wave = wave,
 		info = info,
 		boss = boss,
@@ -1345,6 +1400,37 @@ local function notify(player, text)
 	showMessage(player, text, 1.8)
 end
 
+local function blindPlayer(player, duration)
+	local hud = State.hud[player]
+	if not hud or not hud.blind then
+		return
+	end
+	hud.blindToken = (hud.blindToken or 0) + 1
+	local token = hud.blindToken
+	local overlay = hud.blind
+	local label = hud.blindLabel
+	duration = duration or 3
+	overlay.BackgroundTransparency = 0.03
+	label.TextTransparency = 0
+	task.delay(duration, function()
+		if hud.blindToken ~= token then
+			return
+		end
+		TweenService:Create(overlay, TweenInfo.new(0.85), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(label, TweenInfo.new(0.85), { TextTransparency = 1 }):Play()
+	end)
+end
+
+local function clearBlind(player)
+	local hud = State.hud[player]
+	if not hud or not hud.blind then
+		return
+	end
+	hud.blindToken = (hud.blindToken or 0) + 1
+	hud.blind.BackgroundTransparency = 1
+	hud.blindLabel.TextTransparency = 1
+end
+
 local function tryCharge(player, cost)
 	local stats = getStats(player)
 	if not stats then
@@ -1562,6 +1648,7 @@ local ZOMBIE_MODEL_NAMES = {
 	boss1 = "AbominationBoss",
 	boss2 = "SprintReaperBoss",
 	boss3 = "MutantColossusBoss",
+	doctor = "DoctorBoss",
 }
 
 local function buildZombieModel(variant)
@@ -2012,6 +2099,80 @@ local function buildZombieModel(variant)
 		eye(-0.85, 3.95, -1.53, 0.55, 0.35, eyeColor)
 		eye(0, 3.95, -1.53, 0.55, 0.35, eyeColor)
 		eye(0.85, 3.95, -1.53, 0.55, 0.35, eyeColor)
+	elseif variant == "doctor" then
+		local coat = Color3.fromRGB(232, 236, 238)
+		local coatShade = Color3.fromRGB(196, 204, 208)
+		local skin = Color3.fromRGB(198, 180, 166)
+		local glove = Color3.fromRGB(64, 164, 154)
+		local pants = Color3.fromRGB(38, 44, 62)
+		local hair = Color3.fromRGB(52, 50, 58)
+		local toxic = Color3.fromRGB(110, 245, 140)
+		local silver = Color3.fromRGB(196, 202, 210)
+		local darkMetal = Color3.fromRGB(40, 44, 52)
+
+		torso = add("Torso", Vector3.new(2.3, 3.0, 1.3), Vector3.new(0, 0, 0), coat, CLOTH_MAT)
+		add("Head", Vector3.new(1.7, 1.7, 1.7), Vector3.new(0, 2.35, 0), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.8, 3.0, 0.8), Vector3.new(-1.55, 0.2, 0), coat, CLOTH_MAT)
+		add("ArmR", Vector3.new(0.8, 3.0, 0.8), Vector3.new(1.55, 0.2, 0), coat, CLOTH_MAT)
+		add("LegL", Vector3.new(0.95, 2.6, 0.95), Vector3.new(-0.62, -2.8, 0), pants, PANTS_MAT)
+		add("LegR", Vector3.new(0.95, 2.6, 0.95), Vector3.new(0.62, -2.8, 0), pants, PANTS_MAT)
+
+		-- lab coat
+		detail("CoatTailL", Vector3.new(0.92, 1.35, 0.16), Vector3.new(-0.62, -2.05, -0.56), coat, CLOTH_MAT)
+		detail("CoatTailR", Vector3.new(0.92, 1.35, 0.16), Vector3.new(0.62, -2.05, -0.56), coat, CLOTH_MAT)
+		detail("CoatBack", Vector3.new(2.0, 1.45, 0.16), Vector3.new(0, -2.1, 0.6), coat, CLOTH_MAT)
+		detail("CoatSeam", Vector3.new(0.08, 2.75, 0.06), Vector3.new(0.22, -0.05, -0.66), coatShade, CLOTH_MAT)
+		for index = 1, 4 do
+			detail("CoatButton", Vector3.new(0.18, 0.18, 0.08), Vector3.new(0.22, 0.05 - index * 0.55, -0.68), Color3.fromRGB(96, 104, 110), Enum.Material.Metal)
+		end
+		detail("Shirt", Vector3.new(0.74, 0.95, 0.08), Vector3.new(-0.24, 0.98, -0.66), Color3.fromRGB(54, 132, 128), CLOTH_MAT)
+		detail("Tie", Vector3.new(0.2, 0.95, 0.06), Vector3.new(-0.24, 0.92, -0.72), Color3.fromRGB(28, 52, 48), CLOTH_MAT)
+		detail("TieKnot", Vector3.new(0.3, 0.24, 0.1), Vector3.new(-0.24, 1.5, -0.72), Color3.fromRGB(28, 52, 48), CLOTH_MAT)
+		detail("LapelL", Vector3.new(0.26, 1.1, 0.08), Vector3.new(-0.68, 1.05, -0.67), coatShade, CLOTH_MAT)
+		detail("LapelR", Vector3.new(0.26, 1.1, 0.08), Vector3.new(0.2, 1.05, -0.67), coatShade, CLOTH_MAT)
+		detail("Collar", Vector3.new(2.4, 0.3, 1.4), Vector3.new(0, 1.42, 0), coatShade, CLOTH_MAT)
+		detail("Belt", Vector3.new(2.36, 0.24, 1.36), Vector3.new(0, -1.38, 0), Color3.fromRGB(30, 40, 48), PANTS_MAT)
+		detail("Buckle", Vector3.new(0.4, 0.3, 0.12), Vector3.new(0, -1.38, -0.7), Color3.fromRGB(188, 196, 204), Enum.Material.Metal)
+		detail("Badge", Vector3.new(0.36, 0.44, 0.08), Vector3.new(-0.78, 0.75, -0.68), Color3.fromRGB(206, 172, 76), Enum.Material.Metal)
+		detail("Pocket", Vector3.new(0.5, 0.12, 0.06), Vector3.new(0.62, 0.42, -0.66), coatShade, CLOTH_MAT)
+
+		-- head: hair, surgical cap, head mirror, mask, brows
+		detail("Hair", Vector3.new(1.8, 0.55, 1.8), Vector3.new(0, 3.0, 0.08), hair, CLOTH_MAT)
+		detail("HairBack", Vector3.new(1.76, 0.9, 0.3), Vector3.new(0, 2.6, 0.86), hair, CLOTH_MAT)
+		detail("Cap", Vector3.new(1.8, 0.36, 1.8), Vector3.new(0, 3.14, 0.02), Color3.fromRGB(170, 208, 210), CLOTH_MAT)
+		ball("MirrorRim", 0.78, Vector3.new(0, 2.86, -0.86), darkMetal, Enum.Material.Metal)
+		ball("HeadMirror", 0.62, Vector3.new(0, 2.86, -0.98), Color3.fromRGB(190, 225, 235), Enum.Material.Glass, { transparency = 0.15 })
+		ball("MirrorGlint", 0.2, Vector3.new(-0.1, 2.95, -1.25), Color3.fromRGB(230, 250, 255), Enum.Material.Neon)
+		detail("Mask", Vector3.new(1.6, 0.62, 0.36), Vector3.new(0, 2.04, -0.78), Color3.fromRGB(176, 204, 214), CLOTH_MAT)
+		detail("MaskStrapTop", Vector3.new(1.76, 0.1, 1.76), Vector3.new(0, 2.3, 0), Color3.fromRGB(176, 204, 214), CLOTH_MAT)
+		detail("MaskStrapBottom", Vector3.new(1.76, 0.1, 1.76), Vector3.new(0, 1.84, 0), Color3.fromRGB(176, 204, 214), CLOTH_MAT)
+		detail("BrowL", Vector3.new(0.5, 0.1, 0.1), Vector3.new(-0.38, 2.57, -0.88), hair, CLOTH_MAT)
+		detail("BrowR", Vector3.new(0.5, 0.1, 0.1), Vector3.new(0.38, 2.57, -0.88), hair, CLOTH_MAT)
+
+		-- stethoscope
+		detail("StethL", Vector3.new(0.1, 0.95, 0.1), Vector3.new(-0.48, 1.05, -0.7), darkMetal, Enum.Material.Metal)
+		detail("StethR", Vector3.new(0.1, 0.95, 0.1), Vector3.new(0.48, 1.05, -0.7), darkMetal, Enum.Material.Metal)
+		ball("StethChest", 0.34, Vector3.new(0.48, 0.52, -0.74), silver, Enum.Material.Metal)
+
+		-- gloves and shoes
+		detail("GloveL", Vector3.new(0.86, 0.62, 0.86), Vector3.new(-1.55, -1.5, -0.05), glove, Enum.Material.Rubber)
+		detail("GloveR", Vector3.new(0.86, 0.62, 0.86), Vector3.new(1.55, -1.5, -0.05), glove, Enum.Material.Rubber)
+		detail("CuffL", Vector3.new(0.9, 0.16, 0.9), Vector3.new(-1.55, -1.17, -0.02), coatShade, CLOTH_MAT)
+		detail("CuffR", Vector3.new(0.9, 0.16, 0.9), Vector3.new(1.55, -1.17, -0.02), coatShade, CLOTH_MAT)
+		detail("ShoeL", Vector3.new(1.0, 0.42, 1.45), Vector3.new(-0.62, -3.9, -0.2), Color3.fromRGB(24, 24, 28), PANTS_MAT)
+		detail("ShoeR", Vector3.new(1.0, 0.42, 1.45), Vector3.new(0.62, -3.9, -0.2), Color3.fromRGB(24, 24, 28), PANTS_MAT)
+
+		-- giant syringe in the right hand and a scalpel in the left
+		detail("SyringeTop", Vector3.new(0.52, 0.16, 0.52), Vector3.new(1.55, -1.12, -0.35), darkMetal, Enum.Material.Metal)
+		detail("SyringePlunger", Vector3.new(0.22, 0.72, 0.22), Vector3.new(1.55, -1.5, -0.35), silver, Enum.Material.Metal)
+		detail("SyringeBarrel", Vector3.new(0.36, 1.55, 0.36), Vector3.new(1.55, -2.6, -0.35), Color3.fromRGB(206, 232, 228), Enum.Material.Glass, { transparency = 0.35 })
+		detail("SyringeFluid", Vector3.new(0.26, 1.15, 0.26), Vector3.new(1.55, -2.72, -0.35), toxic, Enum.Material.Neon)
+		detail("SyringeNeedle", Vector3.new(0.08, 0.8, 0.08), Vector3.new(1.55, -3.75, -0.35), silver, Enum.Material.Metal)
+		detail("Scalpel", Vector3.new(0.1, 0.9, 0.1), Vector3.new(-1.55, -2.2, -0.3), silver, Enum.Material.Metal)
+
+		local eyeColor = Color3.fromRGB(110, 245, 140)
+		eye(-0.38, 2.42, -0.87, 0.26, 0.16, eyeColor)
+		eye(0.38, 2.42, -0.87, 0.26, 0.16, eyeColor)
 	else
 		local skin = Color3.fromRGB(112, 134, 96)
 		local skinDark = Color3.fromRGB(88, 108, 76)
@@ -2146,7 +2307,7 @@ local function attachBossBar(zombie)
 	gui.Size = UDim2.fromOffset(300, 58)
 	gui.StudsOffset = Vector3.new(0, 6.2, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 700
+	gui.MaxDistance = zombie.variant == "doctor" and 48 or 700
 	gui.Parent = zombie.torso
 
 	local name = Instance.new("TextLabel")
@@ -2204,6 +2365,7 @@ end
 
 local spawnZombieAt
 local bloaterBurst
+local onDoctorKilled
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -2231,7 +2393,15 @@ local function killZombie(zombie, player)
 	end
 
 	if zombie.isBoss then
-		announce(zombie.bossName .. " HAS FALLEN!")
+		if zombie.variant == "doctor" and onDoctorKilled then
+			onDoctorKilled(zombie, player)
+		else
+			announce(zombie.bossName .. " HAS FALLEN!")
+		end
+		return
+	end
+
+	if zombie.kind == "bunker" then
 		return
 	end
 
@@ -2278,7 +2448,7 @@ end
 spawnZombieAt = function(position, kind, building, variant)
 	variant = variant or "normal"
 	local bossInfo = BOSS_INFO[variant]
-	if not bossInfo and countAliveZombies() >= CONFIG.hordeSafetyLimit then
+	if not bossInfo and kind ~= "bunker" and countAliveZombies() >= CONFIG.hordeSafetyLimit then
 		return nil
 	end
 	local interior = kind == "interior"
@@ -2345,6 +2515,9 @@ spawnZombieAt = function(position, kind, building, variant)
 		baseY = interior and 3.1 or 2.8
 	else
 		baseY = interior and 2.9 or 2.6
+	end
+	if kind == "bunker" then
+		baseY += BUNKER.floorY
 	end
 	model.Parent = workspace
 	model:PivotTo(CFrame.new(position.X, baseY, position.Z))
@@ -2580,6 +2753,213 @@ local function spawnBoss(variant)
 		announce(info.name .. " HAS ARRIVED AT THE FORT GATE")
 	end
 	return boss
+end
+
+----------------------------------------------------------------
+-- BUNKER + THE DOCTOR
+----------------------------------------------------------------
+local function isInBunker(position)
+	return position.Y < -40
+		and math.abs(position.X - BUNKER.cx) <= BUNKER.halfX + 2
+		and math.abs(position.Z - BUNKER.cz) <= BUNKER.halfZ + 2
+end
+
+local function getBunkerPlayers()
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and humanoid.Health > 0 and root and isInBunker(root.Position) then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function countBunkerMinions()
+	local count = 0
+	for _, zombie in ipairs(State.zombies) do
+		if not zombie.dead and zombie.kind == "bunker" and zombie.variant ~= "doctor" then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function randomBunkerSpawnPoint(playersIn, doctor)
+	local doctorPosition = doctor.model:GetPivot().Position
+	for _ = 1, 16 do
+		local point = Vector3.new(
+			math.random(BUNKER.minX + 3, BUNKER.maxX - 3),
+			0,
+			math.random(-276, -246)
+		)
+		local clear = true
+		for _, player in ipairs(playersIn) do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and (Vector3.new(root.Position.X, 0, root.Position.Z) - point).Magnitude < 9 then
+				clear = false
+				break
+			end
+		end
+		if clear and (Vector3.new(doctorPosition.X, 0, doctorPosition.Z) - point).Magnitude > 5 then
+			return point
+		end
+	end
+	return Vector3.new(doctorPosition.X + math.random(-8, 8), 0, doctorPosition.Z + 8)
+end
+
+local function spawnBunkerMinion(variant, position)
+	local minion = spawnZombieAt(position, "bunker", nil, variant)
+	if minion then
+		minion.summoned = true
+		popEffect(minion.model:GetPivot().Position)
+	end
+	return minion
+end
+
+local function blindBunkerPlayers(doctor)
+	local playersIn = getBunkerPlayers()
+	if #playersIn == 0 then
+		return
+	end
+	local position = doctor.model:GetPivot().Position + Vector3.new(0, 3.2, 0)
+	local flash = newPart({
+		Name = "DoctorFlash",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2.5, 2.5, 2.5),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(240, 250, 255),
+		Material = Enum.Material.Neon,
+		Transparency = 0.08,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	local light = Instance.new("PointLight")
+	light.Brightness = 7
+	light.Range = 45
+	light.Color = Color3.fromRGB(235, 245, 255)
+	light.Parent = flash
+	TweenService:Create(flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+		Size = Vector3.new(28, 28, 28),
+		Transparency = 1,
+	}):Play()
+	task.delay(0.5, function()
+		flash:Destroy()
+	end)
+	for _, player in ipairs(playersIn) do
+		blindPlayer(player, BUNKER.blindDuration)
+	end
+end
+
+local function updateDoctorAbilities(doctor, now)
+	if not doctor.bunkerInit then
+		doctor.bunkerInit = true
+		doctor.nextBlind = now + BUNKER.firstBlind
+		doctor.nextSummon = now + BUNKER.firstSummon
+	end
+
+	if now >= (doctor.nextSummon or 0) then
+		doctor.nextSummon = now + BUNKER.summonInterval
+		local playersIn = getBunkerPlayers()
+		if #playersIn > 0 and countBunkerMinions() < BUNKER.maxMinions then
+			local variant = math.random() < 0.5 and "runner" or "brute"
+			local minion = spawnBunkerMinion(variant, randomBunkerSpawnPoint(playersIn, doctor))
+			if minion then
+				for _, player in ipairs(playersIn) do
+					notify(player, "THE DOCTOR SUMMONS A MUTANT!")
+				end
+			end
+		end
+	end
+
+	if now >= (doctor.nextBlind or 0) then
+		local playersIn = getBunkerPlayers()
+		if #playersIn > 0 then
+			doctor.nextBlind = now + BUNKER.blindInterval
+			blindBunkerPlayers(doctor)
+		else
+			doctor.nextBlind = now + 2
+		end
+	end
+end
+
+local function startBunkerEncounter(now)
+	local bunker = State.bunker
+	if bunker.active then
+		return
+	end
+	local doctor = spawnZombieAt(BUNKER.doctorSpawn, "bunker", nil, "doctor")
+	if not doctor then
+		return
+	end
+	doctor.isDoctor = true
+	bunker.active = true
+	bunker.doctor = doctor
+	bunker.lastPlayerSeen = now
+	popEffect(doctor.model:GetPivot().Position)
+	for _, player in ipairs(getBunkerPlayers()) do
+		showMessage(player, "THE DOCTOR WILL SEE YOU NOW", 3.5)
+	end
+end
+
+local function stopBunkerEncounter(cooldown)
+	local bunker = State.bunker
+	bunker.active = false
+	bunker.doctor = nil
+	bunker.cooldownUntil = os.clock() + (cooldown or 5)
+	for index = #State.zombies, 1, -1 do
+		local zombie = State.zombies[index]
+		if not zombie.dead and zombie.kind == "bunker" then
+			zombie.dead = true
+			State.zombieByModel[zombie.model] = nil
+			zombie.model:Destroy()
+			table.remove(State.zombies, index)
+		end
+	end
+end
+
+local function updateBunkerEncounter(now)
+	local bunker = State.bunker
+	local playersIn = getBunkerPlayers()
+	local count = #playersIn
+	if count > 0 then
+		bunker.lastPlayerSeen = now
+	end
+	if not bunker.active then
+		if count > 0 and now >= (bunker.cooldownUntil or 0) then
+			startBunkerEncounter(now)
+		end
+		return
+	end
+	if not bunker.doctor or bunker.doctor.dead then
+		bunker.active = false
+		bunker.doctor = nil
+		return
+	end
+	if count == 0 and now - (bunker.lastPlayerSeen or 0) > 4 then
+		stopBunkerEncounter(5)
+	end
+end
+
+onDoctorKilled = function(doctor, killer)
+	local bunker = State.bunker
+	bunker.active = false
+	bunker.doctor = nil
+	bunker.cooldownUntil = os.clock() + BUNKER.respawnDelay
+	announce("THE DOCTOR HAS BEEN DEFEATED!")
+	for index = #State.zombies, 1, -1 do
+		local zombie = State.zombies[index]
+		if not zombie.dead and zombie.kind == "bunker" and zombie.variant ~= "doctor" then
+			killZombie(zombie, killer)
+		end
+	end
+	if killer and killer.Parent then
+		notify(killer, "BUNKER CLEARED - THE DOCTOR DROPPED " .. (doctor.coinValue or 1000) .. " COINS")
+	end
 end
 
 local function createPoisonPool(position)
@@ -5336,6 +5716,228 @@ local function buildLobby()
 end
 
 ----------------------------------------------------------------
+-- BUNKER ELEVATORS + BUILD
+----------------------------------------------------------------
+local function teleportPlayerTo(player, position, lookAt, forceFieldSeconds)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 then
+		notify(player, "YOU CAN'T USE THE ELEVATOR RIGHT NOW")
+		return false
+	end
+	character:PivotTo(CFrame.lookAt(position, lookAt))
+	if forceFieldSeconds and forceFieldSeconds > 0 then
+		local forceField = Instance.new("ForceField")
+		forceField.Parent = character
+		task.delay(forceFieldSeconds, function()
+			if forceField.Parent then
+				forceField:Destroy()
+			end
+		end)
+	end
+	return true
+end
+
+local function enterBunker(player)
+	if not teleportPlayerTo(player, BUNKER.arrival, BUNKER.arrival + Vector3.new(0, 0, -6), 2) then
+		return
+	end
+	clearBlind(player)
+	notify(player, "BUNKER B7 - THE DOCTOR IS WAITING")
+end
+
+local function exitBunker(player)
+	if not teleportPlayerTo(player, BUNKER.hospitalExit, BUNKER.hospitalExit + Vector3.new(0, 0, 6), 1.5) then
+		return
+	end
+	clearBlind(player)
+	notify(player, "BACK IN MERCY HOSPITAL")
+end
+
+local function buildBunker()
+	local cx, cz = BUNKER.cx, BUNKER.cz
+	local floorY = BUNKER.floorY
+	local halfX, halfZ = BUNKER.halfX, BUNKER.halfZ
+
+	local function part(name, size, cframe, color, material, opts)
+		opts = opts or {}
+		return newPart({
+			Name = name,
+			Size = size,
+			CFrame = cframe,
+			Color = color,
+			Material = material,
+			CanCollide = opts.collide == true,
+			CanQuery = opts.query == true,
+			CastShadow = opts.shadow == true,
+			Transparency = opts.transparency or 0,
+			Shape = opts.shape or Enum.PartType.Block,
+		}, workspace)
+	end
+
+	local function cylinder(name, height, diameter, position, color, material, opts)
+		opts = opts or {}
+		return part(
+			name,
+			Vector3.new(height, diameter, diameter),
+			CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+			color,
+			material,
+			opts
+		)
+	end
+
+	local function bunkerSign(text, position, width, color)
+		local board = part("BunkerSignBoard", Vector3.new(width, 1.6, 0.3), CFrame.new(position), Color3.fromRGB(16, 26, 30), Enum.Material.Metal)
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.fromOffset(width * 34, 62)
+		billboard.AlwaysOnTop = false
+		billboard.MaxDistance = 95
+		billboard.Parent = board
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = color or Color3.fromRGB(120, 255, 220)
+		label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		label.TextStrokeTransparency = 0.3
+		label.Text = text
+		label.Parent = billboard
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 28
+		limit.Parent = label
+	end
+
+	-- Shell: floor, ceiling and four walls.
+	part("BunkerFloor", Vector3.new(halfX * 2, 2, halfZ * 2), CFrame.new(cx, floorY - 1, cz), Color3.fromRGB(148, 158, 166), Enum.Material.Concrete, { collide = true, query = true })
+	part("BunkerCeiling", Vector3.new(halfX * 2 + 2, 1.5, halfZ * 2 + 2), CFrame.new(cx, floorY + 15.25, cz), Color3.fromRGB(92, 102, 110), Enum.Material.Concrete, { collide = true, query = true })
+	part("BunkerWallN", Vector3.new(halfX * 2 + 2, 16, 1.5), CFrame.new(cx, floorY + 8, cz + halfZ), Color3.fromRGB(72, 88, 102), Enum.Material.Metal, { collide = true, query = true })
+	part("BunkerWallS", Vector3.new(halfX * 2 + 2, 16, 1.5), CFrame.new(cx, floorY + 8, cz - halfZ), Color3.fromRGB(72, 88, 102), Enum.Material.Metal, { collide = true, query = true })
+	part("BunkerWallW", Vector3.new(1.5, 16, halfZ * 2), CFrame.new(cx - halfX, floorY + 8, cz), Color3.fromRGB(72, 88, 102), Enum.Material.Metal, { collide = true, query = true })
+	part("BunkerWallE", Vector3.new(1.5, 16, halfZ * 2), CFrame.new(cx + halfX, floorY + 8, cz), Color3.fromRGB(72, 88, 102), Enum.Material.Metal, { collide = true, query = true })
+
+	-- Baseboards and upper bands around the walls.
+	local teal = Color3.fromRGB(54, 112, 120)
+	local tealDark = Color3.fromRGB(46, 84, 94)
+	local innerN = cz + halfZ - 0.75 - 0.1
+	local innerS = cz - halfZ + 0.75 + 0.1
+	local innerW = cx - halfX + 0.75 + 0.1
+	local innerE = cx + halfX - 0.75 - 0.1
+	for _, height in ipairs({ 0.95, 4.5 }) do
+		part("BunkerBandN", Vector3.new(halfX * 2 - 3, 0.28, 0.16), CFrame.new(cx, floorY + height, innerN), teal, Enum.Material.Metal)
+		part("BunkerBandS", Vector3.new(halfX * 2 - 3, 0.28, 0.16), CFrame.new(cx, floorY + height, innerS), teal, Enum.Material.Metal)
+		part("BunkerBandW", Vector3.new(0.16, 0.28, halfZ * 2 - 3), CFrame.new(innerW, floorY + height, cz), teal, Enum.Material.Metal)
+		part("BunkerBandE", Vector3.new(0.16, 0.28, halfZ * 2 - 3), CFrame.new(innerE, floorY + height, cz), teal, Enum.Material.Metal)
+	end
+	part("BunkerBaseN", Vector3.new(halfX * 2 - 3, 0.7, 0.1), CFrame.new(cx, floorY + 0.35, innerN), tealDark, Enum.Material.Metal)
+	part("BunkerBaseS", Vector3.new(halfX * 2 - 3, 0.7, 0.1), CFrame.new(cx, floorY + 0.35, innerS), tealDark, Enum.Material.Metal)
+	part("BunkerBaseW", Vector3.new(0.1, 0.7, halfZ * 2 - 3), CFrame.new(innerW, floorY + 0.35, cz), tealDark, Enum.Material.Metal)
+	part("BunkerBaseE", Vector3.new(0.1, 0.7, halfZ * 2 - 3), CFrame.new(innerE, floorY + 0.35, cz), tealDark, Enum.Material.Metal)
+
+	-- Floor guides, Doctor bay and hazard line.
+	local guideColor = Color3.fromRGB(38, 112, 116)
+	part("BunkerGuideC", Vector3.new(1.3, 0.06, 36), CFrame.new(cx, floorY + 0.03, cz - 2), guideColor, Enum.Material.SmoothPlastic)
+	part("BunkerGuideW", Vector3.new(0.5, 0.06, 36), CFrame.new(cx - 10, floorY + 0.03, cz - 2), guideColor, Enum.Material.SmoothPlastic)
+	part("BunkerGuideE", Vector3.new(0.5, 0.06, 36), CFrame.new(cx + 10, floorY + 0.03, cz - 2), guideColor, Enum.Material.SmoothPlastic)
+	part("DoctorBayFloor", Vector3.new(18, 0.05, 12), CFrame.new(cx, floorY + 0.025, -268), Color3.fromRGB(28, 62, 64), Enum.Material.SmoothPlastic)
+	local bayGlow = Color3.fromRGB(70, 224, 162)
+	for _, z in ipairs({ -274.15, -261.85 }) do
+		part("DoctorBayEdge", Vector3.new(18.5, 0.08, 0.3), CFrame.new(cx, floorY + 0.06, z), bayGlow, Enum.Material.Neon, { transparency = 0.15 })
+	end
+	for _, x in ipairs({ -9.1, 9.1 }) do
+		part("DoctorBayEdgeSide", Vector3.new(0.3, 0.08, 12.2), CFrame.new(cx + x, floorY + 0.06, -268), bayGlow, Enum.Material.Neon, { transparency = 0.15 })
+	end
+	part("BunkerHazardLine", Vector3.new(46, 0.06, 0.55), CFrame.new(cx, floorY + 0.035, -254.5), Color3.fromRGB(216, 186, 62), Enum.Material.SmoothPlastic)
+
+	-- Pillars with teal light strips.
+	for _, px in ipairs({ -18, 18 }) do
+		for _, pz in ipairs({ -250, -260, -270 }) do
+			part("BunkerPillar", Vector3.new(2, 14.5, 2), CFrame.new(px, floorY + 7.25, pz), Color3.fromRGB(96, 110, 122), Enum.Material.Concrete, { collide = true, query = true })
+			part("PillarLight", Vector3.new(0.12, 9.5, 0.32), CFrame.new(px - (px > 0 and 1.04 or -1.04), floorY + 7.3, pz), Color3.fromRGB(90, 205, 225), Enum.Material.Neon, { transparency = 0.15 })
+		end
+	end
+
+	-- Ceiling lights.
+	for _, lz in ipairs({ -246, -257, -268, -278 }) do
+		local strip = part("BunkerLightStrip", Vector3.new(36, 0.14, 1.0), CFrame.new(cx, floorY + 14.42, lz), Color3.fromRGB(214, 238, 255), Enum.Material.Neon)
+		local light = Instance.new("PointLight")
+		light.Brightness = 1.7
+		light.Range = 46
+		light.Color = Color3.fromRGB(196, 226, 255)
+		light.Parent = strip
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		part("BunkerWallGlow", Vector3.new(0.14, 0.26, 40), CFrame.new(cx + side * (halfX - 1.2), floorY + 13.6, cz), Color3.fromRGB(70, 200, 220), Enum.Material.Neon, { transparency = 0.15 })
+	end
+
+	-- Specimen tanks along both side walls.
+	local zList = { -246, -252, -258, -264, -270, -276 }
+	for sideIndex, side in ipairs({ -1, 1 }) do
+		for tankIndex, tz in ipairs(zList) do
+			local tx = cx + side * (halfX - 2.7)
+			part("TankBase", Vector3.new(1.9, 0.8, 1.9), CFrame.new(tx, floorY + 0.4, tz), Color3.fromRGB(44, 52, 60), Enum.Material.Metal)
+			cylinder("TankGlass", 3.8, 1.6, Vector3.new(tx, floorY + 2.7, tz), Color3.fromRGB(104, 182, 192), Enum.Material.Glass, { transparency = 0.35 })
+			local fluidColor = (tankIndex + sideIndex) % 2 == 0 and Color3.fromRGB(72, 220, 132) or Color3.fromRGB(86, 190, 236)
+			cylinder("TankFluid", 3.0, 1.0, Vector3.new(tx, floorY + 2.35, tz), fluidColor, Enum.Material.Neon, { transparency = 0.22 })
+			part("TankSpecimen", Vector3.new(0.6, 0.6, 0.6), CFrame.new(tx, floorY + 2.9, tz), Color3.fromRGB(30, 48, 44), Enum.Material.Slate, { shape = Enum.PartType.Ball })
+			cylinder("TankCap", 0.45, 1.8, Vector3.new(tx, floorY + 4.82, tz), Color3.fromRGB(60, 70, 80), Enum.Material.Metal)
+		end
+	end
+
+	-- Lab tables with monitors and vials against the south wall.
+	for _, tx in ipairs({ -12, 12 }) do
+		part("LabTableBase", Vector3.new(6.4, 1.0, 2.0), CFrame.new(tx, floorY + 0.5, -279.2), Color3.fromRGB(52, 62, 70), Enum.Material.Metal, { collide = true, query = true })
+		part("LabTableTop", Vector3.new(7.0, 0.3, 2.6), CFrame.new(tx, floorY + 1.15, -279.2), Color3.fromRGB(142, 152, 160), Enum.Material.Metal, { collide = true, query = true })
+		part("LabMonitor", Vector3.new(1.7, 1.15, 0.22), CFrame.new(tx + 1.4, floorY + 1.9, -279.8), Color3.fromRGB(26, 30, 36), Enum.Material.SmoothPlastic)
+		part("LabScreen", Vector3.new(1.35, 0.8, 0.06), CFrame.new(tx + 1.4, floorY + 1.9, -279.66), Color3.fromRGB(86, 224, 164), Enum.Material.Neon)
+		cylinder("LabVial1", 0.6, 0.28, Vector3.new(tx - 1.8, floorY + 1.6, -279.1), Color3.fromRGB(110, 240, 140), Enum.Material.Neon, { transparency = 0.2 })
+		cylinder("LabVial2", 0.45, 0.24, Vector3.new(tx - 1.1, floorY + 1.52, -279.0), Color3.fromRGB(120, 200, 245), Enum.Material.Neon, { transparency = 0.2 })
+		cylinder("LabVial3", 0.5, 0.24, Vector3.new(tx - 2.4, floorY + 1.55, -279.3), Color3.fromRGB(110, 240, 140), Enum.Material.Neon, { transparency = 0.2 })
+	end
+
+	-- Spills.
+	local spills = {
+		{ Vector3.new(-8, 0, -261.5), Vector3.new(5, 0.05, 3), Color3.fromRGB(84, 16, 16) },
+		{ Vector3.new(9.5, 0, -271), Vector3.new(4, 0.05, 4), Color3.fromRGB(52, 124, 62) },
+		{ Vector3.new(-10, 0, -272.5), Vector3.new(4.5, 0.05, 2.6), Color3.fromRGB(84, 16, 16) },
+		{ Vector3.new(11.5, 0, -258), Vector3.new(3.4, 0.05, 3), Color3.fromRGB(52, 124, 62) },
+	}
+	for _, spill in ipairs(spills) do
+		part("BunkerSpill", spill[2], CFrame.new(spill[1].X, floorY + 0.035, spill[1].Z), spill[3], Enum.Material.SmoothPlastic, { transparency = 0.1 })
+	end
+
+	-- Entry door frame on the north wall (behind the up-pad).
+	part("BunkerDoorPanel", Vector3.new(4.2, 6.0, 0.12), CFrame.new(-6, floorY + 3.0, innerN - 0.02), Color3.fromRGB(38, 58, 68), Enum.Material.DiamondPlate)
+	local doorGlow = Color3.fromRGB(84, 224, 240)
+	part("BunkerDoorL", Vector3.new(0.22, 6.2, 0.12), CFrame.new(-8.2, floorY + 3.1, innerN - 0.12), doorGlow, Enum.Material.Neon, { transparency = 0.1 })
+	part("BunkerDoorR", Vector3.new(0.22, 6.2, 0.12), CFrame.new(-3.8, floorY + 3.1, innerN - 0.12), doorGlow, Enum.Material.Neon, { transparency = 0.1 })
+	part("BunkerDoorTop", Vector3.new(4.6, 0.22, 0.12), CFrame.new(-6, floorY + 6.2, innerN - 0.12), doorGlow, Enum.Material.Neon, { transparency = 0.1 })
+
+	bunkerSign("B7 RESEARCH BUNKER", Vector3.new(cx, floorY + 12.1, innerN - 0.35), 26, Color3.fromRGB(120, 255, 230))
+	bunkerSign("THE DOCTOR WILL SEE YOU NOW", Vector3.new(cx, floorY + 9.3, innerS + 0.35), 22, Color3.fromRGB(255, 130, 150))
+
+	-- Elevator pads: one in the hospital (built here so both pads share the callbacks) and one in the bunker.
+	local downPad = makePad(Vector3.new(0, 0.6, -242.6), Color3.fromRGB(80, 210, 200), enterBunker)
+	downPad.title.Text = "BUNKER ELEVATOR"
+	downPad.price.Text = "FREE"
+	downPad.blurb.Text = "Descend to the lab under the hospital"
+
+	local upPad = makePad(Vector3.new(-6, floorY + 0.3, -243.0), Color3.fromRGB(80, 200, 140), exitBunker)
+	upPad.title.Text = "ELEVATOR UP"
+	upPad.price.Text = "FREE"
+	upPad.blurb.Text = "Back to Mercy Hospital"
+
+	-- Keep the elevator signs from showing through the floor between levels.
+	for _, padInfo in ipairs({ downPad, upPad }) do
+		local sign = padInfo.pad:FindFirstChild("Sign")
+		if sign then
+			sign.MaxDistance = 55
+		end
+	end
+end
+
+----------------------------------------------------------------
 -- MAP
 ----------------------------------------------------------------
 local function buildWorld()
@@ -6255,6 +6857,7 @@ end
 
 local function onCharacterAdded(player, character)
 	applyCameraFor(player)
+	clearBlind(player)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
@@ -7318,6 +7921,7 @@ end
 ----------------------------------------------------------------
 buildWorld()
 buildLobby()
+buildBunker()
 startDayNight()
 startTeamMessaging()
 
@@ -7463,6 +8067,8 @@ task.spawn(startSurvival)
 RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
 
+	updateBunkerEncounter(now)
+
 	if State.spinDisplay then
 		local display = State.spinDisplay
 		display.model:PivotTo(CFrame.new(display.position) * CFrame.Angles(0, now * 1.6, 0))
@@ -7481,7 +8087,7 @@ RunService.Heartbeat:Connect(function(delta)
 			local bestDistance = nil
 			local range = turretRange()
 			for _, zombie in ipairs(State.zombies) do
-				if not zombie.dead and zombie.kind ~= "interior" then
+				if not zombie.dead and zombie.kind ~= "interior" and zombie.kind ~= "bunker" then
 					local zombiePosition = zombie.model:GetPivot().Position
 					local distance = (zombiePosition - turret.headPosition).Magnitude
 					if distance < range and (not bestDistance or distance < bestDistance) then
@@ -7546,15 +8152,19 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local targetPlayer = nil
 		local targetDistance = nil
-		local aggroRange = zombie.isBoss and 200
-			or (zombie.kind == "interior" and 30 or CONFIG.zombieAggroRange)
+		local inBunker = zombie.kind == "bunker"
+		local aggroRange = zombie.isBoss and (inBunker and 90 or 200)
+			or (zombie.kind == "interior" and 30 or (inBunker and 60 or CONFIG.zombieAggroRange))
 		for _, player in ipairs(Players:GetPlayers()) do
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if humanoid and humanoid.Health > 0 and root then
-				local hidden = zombie.kind ~= "interior"
+				local hidden = zombie.kind == "ambient"
 					and ((State.wallAlive and insideBase(root.Position)) or insideBuilding(root.Position))
+				if inBunker and not isInBunker(root.Position) then
+					hidden = true
+				end
 				if not hidden then
 					local distance = (root.Position - position).Magnitude
 					if distance < aggroRange and (not targetDistance or distance < targetDistance) then
@@ -7584,6 +8194,17 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 			targetPoint = zombie.wanderTarget
 			targetKind = "wander"
+		elseif inBunker then
+			if not zombie.wanderTarget or now >= zombie.wanderAt then
+				zombie.wanderTarget = Vector3.new(
+					randRange(BUNKER.minX, BUNKER.maxX),
+					zombie.baseY,
+					randRange(BUNKER.minZ, BUNKER.maxZ)
+				)
+				zombie.wanderAt = now + math.random(3, 7)
+			end
+			targetPoint = zombie.wanderTarget
+			targetKind = "wander"
 		else
 			local point, structureDistance, kind, wire = nearestStructure(position)
 			if point and structureDistance < 95 then
@@ -7607,6 +8228,10 @@ RunService.Heartbeat:Connect(function(delta)
 			firePoisonBall(zombie, targetPlayer)
 		end
 
+		if zombie.variant == "doctor" then
+			updateDoctorAbilities(zombie, now)
+		end
+
 		local flat = Vector3.new(targetPoint.X - position.X, 0, targetPoint.Z - position.Z)
 		local distance = flat.Magnitude
 
@@ -7620,7 +8245,7 @@ RunService.Heartbeat:Connect(function(delta)
 				zombie.lastAttack = now
 				damageWall(zombie.structureDamage or CONFIG.zombieWallDamage)
 			end
-		elseif targetKind == "player" and distance < 5 then
+		elseif targetKind == "player" and distance < (zombie.variant == "doctor" and 6.8 or 5) then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
 				local targetCharacter = targetPlayer.Character
@@ -7656,6 +8281,14 @@ RunService.Heartbeat:Connect(function(delta)
 				local newX = math.clamp(position.X + direction.X * step, b.innerMinX + 0.8, b.innerMaxX - 0.8)
 				local newZ = math.clamp(position.Z + direction.Z * step, b.innerMinZ + 0.8, b.innerMaxZ - 0.8)
 				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.1
+				zombie.model:PivotTo(CFrame.lookAt(
+					Vector3.new(newX, zombie.baseY + bob, newZ),
+					Vector3.new(newX, zombie.baseY + bob, newZ) + direction
+				))
+			elseif inBunker then
+				local newX = math.clamp(position.X + direction.X * step, BUNKER.minX - 1.5, BUNKER.maxX + 1.5)
+				local newZ = math.clamp(position.Z + direction.Z * step, BUNKER.minZ - 1.5, BUNKER.maxZ + 1.5)
+				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
 				zombie.model:PivotTo(CFrame.lookAt(
 					Vector3.new(newX, zombie.baseY + bob, newZ),
 					Vector3.new(newX, zombie.baseY + bob, newZ) + direction

@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -112,6 +112,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - **14 mutants guard the interior** instead of normal zombies.
 - Loot: **5 medkits**, a flashlight, a **free SMG rack**, and a **100-coin cash stash**.
 - Beds, an operating table, blood stains and flickering ward lights set the scene.
+- **Bunker elevator:** the **BUNKER ELEVATOR** pad sits just inside the front doors — it leads down to **B7 Research Bunker** and **The Doctor** (next section).
 - The horde is a mix of the two mutant types below. Kills are replaced on the same 10-second timer as other buildings, and a new visit spawns a fresh horde.
 - A few **ambient mutants also roam outside the hospital**, so the approach isn't safe either.
 
@@ -125,6 +126,34 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 - The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
 - The runner (12.8) outruns every common zombie except the **night Stalker (13.2)** and is hard to outrun in a straight line; use doors and corners. Bosses are faster still.
 - Normal buildings do **not** spawn mutants — only the hospital and its surroundings.
+
+## B7 Research Bunker — The Doctor
+
+A sealed underground lab directly beneath Mercy Hospital. The **BUNKER ELEVATOR** pad is just inside the hospital's front doors.
+
+- Click **BUNKER ELEVATOR** to drop into the bunker. You arrive with a **2-second forcefield**.
+- The **ELEVATOR UP** pad by the bunker's entrance teleports you back into the hospital.
+- The bunker is a 54×44 arena with pillars, glowing specimen tanks, lab tables, blood spills and cold ceiling lights — it stays lit even during the night.
+- **Entering starts the boss fight.** If every player leaves the bunker (or dies), the fight resets after 4 seconds: the Doctor and his summoned mutants despawn, and the fight starts fresh next time.
+
+### The Doctor
+
+| Stat | Value |
+|---|---|
+| HP | **3,000** |
+| Speed | 8.5 |
+| Melee | **30** damage (long syringe reach ~6.8 studs) |
+| Coins | **1,000** |
+| Respawn | 90 seconds after defeat |
+
+The Doctor is a huge lab-coat figure with a head mirror, surgical mask, glowing green eyes and a giant glowing syringe.
+
+- **Blinding Flash:** about **6 seconds** into the fight (then every **14 seconds**) he flashes the whole bunker. Every player inside gets a white screen reading **BLINDED BY THE DOCTOR!** for about **2.8 seconds** — the HUD and world are covered, so back up or keep firing where he was.
+- **Summon Mutants:** about **2.5 seconds** in (then every **11 seconds**) he spawns a **3-Leg Runner** or **4-Arm Brute** at a random spot away from players, up to **4 alive at once**. They use their normal stats and coin drops.
+- **Defeat:** the killer gets **1,000 coins**, and every summoned mutant still alive collapses and pays its coins to the killer too. The kill is announced server-wide.
+- **Respawn:** he comes back **90 seconds** after being defeated, so the bunker can be farmed.
+- He has a health bar above his head that only renders for players inside the bunker.
+- Blindness only affects players inside the bunker; players on the surface or in the lobby are unaffected.
 
 ## The zombies
 
@@ -208,6 +237,8 @@ Kills are counted **server-wide**: solo they are your kills, with teammates in t
 - A boss does **not** spawn a replacement and cannot turn into a crawler when it dies. It just drops its coins and announces its defeat.
 - After 500, the **Mutant Colossus returns every +200 kills** (700, 900, 1,100, ...) so long runs keep escalating.
 - Kill counts reset when the server shuts down; they are not saved.
+
+**Bunker boss:** **The Doctor** waits in the B7 Research Bunker under Mercy Hospital. He is not tied to the kill milestones — see the bunker section above for his stats, blinding flash and mutant summons.
 
 ## The fort
 
@@ -345,6 +376,7 @@ The **TEAM** panel sits on the top-right of the screen.
 | Stalker kill | +22 |
 | 3-Leg Runner kill | +15 |
 | 4-Arm Brute kill | +30 |
+| **The Doctor** (bunker boss) | **+1,000** (summoned mutants pay their normal 15 / 30 too) |
 | Turret kill | same reward to the turret builder |
 | Wire kill | same reward to the wire owner |
 | Cash stash | 45–100, once per player |
@@ -408,6 +440,8 @@ Two live top-5 boards sit on the left side of the screen:
 19. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
 20. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
 21. **Team up.** The player who sends the request is the leader; the member follows them into their server automatically.
+22. **Take the BUNKER ELEVATOR inside Mercy Hospital.** It drops you into B7 Research Bunker to fight **The Doctor** — bring a Minigun, Shotgun or Railgun.
+23. **When The Doctor blinds you, keep moving.** The white flash lasts ~2.8 seconds and covers the HUD — back away from where he was and keep firing until it fades.
 
 ## Tuning the game
 
@@ -422,7 +456,10 @@ Content and numbers live at the top of
 - `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot.
 - `buildBuilding()` — wall/floor material styles, foundation, door frames, windows, shutters, porch lamps, roofs and chimneys.
 - `spawnZombieAt()` — normal/brute/runner/bloater/stalker stats and coin values.
-- `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops.
+- `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops (includes `doctor`).
+- `BUNKER` — bunker bounds, Doctor spawn point, respawn delay, blind/summon timings and max minions.
+- `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
+- `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
 
 Change a number, rebuild, press Play.
 
@@ -452,6 +489,7 @@ rojo serve
 
 ## Roadmap
 
+- [x] B7 Research Bunker under Mercy Hospital with **The Doctor** (blinding flash + mutant summons)
 - [ ] Sound: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
 - [ ] Save boss kill counts and carried guns between sessions
 - [ ] More mutants: armored juggernaut, hive mother
