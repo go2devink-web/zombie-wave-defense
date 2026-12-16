@@ -1024,4 +1024,36 @@ Added two live top-5 leaderboards and a native survival stat.
   globals. Needs Studio playtest: kill the Mech, confirm the announcement
   names the killer, gun turns dark corroded with red-orange glow, HUD says
   SKIN: MECH CORE, the skin is not offered by the spin, it stays after
-  respawn/rejoin, and a second Mech kill re-equips it.
+  respawn/rejoin, and a second Mech kill re-equips it.\n
+## 2026-12-16 - Mech reward goes to the top-damage player (v30)
+
+- The MECH CORE skin + 5,000-coin boss reward (10,000 in a Blood Moon)
+  now go to the player who dealt the **most damage** to the Zombie Mech,
+  not necessarily whoever landed the final hit.
+- Tracking: `spawnZombieAt()` gives only the `mech` variant a
+  `damageBy = {}` table. `damageZombie()` adds each credited player's
+  real damage (capped at the HP left before the hit, so overkill past 0 HP
+  is not counted). All existing damage paths already pass their owner as
+  `player` (bullets/pellets/piercing, explosions, turret owner, wire
+  owner), so no damage-source changes were needed.
+- On the killing hit, `damageZombie()` picks the highest `damageBy` entry
+  whose `Player.Parent` is still set (if the top contributor left the
+  server, the highest remaining contributor wins; exact ties go to the
+  final hitter; if nobody qualifies it falls back to the last hitter) and
+  passes that player to `killZombie()`.
+  That makes the normal boss coin payout, kill credit, `onMechKilled()`
+  skin unlock/auto-equip, floating text, server announcement name and the
+  private message all go to the same top-damage player.
+- The private victory message now also shows `TOP DAMAGE: <n>` so the
+  winner can see why they got the reward. Other zombies/bosses do not
+  track `damageBy` and still credit the last hitter exactly as before.
+- README/WORKLOG updated (defeat/reward bullets, MECH CORE exclusivity,
+  coins table, tip 27, tuning). Place rebuilt.
+
+**Verification**
+
+- Server + client compile; analyzer clean apart from expected Roblox
+  globals. Needs Studio playtest with 2 players: have player B chip the
+  Mech and player A out-damage them but let B land the last hit; confirm
+  A gets the coins, the skin, the HUD message (`TOP DAMAGE`) and the
+  announcement name, while B gets nothing.

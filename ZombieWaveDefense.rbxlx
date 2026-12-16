@@ -2731,13 +2731,38 @@ local function damageZombie(zombie, amount, player)
 	if zombie.dead then
 		return
 	end
+	if zombie.damageBy and amount > 0 then
+		local dealt = math.min(amount, math.max(0, zombie.hp))
+		if player and dealt > 0 then
+			zombie.damageBy[player] = (zombie.damageBy[player] or 0) + dealt
+		end
+	end
 	zombie.hp -= amount
 	flashZombie(zombie)
 	if zombie.bossBar then
 		updateBossBar(zombie)
 	end
 	if zombie.hp <= 0 then
-		killZombie(zombie, player)
+		-- The Mech's boss reward goes to whoever dealt the most damage to it,
+		-- even if somebody else landed the final hit.
+		local rewardPlayer = player
+		if zombie.damageBy then
+			local bestPlayer = nil
+			local bestDamage = -1
+			for candidate, totalDamage in pairs(zombie.damageBy) do
+				if candidate and candidate.Parent then
+					if totalDamage > bestDamage
+						or (totalDamage == bestDamage and candidate == player) then
+						bestPlayer = candidate
+						bestDamage = totalDamage
+					end
+				end
+			end
+			if bestPlayer then
+				rewardPlayer = bestPlayer
+			end
+		end
+		killZombie(zombie, rewardPlayer)
 	end
 end
 
@@ -2877,6 +2902,8 @@ spawnZombieAt = function(position, kind, building, variant)
 		wanderAt = 0,
 		bobSeed = math.random() * 100,
 		dead = false,
+		-- Only the Zombie Mech tracks damage per player (for its top-damage reward).
+		damageBy = variant == "mech" and {} or nil,
 	}
 	table.insert(State.zombies, zombie)
 	State.zombieByModel[model] = zombie
@@ -3238,16 +3265,22 @@ do
 					coreSkin.labelColor
 				)
 			end
+			local topDamage = mech.damageBy and mech.damageBy[killer] or 0
+			local damageLine = topDamage > 0
+					and ("\nTOP DAMAGE: " .. math.floor(topDamage + 0.5))
+				or ""
 			if firstCore then
 				showMessage(
 					killer,
-					"ZOMBIE MECH DESTROYED - +" .. reward .. " COINS\nMECH CORE SKIN UNLOCKED AND EQUIPPED!",
+					"ZOMBIE MECH DESTROYED - +" .. reward .. " COINS\nMECH CORE SKIN UNLOCKED AND EQUIPPED!"
+						.. damageLine,
 					4.5
 				)
 			else
 				showMessage(
 					killer,
-					"ZOMBIE MECH DESTROYED - +" .. reward .. " COINS\nMECH CORE SKIN RE-EQUIPPED!",
+					"ZOMBIE MECH DESTROYED - +" .. reward .. " COINS\nMECH CORE SKIN RE-EQUIPPED!"
+						.. damageLine,
 					3.5
 				)
 			end

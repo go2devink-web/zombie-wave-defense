@@ -271,8 +271,8 @@ At **1,000 server kills** — and again at **2,000, 3,000, ...** — the **Zombi
 - **Fog closes in:** while the Mech is alive the sky fogs up over 4 seconds — `FogStart 8`, `FogEnd 105–118` depending on day/night/Blood Moon, high haze/density — so he looms as a dark giant in the mist. The fog stays through phase changes and lifts over 4 seconds after he's destroyed.
 - **Screen-top boss bar:** a large bar at the top-centre of the screen reads **ZOMBIE MECH** with his current HP (e.g. `12000 / 12000`) and a draining orange-red fill. It appears when he rises and hides when he dies.
 - **One Mech at a time:** if the next 1,000-kill mark is reached while a Mech is still alive, the new Mech waits and rises as soon as the current one falls.
-- **Defeat:** announces `THE ZOMBIE MECH HAS BEEN DESTROYED - <killer> CLAIMED THE MECH CORE!`, stops the music, lifts the fog, pays the killer **5,000 coins** (10,000 in a Blood Moon), awards the **exclusive MECH CORE skin**, and queues the next Mech at the next 1,000-kill mark.
-- **Special reward — MECH CORE skin:** the player who lands the killing blow permanently unlocks the **MECH CORE** gun skin (dark corroded mech-alloy body with glowing red-orange reactor lights), gets it equipped on the spot, and keeps it forever. It is the only **9th skin** and is **not** in the 500-coin skin spin — the only way to get it is to kill the Zombie Mech. A later kill by the same player re-equips it, and the server-wide kill announcement names the killer who claimed it.
+- **Defeat:** announces `THE ZOMBIE MECH HAS BEEN DESTROYED - <top damage player> CLAIMED THE MECH CORE!`, stops the music, lifts the fog, pays the player who dealt the **most damage to the Mech** (not necessarily the final hit) **5,000 coins** (10,000 in a Blood Moon), awards that player the **exclusive MECH CORE skin**, and queues the next Mech at the next 1,000-kill mark.
+- **Special reward — MECH CORE skin:** the player who deals the most damage to the Mech permanently unlocks the **MECH CORE** gun skin (dark corroded mech-alloy body with glowing red-orange reactor lights), gets it equipped on the spot, and keeps it forever. It is the only **9th skin** and is **not** in the 500-coin skin spin — the only way to get it is to be the top damage dealer on the Zombie Mech. A close race is decided by actual damage dealt (overkill past 0 HP is not counted); exact ties go to the player who landed the final hit, and if the top contributor has left the server, the highest remaining contributor gets it. A later kill by the same player re-equips it, and the server-wide kill announcement names the player who claimed it.
 
 #### Mech move 1 - Horde Call
 
@@ -360,7 +360,7 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 | **RETURN TO TOWN** | Teleports you back to the fort at full health with a 2-second forcefield |
 
 - **8 spin skins**: Gold, Ice, Lava, Jade, Shadow, Candy, Circuit and Rust. The **SKIN SPIN** only rolls these.
-- **1 exclusive skin — MECH CORE:** dark corroded mech-alloy body with glowing red-orange reactor lights. It is **not** in the skin spin; only the player who kills the **Zombie Mech** unlocks it, and it is automatically equipped when it drops. It works in the locker like any other skin once owned.
+- **1 exclusive skin — MECH CORE:** dark corroded mech-alloy body with glowing red-orange reactor lights. It is **not** in the skin spin; only the player who deals the **most damage** to the **Zombie Mech** unlocks it, and it is automatically equipped when it drops. It works in the locker like any other skin once owned.
 - A skin recolors the gun you're holding and every gun you pick up afterwards. It survives respawns.
 - Skins and your selected skin are **saved** between sessions, including MECH CORE.
 - Once you own all 8 spin skins, the spin pad refuses to charge you and points you at the Zombie Mech for the 9th.
@@ -484,7 +484,7 @@ The **TEAM** panel sits on the top-right of the screen.
 | Stalker kill | +22 |
 | 3-Leg Runner kill | +15 |
 | 4-Arm Brute kill | +30 |
-| **Zombie Mech** (super boss) | **+5,000** (10,000 in a Blood Moon) + exclusive **MECH CORE** skin |
+| **Zombie Mech** (super boss) | **+5,000** (10,000 in a Blood Moon) + exclusive **MECH CORE** skin — both go to the **top-damage player** |
 | **The Doctor** (bunker boss) | **+1,000** (summoned mutants pay their normal 15 / 30 too) |
 | Turret kill | same reward to the turret builder |
 | Wire kill | same reward to the wire owner |
@@ -554,7 +554,7 @@ Two live top-5 boards sit on the left side of the screen:
 24. **Respect red floor shapes.** A red circle or lane under a boss is a wind-up, not decoration — step out of it before it fills.
 25. **Blood Moons are paydays.** Every second night doubles zombies *and* coin payouts — bring your best gun or stay near the fort.
 26. **Chase the gold beam.** A supply drop lands every ~2.5 minutes with 120–240 coins or a free high-tier gun; it expires 90 seconds after landing.
-27. **At 1,000 kills, the fog rolling in and red eyes mean the Zombie Mech has risen.** Watch the top-of-screen bar, bring a Railgun or RPG, and clear its 28-stud red slam circle during the 1.5-second wind-up. The killer gets 5,000 coins plus the exclusive **MECH CORE** gun skin.
+27. **At 1,000 kills, the fog rolling in and red eyes mean the Zombie Mech has risen.** Watch the top-of-screen bar, bring a Railgun or RPG, and clear its 28-stud red slam circle during the 1.5-second wind-up. The player who deals the **most damage** to it (not necessarily the last hit) gets 5,000 coins plus the exclusive **MECH CORE** gun skin.
 28. **When the Mech starts its Horde Call, don't stand next to it.** The orange 32-stud portal bursts after 1.7 seconds with **10 zombies** around him. They don't respawn, so a Flamethrower, Grenade Launcher, RPG or turret line thins them fast.
 29. **When the Mech raises its left hand below 75% HP, get ready to dodge.** Its palm opens into a green tube, 18 red circles blink on the ground, and a stream of green balls lands in those circles and leaves 8-stud poison pools for 6 seconds. Keep running out of the circles — the Mech is stationary while you shoot the tube.
 30. **Below 25% HP the Mech stomps on its own.** It marches very slowly (3.2 speed) for 3 alternating footsteps. An orange 8-stud circle shows exactly where each foot will land — step out before it lands or take 15 damage. Keep moving; don't try to tank the steps.
@@ -583,7 +583,8 @@ Content and numbers live at the top of
 - `SUPPLY_*` constants, `SUPPLY_GUNS`, `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
 - `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig (including the Mech's arm-following hands/cannon and the poison hand pose).
 - `MECH_FOG_BY_PHASE`, `spawnMechBoss()`, `spawnMechHorde()`, `MECH_HORDE_MIX`, `MECH_HORDE_LIMIT`, `MECH_MUSIC_ID`, `onMechKilled()`, `BOSS_SLAMS.mech` — the Zombie Mech's 1,000-kill schedule, fog look, red-eye glow, boss music, horde mix/cap, slam stats and top-bar HP.
-- `SKINS` (the `mech` entry: color, corroded material, `glowColor`, `labelColor`, `exclusive = true`), `styleGunPart()` / `addGunDetailParts()` — the exclusive **MECH CORE** skin look and glow; `buySkinSpin()` skips exclusive skins, while `onMechKilled()` unlocks and equips `mech` for the killer and saves it with `ownedSkins`.
+- `SKINS` (the `mech` entry: color, corroded material, `glowColor`, `labelColor`, `exclusive = true`), `styleGunPart()` / `addGunDetailParts()` — the exclusive **MECH CORE** skin look and glow; `buySkinSpin()` skips exclusive skins, while `onMechKilled()` unlocks and equips `mech` for the reward player and saves it with `ownedSkins`.
+- `damageZombie()` / `spawnZombieAt()` (`damageBy` table, Mech only) — tracks each player's real damage on the Mech; on death the highest remaining contributor is passed to `killZombie()`, so the coins, kill credit and `onMechKilled()` reward go to the top-damage player instead of whoever landed the last hit.
 
 Change a number, rebuild, press Play.
 
