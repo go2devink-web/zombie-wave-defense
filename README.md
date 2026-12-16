@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and free guns, then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -45,10 +45,10 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Abandoned House A** | West | canned food, flashlight, 45-coin stash |
 | **Abandoned House B** | Northwest | medkit, soda, flashlight, 55-coin stash |
 | **Abandoned House C** | North | burger, canned food, 45-coin stash |
-| **Gun Shop** | North | free SMG, Shotgun and Battle Rifle racks, 70-coin stash |
+| **Gun Shop** | North | free Magnum, SMG, Shotgun, Battle Rifle and Sniper racks, 70-coin stash |
 | **Gas Station** | Northwest | sodas, burger, canned food, pumps and canopy |
 | **Church** | West | 2 medkits, flashlight, pews, steeple, graveyard |
-| **Warehouse** | Northeast | free Minigun rack, medkit, 80-coin stash |
+| **Warehouse** | Northeast | free Minigun and Flamethrower racks, medkit, 80-coin stash |
 | **Military Checkpoint** | Far north | **free RPG rack**, medkit, tents and sandbags |
 | **Mercy Hospital** | Far south | **14 mutants**, 5 medkits, flashlight, free SMG, 100 coins |
 
@@ -68,7 +68,7 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 |---|---|
 | **Grocery Store** | 2 burgers, soda, canned food, 60-coin stash |
 | **Pharmacy** | 3 medkits, soda, 50-coin stash |
-| **Hardware Store** | canned food, soda, medkit, 2 flashlights, 55-coin stash |
+| **Hardware Store** | canned food, soda, medkit, 2 flashlights, **free Flamethrower rack**, 55-coin stash |
 | **Liquor Store** | 4 sodas, 45-coin stash |
 | **Clothing Store** | soda, medkit, flashlight, 50-coin stash |
 
@@ -77,12 +77,21 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | Shop | Guns | Extras |
 |---|---|---|
 | **Police Station** | SMG, Battle Rifle | medkit, 70-coin stash |
-| **Hunting Store** | Battle Rifle, Shotgun | 50-coin stash |
-| **Military Surplus** | Shotgun, Minigun | medkit, 60-coin stash |
-| **Black Market** | **RPG** | 80-coin stash |
-| **Pawn Shop** | SMG, Shotgun | 65-coin stash |
+| **Hunting Store** | Battle Rifle, **Sniper**, Shotgun | 50-coin stash |
+| **Military Surplus** | Shotgun, Minigun, **Grenade Launcher** | medkit, 60-coin stash |
+| **Black Market** | **Railgun, RPG** | 80-coin stash |
+| **Pawn Shop** | SMG, **Magnum**, Shotgun | 65-coin stash |
 
-All 15 extra buildings have interiors, windows, awnings or peaked roofs and a big sign over the door. Follow the glowing signs — there are no fixed roads to them.
+All 15 extra buildings have interiors, framed windows, awnings or peaked roofs and a big sign over the door. Follow the glowing signs — there are no fixed roads to them.
+
+### Building styles and textures
+
+Buildings are no longer one flat look. Each type uses real Roblox materials and extra facade parts:
+
+- **Wall materials:** painted wood planks (cabins, farmhouse, hunting store), brick (two-story, shops, police, pawn, diner, houses), concrete (pharmacy, clothing, gun shop, hospital), marble/granite (mansion, church), corrugated metal (trailer, surplus, gas station, warehouse) and diamond plate trim.
+- **Facade details:** concrete/stone foundation skirt, corner trim posts, door frame and lintel, a warm **porch lamp** above every door, **framed windows with mullions**, shutters on houses, striped fabric awnings with valance and posts, roof fascia, rooftop AC units, chimneys, gabled roof ridges and porch railings.
+- **Zombies:** skin, cloth, leather, bone, corroded metal and diamond plate materials, with clothing, wounds, ribs, jaws, teeth, hair, armour plates, spikes and glowing parts instead of plain coloured boxes.
+- **Guns:** every gun is built from multiple parts — slide, barrel, muzzle, grip, trigger guard, magazine, stock, scope and glow lenses.
 
 ## Mercy Hospital (the mutant zone)
 
@@ -102,7 +111,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 | **3-Leg Runner** | three legs, one big yellow eye, pale green | 40–55 | **12.8 (fast)** | 8 | **15** |
 
 - The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
-- The runner moves faster than any **normal** zombie (12.8) and is hard to outrun in a straight line; use doors and corners. Bosses are faster still.
+- The runner (12.8) outruns every common zombie except the **night Stalker (13.2)** and is hard to outrun in a straight line; use doors and corners. Bosses are faster still.
 - Normal buildings do **not** spawn mutants — only the hospital and its surroundings.
 
 ## The zombies
@@ -113,12 +122,14 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 |---|---|---|---|---|---|
 | **Regular** | 34–48 inside / 48–66 outside | 7 inside / 8.5 outside | 9 / 12 | 10 | the standard shambler |
 | **Sprinter** | 38 | 6.5 walk, **11 sprint burst** | 9 | 12 | bursts for 1.8s every ~5s while chasing |
-| **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler corpse** |
+| **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler, non-bloater corpse** |
 | **Spitter** | 60 | 4.5 | 8 melee + poison | 15 | spits poison from up to 65 studs |
+| **Bloater** | 110–130 | 4.0 (slow) | 12 + **death burst** | 25 | swollen toxic belly; **bursts into poison when killed** |
+| **Stalker** | 36–44 | **13.2 (fastest common)** | 14 | 22 | dark hooded hunter; much more common **at night** |
 
-**Spawn mix:** normal buildings roll roughly **70% regular, 15% sprinter, 15% spitter**; ambient zombies use a similar mix. Crawlers are never placed directly — they come from deaths.
+**Spawn mix:** during the day, normal buildings and outside spawns roll roughly **60% regular, 12% sprinter, 12% spitter, 10% bloater, 6% stalker**. At night the mix shifts to **50% regular, 10% sprinter, 8% spitter, 10% bloater and 22% stalker**. Crawlers are never placed directly — they come from deaths.
 
-> Normal zombies top out at the hospital's **3-Leg Runner (12.8 speed)**. The 100 and 300 kill bosses are faster, and the 500-kill boss is the fastest thing in the game.
+> The fastest common zombie is the **night Stalker (13.2 speed)**, just ahead of the hospital's 3-Leg Runner (12.8). The 100 and 300 kill bosses are faster, and the 500-kill boss is the fastest thing in the game.
 
 ### Spitter poison
 
@@ -129,9 +140,23 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 
 ### Crawlers
 
-- When **any non-crawler zombie dies**, there is a **10% chance** a crawler rises from the body.
+- When **any non-crawler, non-bloater zombie dies**, there is a **10% chance** a crawler rises from the body.
 - They are low to the ground, hard to spot, and can appear indoors or outdoors depending on where the zombie died.
 - 20 HP, speed 5.5, 5 damage, 5 coins — easy to finish if you see them.
+
+### Bloaters (toxic exploders)
+
+- Slow, swollen yellow-green zombies with a glowing toxic belly and boils.
+- When killed they **burst**: every player within **12 studs** takes **26 damage**, and a **poison pool** is left behind for 6 seconds.
+- Kill them from range and never let one die at your feet — a shotgun blast at point-blank range can pop one right next to you.
+- 110–130 HP, speed 4.0, 12 melee damage, **25 coins**.
+
+### Stalkers (night hunters)
+
+- Tall, dark-purple hooded zombies with bone claws and magenta glowing eyes.
+- **13.2 speed** — the fastest common zombie, just ahead of the hospital's 3-Leg Runner (12.8) — and they hit for 14.
+- They can appear in daylight (about 6%) but **swarm at night: 22% of normal spawns**.
+- 36–44 HP, **22 coins**. Back into a doorway or use a shotgun; don't try to outrun one in the open with a pistol.
 
 ### Inside buildings
 
@@ -239,12 +264,33 @@ Found in the abandoned houses, hardware store, clothing store, church and hospit
 Cash registers and money piles give **45–100 coins**, once per player per session.
 
 ### Free guns
-Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop and hospital give a weapon **for free**. No gun is sold at the fort — the town is the only place to get guns.
+Gun racks in the gun shop, warehouse, checkpoint, police station, hunting store, military surplus, black market, pawn shop, hardware store and hospital give a weapon **for free**. No gun is sold at the fort — the town is the only place to get guns.
+
+## The 11 guns
+
+| Gun | Damage | Cooldown | Notes | Found at |
+|---|---|---|---|---|
+| **Pistol** | 18 | 0.28s | starting gun | start |
+| **SMG** | 14 | 0.10s | fast spray | Gun Shop, Police, Pawn, Hospital |
+| **Magnum** | 58 | 0.40s | heavy, accurate hand cannon | Gun Shop, Pawn |
+| **Shotgun** | 8 × 16 | 0.75s | wide pellet spread | Gun Shop, Hunting, Surplus, Pawn |
+| **Battle Rifle** | 46 | 0.26s | scoped all-rounder | Gun Shop, Police, Hunting |
+| **Flamethrower** | 4 × 7 | 0.06s | **38-stud flame cone**, melts crowds up close | Warehouse, Hardware Store |
+| **Sniper** | 260 | 1.15s | **pierces 4 zombies**, 520-stud range, cyan shot | Gun Shop, Hunting Store |
+| **Minigun** | 19 | 0.055s | huge sustained fire | Warehouse, Surplus |
+| **Railgun** | 190 | 0.90s | **pierces 8 zombies**, thick cyan beam, 480 range | Black Market |
+| **Grenade Launcher** | 120 blast | 0.90s | faster grenades, **12-stud blast radius** | Military Surplus |
+| **RPG** | 170 blast | 1.50s | slow rocket, **16-stud blast radius** | Checkpoint, Black Market |
+
+- Every gun is a real multi-part model (barrels, scopes, magazines, stocks, glow sights), tinted by your skin.
+- **Piercing** shots (Sniper, Railgun) hit every zombie in a line until they reach their pierce limit or a wall.
+- **Explosive** shots (Grenade Launcher, RPG) damage every zombie in the blast radius with falloff.
+- **Q swaps** between carried guns; the highest-ranked gun auto-equips when you pick something up.
 
 ## Gun slots
 
 - You start with a **Pistol** and **2 gun slots**; the lobby can permanently raise that to **5**.
-- Better order: **Pistol → SMG → Shotgun → Rifle → Minigun → RPG**.
+- Better order: **Pistol → SMG → Magnum → Shotgun → Battle Rifle → Flamethrower → Sniper → Minigun → Railgun → Grenade Launcher → RPG**.
 - With a free slot, the new gun is kept and the best carried gun auto-equips.
 - When every slot is full, the **worst gun among your carried guns plus the new one is dropped on the floor** — unless the new gun is the worst, in which case the new one drops.
 - The better gun always auto-equips after a pickup.
@@ -280,6 +326,8 @@ The **TEAM** panel sits on the top-right of the screen.
 | Sprinter kill | +12 |
 | Crawler kill | +5 |
 | Spitter kill | +15 |
+| Bloater kill | +25 |
+| Stalker kill | +22 |
 | 3-Leg Runner kill | +15 |
 | 4-Arm Brute kill | +30 |
 | Turret kill | same reward to the turret builder |
@@ -324,36 +372,41 @@ Two live top-5 boards sit on the left side of the screen:
 
 ## Tips that actually work
 
-1. **Follow the glowing signs.** The 15 extra buildings — and the black market RPG — spawn somewhere new every server.
+1. **Follow the glowing signs.** The 15 extra buildings — and the black market's Railgun and RPG — spawn somewhere new every server.
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
 3. **Grab the free guns early.** You start with a pistol and 2 slots — an SMG or shotgun is a big step up.
 4. **Q swaps your carried guns.** The best one auto-equips on pickup; if every slot is full, the worst drops.
 5. **Food is your health bar.** Every building has some; medkits are +60.
-6. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle or minigun; the brutes are bullet sponges and hit for 20.
+6. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle, sniper or minigun; the brutes are bullet sponges and hit for 20.
 7. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
 8. **Watch for spitter pools.** The green circle hurts; sidestep it instead of fighting in it.
 9. **Finish crawlers.** They're tiny and easy to miss after a big fight.
-10. **Plan around night.** It's 6 minutes of near-black fog — do long loot runs during the 5-minute day.
-11. **Buy permanent upgrades in the lobby.** Speed, health and extra gun slots save forever.
-12. **Watch the kill counter.** At 100 / 300 / 500 kills a boss walks to the fort gate - fight it in the open, never in a corner.
-13. **Hide in a building from ambient zombies** — but clear the residents first.
-14. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
-15. **Repair the fort** if a wandering horde chews through it.
-16. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
-17. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
-18. **Team up.** The player who sends the request is the leader; the member follows them into their server automatically.
+10. **Pop bloaters from range.** They burst into poison and hit for 26 inside 12 studs — never let one die at your feet.
+11. **Night brings Stalkers.** 22% of night spawns are fast 13.2-speed hunters; stay near lights and doorways.
+12. **Plan around night.** It's 6 minutes of near-black fog — do long loot runs during the 5-minute day.
+13. **Use the Sniper and Railgun lines.** Both pierce — line zombies up in a doorway or along a street.
+14. **Buy permanent upgrades in the lobby.** Speed, health and extra gun slots save forever.
+15. **Watch the kill counter.** At 100 / 300 / 500 kills a boss walks to the fort gate - fight it in the open, never in a corner.
+16. **Hide in a building from ambient zombies** — but clear the residents first.
+17. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
+18. **Repair the fort** if a wandering horde chews through it.
+19. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
+20. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
+21. **Team up.** The player who sends the request is the leader; the member follows them into their server automatically.
 
 ## Tuning the game
 
 Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
-- `CONFIG` — ambient/interior zombie counts and stats, coins, wire, turrets, rocket, food respawn.
-- `WEAPONS` — gun stats and looks (guns are found, not bought).
+- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker stats, coins, wire, turrets, rocket, food respawn.
+- `WEAPONS` — gun stats, materials, colours and the `parts` list used to build each gun model (guns are found, not bought).
+- `WEAPON_RANKS` — auto-equip / drop order for all 11 guns.
 - `FOOD_DEFS` — food names and heal amounts.
 - `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
 - `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot.
-- `spawnZombieAt()` — normal/brute/runner stats and coin values.
+- `buildBuilding()` — wall/floor material styles, foundation, door frames, windows, shutters, porch lamps, roofs and chimneys.
+- `spawnZombieAt()` — normal/brute/runner/bloater/stalker stats and coin values.
 - `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops.
 
 Change a number, rebuild, press Play.
@@ -386,9 +439,10 @@ rojo serve
 
 - [ ] Sound: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
 - [ ] Save boss kill counts and carried guns between sessions
-- [ ] More mutants: spitters, crawlers, exploders
+- [ ] More mutants: armored juggernaut, hive mother
 - [ ] More town: school, police HQ, sewers
 - [ ] Mobile fire button
+- [ ] Custom uploaded textures and meshes (currently built-in materials + parts)
 
 ## Known limits
 
@@ -397,5 +451,5 @@ rojo serve
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
 - Team follow across servers needs the **published game** (Roblox teleport). Studio can form teams but cannot move players between servers.
 - A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
-- Prototype art: everything is Roblox parts built by code.
+- Art: built from Roblox parts and built-in materials (brick, wood, concrete, marble, metal, fabric, sand, neon and more) plus extra facade parts — no custom uploaded textures or meshes yet.
 - Interior hordes refill via the 10-second kill queue and fresh visits; buildings are not permanently cleared.

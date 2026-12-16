@@ -642,3 +642,56 @@ Added two live top-5 leaderboards and a native survival stat.
 - Server compiles; analyzer clean; place rebuilt, XML validated.
 - Needs a playtest: confirm the Abomination appears at 100 kills, Sprint Reaper
   at 300, Mutant Colossus at 500, and the next Colossus at 700.
+
+## 2026-12-16 - 5 new guns, 2 new zombies, texture pass (v21)
+
+**Guns (11 total)**
+- Added **Magnum** (58 dmg heavy pistol), **Flamethrower** (short 38-stud
+  cone, 4 pellets, orange jets), **Sniper** (260 dmg, pierces 4, 520 range),
+  **Railgun** (190 dmg, pierces 8, thick cyan beam) and **Grenade Launcher**
+  (120 blast in 12 studs, faster projectile than the RPG).
+- Shooting now supports per-weapon `range`, `pierce` (hitscan continues
+  through zombie models), `blastRadius`, `blastDamage`, `projectileSpeed`,
+  `projectileSize`, `projectileColor`, `tracerColor` and `tracerThickness`.
+- Every gun is now a multi-part model built from a per-weapon `parts` list:
+  slide/barrel/muzzle/grip/trigger guard/sights, magazines, stocks, scopes with
+  neon lenses, minigun barrel cluster, flamethrower fuel tanks, railgun coils,
+  launcher drum and RPG warhead. Equipped tools use WeldConstraint parts; floor
+  drops and gun racks use the same builder as anchored display models.
+- New auto-equip order: Pistol, SMG, Magnum, Shotgun, Battle Rifle,
+  Flamethrower, Sniper, Minigun, Railgun, Grenade Launcher, RPG.
+- Rack placement: Gun Shop (fixed) adds Magnum + Sniper; Warehouse adds
+  Flamethrower; Hardware Store adds Flamethrower; Pawn adds Magnum; Hunting adds
+  Sniper; Military Surplus adds Grenade Launcher; Black Market now has Railgun
+  and RPG.
+
+**Zombies (2 new types + visual pass)**
+- **Bloater**: 110-130 HP, slow (4.0), 12 melee, 25 coins. On death it bursts:
+  26 damage to players within 12 studs and leaves a poison pool. Does not turn
+  into a crawler. 10% of common spawns day and night.
+- **Stalker**: 36-44 HP, 13.2 speed (fastest common zombie), 14 damage, 22
+  coins. 6% of day spawns, 22% of night spawns; night mix now 10% sprinter,
+  8% spitter, 10% bloater, 22% stalker, 50% normal.
+- Rebuilt `buildZombieModel` with materials (Sand skin, Fabric clothes, Leather
+  pants, Marble bone, CorrodedMetal/DiamondPlate armor, Neon glow) and extra
+  geometry: clothes, wounds, ribs, jaws/teeth, hair, shoes, armor plates, spikes,
+  claws, pustules and boss cores/horns. Detail parts are CanQuery=false and
+  CastShadow=false to limit cost.
+
+**Buildings (texture pass)**
+- `buildBuilding` now accepts style options: wall/floor/roof/trim/foundation
+  materials, window colour, shutters, railings, chimney, roof unit.
+- Added foundation skirt, corner trim posts, door frame + lintel, porch lamp
+  with PointLight, framed side and front windows with mullions, shutters,
+  roof fascia, rooftop AC units, chimneys, porch railings.
+- `addAwning` is now 5 alternating fabric stripes with a striped valance and
+  two support posts; `addGableRoof` adds eave trim and a ridge beam.
+- All 24 buildings got their own material styles (brick, wood, concrete,
+  marble/granite, corrugated metal, diamond plate, pavement floors).
+
+**Verification**
+- Server and client compile; analyzer clean; place rebuilt (265 KB),
+  XML validated.
+- Needs a playtest: check gun model orientation in first person, pierce/blast
+  behaviour, bloater burst fairness, stalker night pressure and building
+  facade part counts/visuals.

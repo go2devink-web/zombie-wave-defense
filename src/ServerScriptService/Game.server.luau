@@ -77,6 +77,18 @@ local CONFIG = {
 	poisonDuration = 6,
 	poisonRadius = 8,
 
+	bloaterHP = 110,
+	bloaterSpeed = 4.0,
+	bloaterDamage = 12,
+	bloaterCoins = 25,
+	bloaterBurstDamage = 26,
+	bloaterBurstRadius = 12,
+
+	stalkerHP = 36,
+	stalkerSpeed = 13.2,
+	stalkerDamage = 14,
+	stalkerCoins = 22,
+
 	zombieWallDamage = 4,
 	zombieWireDamage = 8,
 	zombieAggroRange = 32,
@@ -136,6 +148,20 @@ local WEAPONS = {
 		spread = 0,
 		handleSize = Vector3.new(0.3, 0.3, 1.4),
 		color = Color3.fromRGB(48, 50, 58),
+		bodyMaterial = Enum.Material.Metal,
+		accentColor = Color3.fromRGB(150, 155, 168),
+		gripColor = Color3.fromRGB(46, 34, 28),
+		gripMaterial = Enum.Material.Leather,
+		parts = {
+			{ "Slide", Vector3.new(0.34, 0.14, 1.3), Vector3.new(0, 0.21, 0), "body" },
+			{ "Barrel", Vector3.new(0.18, 0.18, 0.4), Vector3.new(0, 0.05, -0.82), "dark" },
+			{ "Muzzle", Vector3.new(0.24, 0.24, 0.12), Vector3.new(0, 0.05, -1.04), "accent" },
+			{ "Grip", Vector3.new(0.28, 0.72, 0.34), Vector3.new(0, -0.48, 0.48), "grip" },
+			{ "TriggerGuard", Vector3.new(0.08, 0.22, 0.4), Vector3.new(0, -0.24, -0.02), "dark" },
+			{ "SightFront", Vector3.new(0.08, 0.1, 0.1), Vector3.new(0, 0.32, -0.58), "accent" },
+			{ "SightRear", Vector3.new(0.14, 0.1, 0.1), Vector3.new(0, 0.32, 0.52), "accent" },
+			{ "Ejector", Vector3.new(0.36, 0.06, 0.3), Vector3.new(0, 0.2, 0.12), "accent" },
+		},
 	},
 	{
 		id = "smg",
@@ -146,6 +172,71 @@ local WEAPONS = {
 		spread = 0.025,
 		handleSize = Vector3.new(0.28, 0.34, 1.9),
 		color = Color3.fromRGB(58, 62, 72),
+		accentColor = Color3.fromRGB(110, 118, 134),
+		gripColor = Color3.fromRGB(38, 40, 46),
+		gripMaterial = Enum.Material.Rubber,
+		parts = {
+			{ "Barrel", Vector3.new(0.16, 0.16, 0.55), Vector3.new(0, 0.06, -1.2), "dark" },
+			{ "Muzzle", Vector3.new(0.24, 0.24, 0.14), Vector3.new(0, 0.06, -1.52), "dark" },
+			{ "Stock", Vector3.new(0.16, 0.42, 0.7), Vector3.new(0, -0.02, 1.25), "dark" },
+			{ "StockPad", Vector3.new(0.24, 0.5, 0.14), Vector3.new(0, -0.02, 1.64), "accent" },
+			{ "Magazine", Vector3.new(0.2, 0.72, 0.34), Vector3.new(0, -0.55, -0.15), "dark" },
+			{ "MagBase", Vector3.new(0.24, 0.1, 0.38), Vector3.new(0, -0.94, -0.15), "accent" },
+			{ "Foregrip", Vector3.new(0.18, 0.3, 0.2), Vector3.new(0, -0.32, -0.68), "grip" },
+			{ "TopRail", Vector3.new(0.12, 0.1, 0.9), Vector3.new(0, 0.27, 0), "accent" },
+			{ "Sight", Vector3.new(0.08, 0.14, 0.12), Vector3.new(0, 0.36, -0.55), "dark" },
+		},
+	},
+	{
+		id = "magnum",
+		name = "MAGNUM",
+		damage = 58,
+		cooldown = 0.40,
+		pellets = 1,
+		spread = 0.004,
+		handleSize = Vector3.new(0.3, 0.34, 1.6),
+		color = Color3.fromRGB(46, 46, 54),
+		accentColor = Color3.fromRGB(205, 170, 90),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(122, 82, 48),
+		gripMaterial = Enum.Material.Wood,
+		parts = {
+			{ "Barrel", Vector3.new(0.2, 0.2, 1.25), Vector3.new(0, 0.12, -1.05), "body" },
+			{ "BarrelRib", Vector3.new(0.08, 0.1, 1.2), Vector3.new(0, 0.25, -1.05), "accent" },
+			{ "Muzzle", Vector3.new(0.26, 0.26, 0.12), Vector3.new(0, 0.12, -1.72), "dark" },
+			{ "Cylinder", Vector3.new(0.52, 0.48, 0.48), Vector3.new(0, 0.08, -0.08), "accent", "cyl" },
+			{ "CylinderPin", Vector3.new(0.58, 0.14, 0.14), Vector3.new(0, 0.08, -0.08), "dark", "cyl" },
+			{ "Grip", Vector3.new(0.28, 0.85, 0.36), Vector3.new(0, -0.5, 0.56), "grip" },
+			{ "TriggerGuard", Vector3.new(0.08, 0.22, 0.42), Vector3.new(0, -0.24, 0.04), "dark" },
+			{ "Hammer", Vector3.new(0.12, 0.26, 0.16), Vector3.new(0, 0.28, 0.72), "dark" },
+			{ "SightFront", Vector3.new(0.08, 0.1, 0.1), Vector3.new(0, 0.32, -1.55), "accent" },
+		},
+	},
+	{
+		id = "shotgun",
+		name = "SHOTGUN",
+		damage = 16,
+		cooldown = 0.75,
+		pellets = 8,
+		spread = 0.10,
+		handleSize = Vector3.new(0.36, 0.36, 2.2),
+		color = Color3.fromRGB(96, 74, 50),
+		bodyMaterial = Enum.Material.Wood,
+		accentColor = Color3.fromRGB(70, 74, 82),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(106, 72, 42),
+		gripMaterial = Enum.Material.Wood,
+		glowColor = Color3.fromRGB(255, 200, 90),
+		parts = {
+			{ "Barrel", Vector3.new(0.3, 0.24, 1.4), Vector3.new(0, 0.14, -1.5), "dark" },
+			{ "Tube", Vector3.new(0.2, 0.2, 1.2), Vector3.new(0, -0.12, -1.45), "dark" },
+			{ "Pump", Vector3.new(0.46, 0.3, 0.6), Vector3.new(0, -0.3, -0.62), "grip" },
+			{ "Receiver", Vector3.new(0.4, 0.42, 0.6), Vector3.new(0, 0, 0.2), "accent" },
+			{ "Stock", Vector3.new(0.32, 0.56, 1.0), Vector3.new(0, -0.22, 1.45), "grip" },
+			{ "StockPad", Vector3.new(0.3, 0.62, 0.16), Vector3.new(0, -0.22, 2.0), "dark" },
+			{ "Bead", Vector3.new(0.08, 0.08, 0.08), Vector3.new(0, 0.3, -2.15), "glow" },
+			{ "TriggerGuard", Vector3.new(0.08, 0.22, 0.4), Vector3.new(0, -0.28, 0.15), "dark" },
+		},
 	},
 	{
 		id = "rifle",
@@ -156,16 +247,95 @@ local WEAPONS = {
 		spread = 0.006,
 		handleSize = Vector3.new(0.32, 0.32, 2.4),
 		color = Color3.fromRGB(38, 44, 52),
+		accentColor = Color3.fromRGB(190, 160, 86),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(34, 36, 42),
+		gripMaterial = Enum.Material.Leather,
+		glowColor = Color3.fromRGB(90, 190, 255),
+		parts = {
+			{ "Barrel", Vector3.new(0.16, 0.16, 0.95), Vector3.new(0, 0.04, -1.75), "dark" },
+			{ "Muzzle", Vector3.new(0.26, 0.26, 0.18), Vector3.new(0, 0.04, -2.28), "accent" },
+			{ "Handguard", Vector3.new(0.4, 0.36, 0.9), Vector3.new(0, 0.02, -1.05), "accent" },
+			{ "Stock", Vector3.new(0.24, 0.5, 0.95), Vector3.new(0, -0.08, 1.65), "body" },
+			{ "StockPad", Vector3.new(0.26, 0.56, 0.16), Vector3.new(0, -0.08, 2.16), "dark" },
+			{ "Magazine", Vector3.new(0.22, 0.62, 0.4), Vector3.new(0, -0.5, 0.15), "dark" },
+			{ "MagBase", Vector3.new(0.26, 0.08, 0.44), Vector3.new(0, -0.85, 0.15), "accent" },
+			{ "Scope", Vector3.new(0.24, 0.24, 0.9), Vector3.new(0, 0.4, 0), "dark" },
+			{ "ScopeLens", Vector3.new(0.2, 0.2, 0.08), Vector3.new(0, 0.4, -0.48), "glow" },
+			{ "ScopeLensBack", Vector3.new(0.2, 0.2, 0.08), Vector3.new(0, 0.4, 0.48), "glow" },
+			{ "ScopeMountF", Vector3.new(0.12, 0.14, 0.14), Vector3.new(0, 0.32, -0.35), "dark" },
+			{ "ScopeMountB", Vector3.new(0.12, 0.14, 0.14), Vector3.new(0, 0.32, 0.35), "dark" },
+			{ "Grip", Vector3.new(0.2, 0.5, 0.24), Vector3.new(0, -0.42, 0.7), "grip" },
+		},
 	},
 	{
-		id = "shotgun",
-		name = "SHOTGUN",
-		damage = 16,
-		cooldown = 0.75,
-		pellets = 8,
-		spread = 0.10,
-		handleSize = Vector3.new(0.36, 0.36, 2.2),
-		color = Color3.fromRGB(78, 60, 42),
+		id = "flamethrower",
+		name = "FLAMETHROWER",
+		damage = 7,
+		cooldown = 0.06,
+		pellets = 4,
+		spread = 0.14,
+		range = 38,
+		maxTracers = 4,
+		tracerColor = Color3.fromRGB(255, 150, 50),
+		tracerThickness = 0.3,
+		handleSize = Vector3.new(0.4, 0.4, 2.2),
+		color = Color3.fromRGB(98, 66, 46),
+		bodyMaterial = Enum.Material.CorrodedMetal,
+		accentColor = Color3.fromRGB(188, 68, 46),
+		accentMaterial = Enum.Material.CorrodedMetal,
+		gripColor = Color3.fromRGB(42, 38, 36),
+		gripMaterial = Enum.Material.Rubber,
+		glowColor = Color3.fromRGB(255, 170, 60),
+		parts = {
+			{ "Nozzle", Vector3.new(0.26, 0.26, 0.9), Vector3.new(0, 0.04, -1.5), "dark" },
+			{ "NozzleRing", Vector3.new(0.42, 0.42, 0.16), Vector3.new(0, 0.04, -1.98), "accent" },
+			{ "Pilot", Vector3.new(0.12, 0.12, 0.12), Vector3.new(0, 0.04, -2.1), "glow" },
+			{ "HeatShield", Vector3.new(0.58, 0.58, 0.5), Vector3.new(0, 0.04, -0.9), "dark" },
+			{ "TankL", Vector3.new(1.2, 0.5, 0.5), Vector3.new(-0.48, -0.08, 0.35), "accent", "cyl" },
+			{ "TankR", Vector3.new(1.2, 0.5, 0.5), Vector3.new(0.48, -0.08, 0.35), "accent", "cyl" },
+			{ "TankBandL", Vector3.new(0.12, 0.56, 0.56), Vector3.new(-0.48, -0.08, 0.1), "dark" },
+			{ "TankBandR", Vector3.new(0.12, 0.56, 0.56), Vector3.new(0.48, -0.08, 0.1), "dark" },
+			{ "Hose", Vector3.new(0.14, 0.14, 1.0), Vector3.new(0, -0.36, 0.9), "dark" },
+			{ "RearGrip", Vector3.new(0.2, 0.5, 0.24), Vector3.new(0, -0.45, 0.75), "grip" },
+			{ "Gauge", Vector3.new(0.14, 0.14, 0.14), Vector3.new(-0.48, 0.22, 0.35), "glow" },
+			{ "CarryBar", Vector3.new(0.5, 0.12, 0.12), Vector3.new(0, 0.42, 0.2), "dark" },
+		},
+	},
+	{
+		id = "sniper",
+		name = "SNIPER",
+		damage = 260,
+		cooldown = 1.15,
+		pellets = 1,
+		spread = 0.001,
+		pierce = 4,
+		range = 520,
+		tracerColor = Color3.fromRGB(190, 235, 255),
+		tracerThickness = 0.16,
+		handleSize = Vector3.new(0.32, 0.32, 2.8),
+		color = Color3.fromRGB(50, 62, 50),
+		bodyMaterial = Enum.Material.Metal,
+		accentColor = Color3.fromRGB(92, 98, 102),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(80, 62, 44),
+		gripMaterial = Enum.Material.Wood,
+		glowColor = Color3.fromRGB(140, 230, 255),
+		parts = {
+			{ "Barrel", Vector3.new(0.12, 0.12, 1.9), Vector3.new(0, 0.06, -2.3), "dark" },
+			{ "MuzzleBrake", Vector3.new(0.28, 0.28, 0.34), Vector3.new(0, 0.06, -3.32), "accent" },
+			{ "Handguard", Vector3.new(0.36, 0.34, 0.9), Vector3.new(0, 0.02, -1.3), "grip" },
+			{ "Stock", Vector3.new(0.26, 0.56, 1.3), Vector3.new(0, -0.1, 2.0), "body" },
+			{ "StockPad", Vector3.new(0.28, 0.62, 0.16), Vector3.new(0, -0.1, 2.7), "dark" },
+			{ "CheekRest", Vector3.new(0.24, 0.16, 0.7), Vector3.new(0, 0.3, 2.1), "grip" },
+			{ "Scope", Vector3.new(0.26, 0.26, 1.15), Vector3.new(0, 0.44, 0), "dark" },
+			{ "ScopeLensF", Vector3.new(0.22, 0.22, 0.08), Vector3.new(0, 0.44, -0.6), "glow" },
+			{ "ScopeLensB", Vector3.new(0.22, 0.22, 0.08), Vector3.new(0, 0.44, 0.6), "glow" },
+			{ "ScopeMountF", Vector3.new(0.12, 0.16, 0.14), Vector3.new(0, 0.34, -0.4), "dark" },
+			{ "ScopeMountB", Vector3.new(0.12, 0.16, 0.14), Vector3.new(0, 0.34, 0.4), "dark" },
+			{ "Bolt", Vector3.new(0.34, 0.08, 0.08), Vector3.new(0.2, 0.14, 0.85), "accent" },
+			{ "Magazine", Vector3.new(0.2, 0.4, 0.3), Vector3.new(0, -0.38, 0.1), "dark" },
+		},
 	},
 	{
 		id = "minigun",
@@ -176,6 +346,92 @@ local WEAPONS = {
 		spread = 0.035,
 		handleSize = Vector3.new(0.55, 0.55, 2.8),
 		color = Color3.fromRGB(66, 70, 80),
+		accentColor = Color3.fromRGB(148, 144, 112),
+		accentMaterial = Enum.Material.CorrodedMetal,
+		gripColor = Color3.fromRGB(36, 38, 44),
+		gripMaterial = Enum.Material.Rubber,
+		parts = {
+			{ "Barrel1", Vector3.new(0.14, 0.14, 1.5), Vector3.new(0.19, 0, -2.05), "dark" },
+			{ "Barrel2", Vector3.new(0.14, 0.14, 1.5), Vector3.new(-0.19, 0, -2.05), "dark" },
+			{ "Barrel3", Vector3.new(0.14, 0.14, 1.5), Vector3.new(0, 0.19, -2.05), "dark" },
+			{ "Barrel4", Vector3.new(0.14, 0.14, 1.5), Vector3.new(0, -0.19, -2.05), "dark" },
+			{ "Barrel5", Vector3.new(0.14, 0.14, 1.5), Vector3.new(0.135, 0.135, -2.05), "dark" },
+			{ "Barrel6", Vector3.new(0.14, 0.14, 1.5), Vector3.new(-0.135, -0.135, -2.05), "dark" },
+			{ "RingFront", Vector3.new(0.62, 0.62, 0.16), Vector3.new(0, 0, -1.55), "accent" },
+			{ "RingBack", Vector3.new(0.62, 0.62, 0.16), Vector3.new(0, 0, -2.6), "accent" },
+			{ "AmmoBox", Vector3.new(0.66, 0.62, 0.95), Vector3.new(0, -0.62, 0.1), "accent" },
+			{ "AmmoFeed", Vector3.new(0.2, 0.4, 0.3), Vector3.new(0, -0.35, 0.2), "dark" },
+			{ "TopHandle", Vector3.new(0.14, 0.16, 1.1), Vector3.new(0, 0.46, 0.3), "grip" },
+			{ "RearGrip", Vector3.new(0.24, 0.5, 0.24), Vector3.new(0, -0.45, 1.15), "grip" },
+			{ "Motor", Vector3.new(0.6, 0.6, 0.5), Vector3.new(0, 0, 1.3), "dark" },
+		},
+	},
+	{
+		id = "railgun",
+		name = "RAILGUN",
+		damage = 190,
+		cooldown = 0.9,
+		pellets = 1,
+		spread = 0,
+		pierce = 8,
+		range = 480,
+		tracerColor = Color3.fromRGB(110, 240, 255),
+		tracerThickness = 0.38,
+		handleSize = Vector3.new(0.45, 0.45, 2.8),
+		color = Color3.fromRGB(40, 48, 66),
+		accentColor = Color3.fromRGB(190, 200, 220),
+		accentMaterial = Enum.Material.DiamondPlate,
+		gripColor = Color3.fromRGB(30, 32, 38),
+		gripMaterial = Enum.Material.Rubber,
+		glowColor = Color3.fromRGB(110, 240, 255),
+		parts = {
+			{ "RailL", Vector3.new(0.14, 0.2, 1.9), Vector3.new(-0.22, 0.05, -2.0), "dark" },
+			{ "RailR", Vector3.new(0.14, 0.2, 1.9), Vector3.new(0.22, 0.05, -2.0), "dark" },
+			{ "Core", Vector3.new(0.18, 0.12, 1.7), Vector3.new(0, 0.05, -2.0), "glow" },
+			{ "Coil1", Vector3.new(0.74, 0.74, 0.16), Vector3.new(0, 0.05, -1.5), "accent" },
+			{ "Coil2", Vector3.new(0.74, 0.74, 0.16), Vector3.new(0, 0.05, -2.15), "accent" },
+			{ "Coil3", Vector3.new(0.74, 0.74, 0.16), Vector3.new(0, 0.05, -2.8), "accent" },
+			{ "Stock", Vector3.new(0.38, 0.52, 1.0), Vector3.new(0, -0.04, 1.75), "body" },
+			{ "StockPad", Vector3.new(0.4, 0.58, 0.16), Vector3.new(0, -0.04, 2.3), "dark" },
+			{ "Battery", Vector3.new(0.34, 0.5, 0.7), Vector3.new(0, -0.48, 0.35), "accent" },
+			{ "BatteryCore", Vector3.new(0.2, 0.3, 0.2), Vector3.new(0, -0.48, -0.05), "glow" },
+			{ "TopFin", Vector3.new(0.1, 0.3, 0.9), Vector3.new(0, 0.48, 0.2), "accent" },
+			{ "RearGrip", Vector3.new(0.22, 0.48, 0.26), Vector3.new(0, -0.42, 0.95), "grip" },
+			{ "ChargingHandle", Vector3.new(0.12, 0.12, 0.5), Vector3.new(0.35, 0.16, 0.6), "dark" },
+		},
+	},
+	{
+		id = "grenadelauncher",
+		name = "GRENADE LAUNCHER",
+		damage = 0,
+		cooldown = 0.9,
+		pellets = 1,
+		spread = 0,
+		rocket = true,
+		blastRadius = 12,
+		blastDamage = 120,
+		projectileSpeed = 95,
+		projectileSize = 0.42,
+		projectileColor = Color3.fromRGB(255, 190, 70),
+		tracerColor = Color3.fromRGB(255, 190, 70),
+		handleSize = Vector3.new(0.5, 0.5, 2.4),
+		color = Color3.fromRGB(60, 68, 50),
+		accentColor = Color3.fromRGB(130, 120, 80),
+		accentMaterial = Enum.Material.CorrodedMetal,
+		gripColor = Color3.fromRGB(36, 38, 40),
+		gripMaterial = Enum.Material.Rubber,
+		parts = {
+			{ "Barrel", Vector3.new(0.5, 0.5, 1.1), Vector3.new(0, 0.08, -1.6), "dark" },
+			{ "MuzzleRing", Vector3.new(0.64, 0.64, 0.18), Vector3.new(0, 0.08, -2.2), "accent" },
+			{ "Drum", Vector3.new(0.6, 0.74, 0.74), Vector3.new(0, -0.18, 0.05), "accent", "cyl" },
+			{ "DrumHub", Vector3.new(0.68, 0.2, 0.2), Vector3.new(0, -0.18, 0.05), "dark", "cyl" },
+			{ "Stock", Vector3.new(0.3, 0.52, 0.85), Vector3.new(0, -0.1, 1.55), "body" },
+			{ "StockPad", Vector3.new(0.32, 0.58, 0.16), Vector3.new(0, -0.1, 2.02), "dark" },
+			{ "SightLadder", Vector3.new(0.14, 0.5, 0.12), Vector3.new(0, 0.5, 0.35), "dark" },
+			{ "SightTop", Vector3.new(0.2, 0.12, 0.2), Vector3.new(0, 0.78, 0.35), "accent" },
+			{ "TopRail", Vector3.new(0.12, 0.12, 0.8), Vector3.new(0, 0.36, 0.1), "accent" },
+			{ "RearGrip", Vector3.new(0.22, 0.5, 0.26), Vector3.new(0, -0.44, 1.05), "grip" },
+		},
 	},
 	{
 		id = "rpg",
@@ -185,8 +441,29 @@ local WEAPONS = {
 		pellets = 1,
 		spread = 0,
 		rocket = true,
+		blastRadius = 16,
+		blastDamage = 170,
+		projectileSpeed = 120,
+		projectileSize = 0.5,
+		projectileColor = Color3.fromRGB(255, 150, 50),
 		handleSize = Vector3.new(0.75, 0.75, 3.2),
 		color = Color3.fromRGB(78, 92, 52),
+		accentColor = Color3.fromRGB(190, 70, 50),
+		gripColor = Color3.fromRGB(36, 38, 40),
+		gripMaterial = Enum.Material.Rubber,
+		glowColor = Color3.fromRGB(255, 170, 70),
+		parts = {
+			{ "RingFront", Vector3.new(0.84, 0.84, 0.16), Vector3.new(0, 0, -1.4), "dark" },
+			{ "RingBack", Vector3.new(0.84, 0.84, 0.16), Vector3.new(0, 0, 1.4), "dark" },
+			{ "Warhead", Vector3.new(0.72, 0.72, 0.75), Vector3.new(0, 0, -2.0), "body" },
+			{ "WarheadTip", Vector3.new(0.4, 0.4, 0.35), Vector3.new(0, 0, -2.52), "accent" },
+			{ "Exhaust", Vector3.new(0.5, 0.5, 0.4), Vector3.new(0, 0, 1.85), "dark" },
+			{ "Sight", Vector3.new(0.18, 0.5, 0.18), Vector3.new(0, 0.55, 0.15), "dark" },
+			{ "SightLens", Vector3.new(0.14, 0.14, 0.06), Vector3.new(0, 0.6, 0.0), "glow" },
+			{ "GripFront", Vector3.new(0.22, 0.52, 0.22), Vector3.new(0, -0.52, -0.3), "grip" },
+			{ "GripRear", Vector3.new(0.22, 0.52, 0.22), Vector3.new(0, -0.52, 0.65), "grip" },
+			{ "ShoulderPad", Vector3.new(0.3, 0.28, 0.7), Vector3.new(0, 0.5, 0.95), "grip" },
+		},
 	},
 }
 
@@ -198,10 +475,15 @@ end
 local WEAPON_RANKS = {
 	pistol = 1,
 	smg = 2,
-	shotgun = 3,
-	rifle = 4,
-	minigun = 5,
-	rpg = 6,
+	magnum = 3,
+	shotgun = 4,
+	rifle = 5,
+	flamethrower = 6,
+	sniper = 7,
+	minigun = 8,
+	railgun = 9,
+	grenadelauncher = 10,
+	rpg = 11,
 }
 
 local BOSS_MILESTONES = {
@@ -267,10 +549,6 @@ local GREEN = Color3.fromRGB(110, 230, 130)
 local YELLOW = Color3.fromRGB(250, 210, 90)
 local RED = Color3.fromRGB(255, 95, 85)
 local WOOD = Color3.fromRGB(104, 78, 50)
-
-local ZOMBIE_TORSO = Color3.fromRGB(92, 112, 82)
-local ZOMBIE_SKIN = Color3.fromRGB(118, 138, 92)
-local ZOMBIE_LEG = Color3.fromRGB(64, 76, 58)
 
 local State = {
 	wallHP = CONFIG.wallMaxHP,
@@ -1279,6 +1557,8 @@ local ZOMBIE_MODEL_NAMES = {
 	crawler = "CrawlerZombie",
 	sprinter = "SprinterZombie",
 	spitter = "SpitterZombie",
+	bloater = "BloaterZombie",
+	stalker = "StalkerZombie",
 	boss1 = "AbominationBoss",
 	boss2 = "SprintReaperBoss",
 	boss3 = "MutantColossusBoss",
@@ -1291,256 +1571,483 @@ local function buildZombieModel(variant)
 	local parts = {}
 	local colors = {}
 
-	local function add(name, size, offset, color, material)
+	local function add(name, size, offset, color, material, opts)
+		opts = opts or {}
 		local part = newPart({
 			Name = name,
 			Size = size,
-			CFrame = CFrame.new(offset),
+			CFrame = opts.cframe or CFrame.new(offset),
 			Color = color,
 			Material = material or Enum.Material.SmoothPlastic,
 			CanCollide = false,
-			CanQuery = true,
-			CastShadow = true,
+			CanQuery = opts.query ~= false,
+			CastShadow = opts.shadow ~= false,
+			Transparency = opts.transparency or 0,
+			Shape = opts.shape or Enum.PartType.Block,
 		}, model)
 		table.insert(parts, part)
 		colors[part] = color
 		return part
 	end
 
+	local function detail(name, size, offset, color, material, opts)
+		opts = opts or {}
+		opts.query = false
+		opts.shadow = false
+		return add(name, size, offset, color, material, opts)
+	end
+
+	local function ball(name, diameter, offset, color, material, opts)
+		opts = opts or {}
+		opts.shape = Enum.PartType.Ball
+		return detail(name, Vector3.new(diameter, diameter, diameter), offset, color, material, opts)
+	end
+
+	local function eye(x, y, z, width, height, color)
+		local part = newPart({
+			Name = "Eye",
+			Size = Vector3.new(width, height, 0.14),
+			CFrame = CFrame.new(x, y, z),
+			Color = color,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, model)
+		table.insert(parts, part)
+		colors[part] = color
+		return part
+	end
+
+	local SKIN_MAT = Enum.Material.Sand
+	local CLOTH_MAT = Enum.Material.Fabric
+	local PANTS_MAT = Enum.Material.Leather
+	local BONE_COLOR = Color3.fromRGB(214, 204, 176)
+	local BONE_MAT = Enum.Material.Marble
+	local SHELL_MAT = Enum.Material.CorrodedMetal
+	local PLATE_MAT = Enum.Material.DiamondPlate
+
 	local torso
 	if variant == "brute" then
-		torso = add("Torso", Vector3.new(2.2, 2.0, 1.1), Vector3.new(0, 0, 0), Color3.fromRGB(104, 86, 120))
-		add("Head", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 1.62, 0), Color3.fromRGB(126, 110, 140))
-		add("ArmL", Vector3.new(0.6, 1.6, 0.6), Vector3.new(-1.4, 0.35, 0), Color3.fromRGB(104, 86, 120))
-		add("ArmR", Vector3.new(0.6, 1.6, 0.6), Vector3.new(1.4, 0.35, 0), Color3.fromRGB(104, 86, 120))
-		add("ArmL2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(-1.55, -0.55, 0.08), Color3.fromRGB(94, 76, 110))
-		add("ArmR2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(1.55, -0.55, 0.08), Color3.fromRGB(94, 76, 110))
-		add("LegL", Vector3.new(0.85, 1.6, 0.85), Vector3.new(-0.6, -1.8, 0), Color3.fromRGB(70, 55, 80))
-		add("LegR", Vector3.new(0.85, 1.6, 0.85), Vector3.new(0.6, -1.8, 0), Color3.fromRGB(70, 55, 80))
+		local skin = Color3.fromRGB(104, 86, 120)
+		local skinDark = Color3.fromRGB(82, 66, 98)
+		local armor = Color3.fromRGB(62, 58, 70)
+
+		torso = add("Torso", Vector3.new(2.2, 2.0, 1.1), Vector3.new(0, 0, 0), skin, Enum.Material.Slate)
+		add("Head", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 1.62, 0), skin, Enum.Material.Slate)
+		add("ArmL", Vector3.new(0.6, 1.6, 0.6), Vector3.new(-1.4, 0.35, 0), skin, Enum.Material.Slate)
+		add("ArmR", Vector3.new(0.6, 1.6, 0.6), Vector3.new(1.4, 0.35, 0), skin, Enum.Material.Slate)
+		add("ArmL2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(-1.55, -0.55, 0.08), skinDark, Enum.Material.Slate)
+		add("ArmR2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(1.55, -0.55, 0.08), skinDark, Enum.Material.Slate)
+		add("LegL", Vector3.new(0.85, 1.6, 0.85), Vector3.new(-0.6, -1.8, 0), skinDark, Enum.Material.Slate)
+		add("LegR", Vector3.new(0.85, 1.6, 0.85), Vector3.new(0.6, -1.8, 0), skinDark, Enum.Material.Slate)
+
+		detail("ChestPlate", Vector3.new(1.7, 1.05, 0.25), Vector3.new(0, 0.3, -0.62), armor, PLATE_MAT)
+		detail("ChestGlow", Vector3.new(0.95, 0.2, 0.1), Vector3.new(0, 0.42, -0.77), Color3.fromRGB(255, 90, 60), Enum.Material.Neon)
+		detail("ChestGlow2", Vector3.new(0.55, 0.16, 0.1), Vector3.new(0.18, 0.16, -0.77), Color3.fromRGB(255, 90, 60), Enum.Material.Neon)
+		detail("Strap", Vector3.new(2.26, 0.2, 0.16), Vector3.new(0, 0.55, -0.31), Color3.fromRGB(46, 34, 28), PANTS_MAT)
+		detail("ShoulderL", Vector3.new(1.0, 0.55, 1.25), Vector3.new(-1.42, 1.05, 0), armor, SHELL_MAT)
+		detail("ShoulderR", Vector3.new(1.0, 0.55, 1.25), Vector3.new(1.42, 1.05, 0), armor, SHELL_MAT)
+		detail("SpikeL", Vector3.new(0.28, 0.65, 0.28), Vector3.new(-1.65, 1.55, 0), BONE_COLOR, BONE_MAT)
+		detail("SpikeR", Vector3.new(0.28, 0.65, 0.28), Vector3.new(1.65, 1.55, 0), BONE_COLOR, BONE_MAT)
+		detail("SpikeC", Vector3.new(0.28, 0.6, 0.28), Vector3.new(-1.2, 1.5, 0), BONE_COLOR, BONE_MAT)
+		detail("Belt", Vector3.new(2.3, 0.26, 1.2), Vector3.new(0, -0.82, 0), Color3.fromRGB(40, 30, 24), PANTS_MAT)
+		detail("Buckle", Vector3.new(0.42, 0.36, 0.12), Vector3.new(0, -0.82, -0.63), Color3.fromRGB(176, 146, 78), Enum.Material.Metal)
+		detail("Loincloth", Vector3.new(0.8, 0.75, 0.16), Vector3.new(0, -1.25, -0.5), Color3.fromRGB(62, 38, 38), CLOTH_MAT)
+		detail("Jaw", Vector3.new(0.95, 0.34, 0.34), Vector3.new(0, 1.32, -0.55), skinDark, Enum.Material.Slate)
+		detail("Mouth", Vector3.new(0.75, 0.24, 0.12), Vector3.new(0, 1.34, -0.74), Color3.fromRGB(44, 18, 18), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.16, 0.16, 0.1), Vector3.new(-0.25, 1.42, -0.8), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.16, 0.16, 0.1), Vector3.new(0.25, 1.42, -0.8), BONE_COLOR, BONE_MAT)
+		detail("TuskL", Vector3.new(0.18, 0.5, 0.18), Vector3.new(-0.46, 1.26, -0.66), BONE_COLOR, BONE_MAT)
+		detail("TuskR", Vector3.new(0.18, 0.5, 0.18), Vector3.new(0.46, 1.26, -0.66), BONE_COLOR, BONE_MAT)
+		detail("Scar", Vector3.new(0.1, 0.7, 0.06), Vector3.new(0.3, 1.86, -0.64), Color3.fromRGB(60, 44, 66), Enum.Material.Slate)
+		detail("KnuckleL", Vector3.new(0.68, 0.3, 0.68), Vector3.new(-1.55, -1.2, 0.08), armor, SHELL_MAT)
+		detail("KnuckleR", Vector3.new(0.68, 0.3, 0.68), Vector3.new(1.55, -1.2, 0.08), armor, SHELL_MAT)
+		detail("ShoeL", Vector3.new(0.9, 0.34, 1.05), Vector3.new(-0.6, -2.46, -0.1), Color3.fromRGB(34, 30, 28), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.9, 0.34, 1.05), Vector3.new(0.6, -2.46, -0.1), Color3.fromRGB(34, 30, 28), PANTS_MAT)
 
 		local eyeColor = Color3.fromRGB(255, 60, 40)
-		for _, x in ipairs({ -0.28, 0.28 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.2, 0.2, 0.14),
-				CFrame = CFrame.new(x, 1.68, -0.62),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
+		eye(-0.28, 1.68, -0.63, 0.2, 0.2, eyeColor)
+		eye(0.28, 1.68, -0.63, 0.2, 0.2, eyeColor)
 	elseif variant == "runner" then
-		torso = add("Torso", Vector3.new(1.6, 1.6, 0.8), Vector3.new(0, 0, 0), Color3.fromRGB(92, 132, 88))
-		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.3, 0), Color3.fromRGB(112, 150, 100))
-		add("ArmL", Vector3.new(0.4, 1.5, 0.4), Vector3.new(-1.0, -0.1, 0), Color3.fromRGB(92, 132, 88))
-		add("ArmR", Vector3.new(0.4, 1.5, 0.4), Vector3.new(1.0, -0.1, 0), Color3.fromRGB(92, 132, 88))
-		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.55, -1.75, -0.08), Color3.fromRGB(68, 98, 64))
-		add("LegR", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0.55, -1.75, -0.08), Color3.fromRGB(68, 98, 64))
-		add("LegBack", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0, -1.75, 0.42), Color3.fromRGB(68, 98, 64))
+		local skin = Color3.fromRGB(120, 156, 108)
+		local skinDark = Color3.fromRGB(94, 126, 84)
+		local rags = Color3.fromRGB(52, 54, 62)
 
-		local eye = newPart({
-			Name = "Eye",
-			Size = Vector3.new(0.55, 0.55, 0.18),
-			CFrame = CFrame.new(0, 1.4, -0.55),
-			Color = Color3.fromRGB(255, 220, 70),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			CanQuery = false,
-		}, model)
-		table.insert(parts, eye)
-		colors[eye] = Color3.fromRGB(255, 220, 70)
+		torso = add("Torso", Vector3.new(1.6, 1.6, 0.8), Vector3.new(0, 0, 0), skin, SKIN_MAT)
+		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.3, 0), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.4, 1.5, 0.4), Vector3.new(-1.0, -0.1, 0), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.4, 1.5, 0.4), Vector3.new(1.0, -0.1, 0), skin, SKIN_MAT)
+		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.55, -1.75, -0.08), skinDark, SKIN_MAT)
+		add("LegR", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0.55, -1.75, -0.08), skinDark, SKIN_MAT)
+		add("LegBack", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0, -1.75, 0.42), skinDark, SKIN_MAT)
+
+		detail("Shorts", Vector3.new(1.66, 0.52, 0.9), Vector3.new(0, -0.62, 0), rags, CLOTH_MAT)
+		detail("Tatter", Vector3.new(0.42, 0.6, 0.74), Vector3.new(-0.6, -1.05, 0.02), rags, CLOTH_MAT)
+		detail("Wound", Vector3.new(0.6, 0.85, 0.1), Vector3.new(-0.3, 0.04, -0.42), skinDark, SKIN_MAT)
+		detail("Rib1", Vector3.new(0.5, 0.08, 0.1), Vector3.new(-0.3, 0.2, -0.46), BONE_COLOR, BONE_MAT)
+		detail("Rib2", Vector3.new(0.42, 0.08, 0.1), Vector3.new(-0.3, 0.02, -0.46), BONE_COLOR, BONE_MAT)
+		detail("Rib3", Vector3.new(0.32, 0.08, 0.1), Vector3.new(-0.3, -0.16, -0.46), BONE_COLOR, BONE_MAT)
+		detail("BackSpike1", Vector3.new(0.2, 0.4, 0.2), Vector3.new(0, 0.25, 0.48), BONE_COLOR, BONE_MAT)
+		detail("BackSpike2", Vector3.new(0.18, 0.34, 0.18), Vector3.new(0, -0.25, 0.48), BONE_COLOR, BONE_MAT)
+		detail("ClawL", Vector3.new(0.44, 0.3, 0.5), Vector3.new(-1.0, -0.88, -0.1), skinDark, SKIN_MAT)
+		detail("ClawR", Vector3.new(0.44, 0.3, 0.5), Vector3.new(1.0, -0.88, -0.1), skinDark, SKIN_MAT)
+		detail("NailL", Vector3.new(0.14, 0.14, 0.4), Vector3.new(-1.0, -1.02, -0.42), BONE_COLOR, BONE_MAT)
+		detail("NailR", Vector3.new(0.14, 0.14, 0.4), Vector3.new(1.0, -1.02, -0.42), BONE_COLOR, BONE_MAT)
+		detail("Jaw", Vector3.new(0.78, 0.24, 0.26), Vector3.new(0, 1.04, -0.42), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(0.58, 0.16, 0.1), Vector3.new(0, 1.06, -0.57), Color3.fromRGB(44, 18, 18), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.1, 0.1, 0.08), Vector3.new(-0.16, 1.1, -0.62), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.1, 0.1, 0.08), Vector3.new(0.16, 1.1, -0.62), BONE_COLOR, BONE_MAT)
+		detail("ShoeL", Vector3.new(0.64, 0.3, 0.84), Vector3.new(-0.55, -2.44, -0.2), Color3.fromRGB(32, 30, 34), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.64, 0.3, 0.84), Vector3.new(0.55, -2.44, -0.2), Color3.fromRGB(32, 30, 34), PANTS_MAT)
+		detail("ShoeBack", Vector3.new(0.64, 0.3, 0.84), Vector3.new(0, -2.44, 0.32), Color3.fromRGB(32, 30, 34), PANTS_MAT)
+
+		local eyeColor = Color3.fromRGB(255, 228, 76)
+		eye(0, 1.4, -0.56, 0.55, 0.4, eyeColor)
 	elseif variant == "crawler" then
-		torso = add("Torso", Vector3.new(1.5, 0.7, 2.0), Vector3.new(0, 0, 0), Color3.fromRGB(84, 108, 72))
-		add("Head", Vector3.new(0.9, 0.9, 0.9), Vector3.new(0, 0.25, -1.15), Color3.fromRGB(104, 128, 84))
-		add("ArmL", Vector3.new(0.4, 0.4, 1.3), Vector3.new(-0.85, 0.0, -0.75), Color3.fromRGB(84, 108, 72))
-		add("ArmR", Vector3.new(0.4, 0.4, 1.3), Vector3.new(0.85, 0.0, -0.75), Color3.fromRGB(84, 108, 72))
-		add("LegL", Vector3.new(0.55, 0.55, 1.0), Vector3.new(-0.5, -0.05, 0.9), Color3.fromRGB(64, 84, 56))
-		add("LegR", Vector3.new(0.55, 0.55, 1.0), Vector3.new(0.5, -0.05, 0.9), Color3.fromRGB(64, 84, 56))
+		local skin = Color3.fromRGB(98, 120, 82)
+		local skinDark = Color3.fromRGB(74, 92, 62)
+		local rags = Color3.fromRGB(58, 64, 48)
 
-		local eyeColor = Color3.fromRGB(255, 40, 30)
-		for _, x in ipairs({ -0.22, 0.22 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.14, 0.14, 0.12),
-				CFrame = CFrame.new(x, 0.3, -1.62),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
+		torso = add("Torso", Vector3.new(1.5, 0.7, 2.0), Vector3.new(0, 0, 0), skin, SKIN_MAT)
+		add("Head", Vector3.new(0.9, 0.9, 0.9), Vector3.new(0, 0.25, -1.15), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.4, 0.4, 1.3), Vector3.new(-0.85, 0.0, -0.75), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.4, 0.4, 1.3), Vector3.new(0.85, 0.0, -0.75), skin, SKIN_MAT)
+		add("LegL", Vector3.new(0.55, 0.55, 1.0), Vector3.new(-0.5, -0.05, 0.9), skinDark, SKIN_MAT)
+		add("LegR", Vector3.new(0.55, 0.55, 1.0), Vector3.new(0.5, -0.05, 0.9), skinDark, SKIN_MAT)
+
+		detail("Rags", Vector3.new(1.56, 0.74, 1.0), Vector3.new(0, 0, 0.35), rags, CLOTH_MAT)
+		detail("Spine1", Vector3.new(0.18, 0.3, 0.34), Vector3.new(0, 0.46, -0.05), BONE_COLOR, BONE_MAT)
+		detail("Spine2", Vector3.new(0.16, 0.26, 0.3), Vector3.new(0, 0.46, 0.4), BONE_COLOR, BONE_MAT)
+		detail("Spine3", Vector3.new(0.14, 0.22, 0.26), Vector3.new(0, 0.46, 0.82), BONE_COLOR, BONE_MAT)
+		detail("ClawL", Vector3.new(0.48, 0.2, 0.34), Vector3.new(-0.85, 0.0, -1.46), skinDark, SKIN_MAT)
+		detail("ClawR", Vector3.new(0.48, 0.2, 0.34), Vector3.new(0.85, 0.0, -1.46), skinDark, SKIN_MAT)
+		detail("Jaw", Vector3.new(0.74, 0.24, 0.24), Vector3.new(0, 0.08, -1.58), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(0.56, 0.16, 0.1), Vector3.new(0, 0.12, -1.71), Color3.fromRGB(46, 20, 20), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.1, 0.1, 0.08), Vector3.new(-0.16, 0.2, -1.76), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.1, 0.1, 0.08), Vector3.new(0.16, 0.2, -1.76), BONE_COLOR, BONE_MAT)
+
+		local eyeColor = Color3.fromRGB(255, 46, 34)
+		eye(-0.22, 0.36, -1.61, 0.16, 0.14, eyeColor)
+		eye(0.22, 0.36, -1.61, 0.16, 0.14, eyeColor)
 	elseif variant == "sprinter" then
-		torso = add("Torso", Vector3.new(1.4, 1.7, 0.8), Vector3.new(0, 0, 0), Color3.fromRGB(78, 104, 70))
-		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.35, 0), Color3.fromRGB(96, 124, 82))
-		add("ArmL", Vector3.new(0.4, 1.6, 0.4), Vector3.new(-0.9, -0.1, 0), Color3.fromRGB(78, 104, 70))
-		add("ArmR", Vector3.new(0.4, 1.6, 0.4), Vector3.new(0.9, -0.1, 0), Color3.fromRGB(78, 104, 70))
-		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.45, -1.75, 0), Color3.fromRGB(58, 78, 52))
-		add("LegR", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0.45, -1.75, 0), Color3.fromRGB(58, 78, 52))
+		local skin = Color3.fromRGB(126, 142, 104)
+		local skinDark = Color3.fromRGB(100, 116, 84)
+		local shirt = Color3.fromRGB(150, 74, 42)
+		local pants = Color3.fromRGB(46, 44, 52)
+
+		torso = add("Torso", Vector3.new(1.4, 1.7, 0.8), Vector3.new(0, 0, 0), shirt, CLOTH_MAT)
+		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.35, 0), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.4, 1.6, 0.4), Vector3.new(-0.9, -0.1, 0), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.4, 1.6, 0.4), Vector3.new(0.9, -0.1, 0), skin, SKIN_MAT)
+		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.45, -1.75, 0), pants, PANTS_MAT)
+		add("LegR", Vector3.new(0.6, 1.7, 0.6), Vector3.new(0.45, -1.75, 0), pants, PANTS_MAT)
+
+		detail("Hood", Vector3.new(0.92, 0.4, 0.5), Vector3.new(0, 1.86, 0.36), shirt, CLOTH_MAT)
+		detail("Collar", Vector3.new(1.02, 0.26, 0.86), Vector3.new(0, 0.84, 0.08), shirt, CLOTH_MAT)
+		detail("SleeveL", Vector3.new(0.5, 0.66, 0.5), Vector3.new(-0.9, 0.42, 0), shirt, CLOTH_MAT)
+		detail("SleeveR", Vector3.new(0.5, 0.66, 0.5), Vector3.new(0.9, 0.42, 0), shirt, CLOTH_MAT)
+		detail("WrapL", Vector3.new(0.46, 0.34, 0.46), Vector3.new(-0.9, -0.76, 0), Color3.fromRGB(216, 208, 190), CLOTH_MAT)
+		detail("WrapR", Vector3.new(0.46, 0.34, 0.46), Vector3.new(0.9, -0.76, 0), Color3.fromRGB(216, 208, 190), CLOTH_MAT)
+		detail("Belt", Vector3.new(1.46, 0.18, 0.86), Vector3.new(0, -0.74, 0), Color3.fromRGB(32, 30, 34), PANTS_MAT)
+		detail("Jaw", Vector3.new(0.8, 0.26, 0.26), Vector3.new(0, 1.06, -0.42), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(0.6, 0.18, 0.1), Vector3.new(0, 1.08, -0.57), Color3.fromRGB(48, 20, 20), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.1, 0.1, 0.08), Vector3.new(-0.15, 1.12, -0.62), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.1, 0.1, 0.08), Vector3.new(0.15, 1.12, -0.62), BONE_COLOR, BONE_MAT)
+		detail("ShoeL", Vector3.new(0.64, 0.3, 0.82), Vector3.new(-0.45, -2.44, -0.08), Color3.fromRGB(224, 220, 210), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.64, 0.3, 0.82), Vector3.new(0.45, -2.44, -0.08), Color3.fromRGB(224, 220, 210), PANTS_MAT)
+		detail("StripeL", Vector3.new(0.06, 1.1, 0.16), Vector3.new(-0.77, -1.3, 0), Color3.fromRGB(232, 224, 210), CLOTH_MAT)
+		detail("StripeR", Vector3.new(0.06, 1.1, 0.16), Vector3.new(0.77, -1.3, 0), Color3.fromRGB(232, 224, 210), CLOTH_MAT)
 
 		local eyeColor = Color3.fromRGB(255, 150, 60)
-		for _, x in ipairs({ -0.23, 0.23 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.16, 0.16, 0.13),
-				CFrame = CFrame.new(x, 1.42, -0.52),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
+		eye(-0.23, 1.42, -0.52, 0.16, 0.16, eyeColor)
+		eye(0.23, 1.42, -0.52, 0.16, 0.16, eyeColor)
 	elseif variant == "spitter" then
-		torso = add("Torso", Vector3.new(2.0, 1.8, 1.2), Vector3.new(0, 0, 0), Color3.fromRGB(88, 130, 76))
-		add("Head", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.5, 0), Color3.fromRGB(104, 150, 88))
-		add("ArmL", Vector3.new(0.5, 1.6, 0.5), Vector3.new(-1.2, -0.1, 0), Color3.fromRGB(88, 130, 76))
-		add("ArmR", Vector3.new(0.5, 1.6, 0.5), Vector3.new(1.2, -0.1, 0), Color3.fromRGB(88, 130, 76))
-		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.55, -1.75, 0), Color3.fromRGB(66, 98, 58))
-		add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.55, -1.75, 0), Color3.fromRGB(66, 98, 58))
+		local skin = Color3.fromRGB(96, 140, 84)
+		local skinDark = Color3.fromRGB(72, 112, 64)
+		local rags = Color3.fromRGB(64, 76, 48)
 
-		local mouthColor = Color3.fromRGB(90, 230, 90)
-		local mouth = newPart({
-			Name = "Mouth",
-			Size = Vector3.new(0.7, 0.45, 0.2),
-			CFrame = CFrame.new(0, 1.35, -0.6),
-			Color = mouthColor,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			CanQuery = false,
-		}, model)
-		table.insert(parts, mouth)
-		colors[mouth] = mouthColor
+		torso = add("Torso", Vector3.new(2.0, 1.8, 1.2), Vector3.new(0, 0, 0), rags, CLOTH_MAT)
+		add("Head", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.5, 0), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.5, 1.6, 0.5), Vector3.new(-1.2, -0.1, 0), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.5, 1.6, 0.5), Vector3.new(1.2, -0.1, 0), skin, SKIN_MAT)
+		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.55, -1.75, 0), skinDark, SKIN_MAT)
+		add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.55, -1.75, 0), skinDark, SKIN_MAT)
 
-		local sacColor = Color3.fromRGB(70, 190, 80)
-		local sac = newPart({
-			Name = "PoisonSac",
-			Size = Vector3.new(1.0, 1.0, 1.0),
-			CFrame = CFrame.new(0, 0.2, 0.85),
-			Color = sacColor,
-			Material = Enum.Material.Neon,
-			Transparency = 0.25,
-			CanCollide = false,
-			CanQuery = false,
-			Shape = Enum.PartType.Ball,
-		}, model)
-		table.insert(parts, sac)
-		colors[sac] = sacColor
+		local mouthColor = Color3.fromRGB(96, 240, 96)
+		detail("Mouth", Vector3.new(0.7, 0.42, 0.16), Vector3.new(0, 1.36, -0.6), mouthColor, Enum.Material.Neon)
+		detail("ThroatSac", Vector3.new(0.9, 0.8, 0.6), Vector3.new(0, 0.7, -0.5), mouthColor, Enum.Material.Neon, { transparency = 0.25 })
+		ball("PoisonSac", 1.05, Vector3.new(0, 0.25, 0.82), Color3.fromRGB(74, 196, 84), Enum.Material.Neon, { transparency = 0.2 })
+		ball("PustuleL", 0.34, Vector3.new(-1.2, 0.45, -0.18), Color3.fromRGB(130, 250, 110), Enum.Material.Neon, { transparency = 0.1 })
+		ball("PustuleR", 0.28, Vector3.new(1.2, 0.2, -0.2), Color3.fromRGB(130, 250, 110), Enum.Material.Neon, { transparency = 0.1 })
+		ball("PustuleB", 0.4, Vector3.new(0.55, 0.55, 0.5), Color3.fromRGB(130, 250, 110), Enum.Material.Neon, { transparency = 0.1 })
+		detail("Burns", Vector3.new(0.5, 0.4, 0.12), Vector3.new(-0.6, 0.15, -0.62), Color3.fromRGB(54, 88, 46), SKIN_MAT)
+		detail("Belt", Vector3.new(2.06, 0.2, 1.26), Vector3.new(0, -0.82, 0), Color3.fromRGB(34, 30, 28), PANTS_MAT)
+		detail("Tatter", Vector3.new(0.7, 0.42, 0.14), Vector3.new(0.4, -1.0, 0.5), rags, CLOTH_MAT)
+		detail("Jaw", Vector3.new(0.86, 0.26, 0.26), Vector3.new(0, 1.16, -0.46), skinDark, SKIN_MAT)
+		detail("ShoeL", Vector3.new(0.74, 0.3, 0.9), Vector3.new(-0.55, -2.44, -0.08), Color3.fromRGB(34, 30, 28), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.74, 0.3, 0.9), Vector3.new(0.55, -2.44, -0.08), Color3.fromRGB(34, 30, 28), PANTS_MAT)
+		detail("HandL", Vector3.new(0.56, 0.34, 0.56), Vector3.new(-1.2, -0.88, -0.04), skinDark, SKIN_MAT)
+		detail("HandR", Vector3.new(0.56, 0.34, 0.56), Vector3.new(1.2, -0.88, -0.04), skinDark, SKIN_MAT)
+		detail("SleeveL", Vector3.new(0.58, 0.5, 0.58), Vector3.new(-1.2, 0.5, 0), rags, CLOTH_MAT)
+		detail("SleeveR", Vector3.new(0.58, 0.5, 0.58), Vector3.new(1.2, 0.5, 0), rags, CLOTH_MAT)
 
-		local eyeColor = Color3.fromRGB(255, 220, 70)
-		for _, x in ipairs({ -0.25, 0.25 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.16, 0.16, 0.13),
-				CFrame = CFrame.new(x, 1.55, -0.58),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
-	elseif variant == "boss1" then
-		torso = add("Torso", Vector3.new(4.6, 4.2, 2.4), Vector3.new(0, 0, 0), Color3.fromRGB(128, 42, 46))
-		add("Head", Vector3.new(2.6, 2.6, 2.6), Vector3.new(0, 3.4, 0), Color3.fromRGB(152, 60, 62))
-		add("ArmL", Vector3.new(1.5, 3.8, 1.5), Vector3.new(-3.05, 0.1, 0), Color3.fromRGB(110, 34, 38))
-		add("ArmR", Vector3.new(1.5, 3.8, 1.5), Vector3.new(3.05, 0.1, 0), Color3.fromRGB(110, 34, 38))
-		add("ArmL2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(-3.35, -2.4, 0.1), Color3.fromRGB(96, 28, 32))
-		add("ArmR2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(3.35, -2.4, 0.1), Color3.fromRGB(96, 28, 32))
-		add("LegL", Vector3.new(1.9, 3.6, 1.9), Vector3.new(-1.25, -3.9, 0), Color3.fromRGB(78, 22, 26))
-		add("LegR", Vector3.new(1.9, 3.6, 1.9), Vector3.new(1.25, -3.9, 0), Color3.fromRGB(78, 22, 26))
+		local eyeColor = Color3.fromRGB(255, 228, 80)
+		eye(-0.25, 1.56, -0.58, 0.16, 0.16, eyeColor)
+		eye(0.25, 1.56, -0.58, 0.16, 0.16, eyeColor)
+	elseif variant == "bloater" then
+		local skin = Color3.fromRGB(150, 156, 78)
+		local skinDark = Color3.fromRGB(116, 122, 58)
+		local rags = Color3.fromRGB(74, 60, 44)
+		local toxic = Color3.fromRGB(130, 250, 90)
 
-		local eyeColor = Color3.fromRGB(255, 230, 60)
-		for _, x in ipairs({ -0.62, 0.62 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.5, 0.28, 0.2),
-				CFrame = CFrame.new(x, 3.5, -1.32),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
-	elseif variant == "boss2" then
-		torso = add("Torso", Vector3.new(3.0, 3.6, 1.6), Vector3.new(0, 0, 0), Color3.fromRGB(58, 118, 62))
-		add("Head", Vector3.new(2.0, 2.0, 2.0), Vector3.new(0, 2.9, 0), Color3.fromRGB(76, 146, 78))
-		add("ArmL", Vector3.new(0.95, 3.6, 0.95), Vector3.new(-2.0, 0, 0), Color3.fromRGB(50, 104, 54))
-		add("ArmR", Vector3.new(0.95, 3.6, 0.95), Vector3.new(2.0, 0, 0), Color3.fromRGB(50, 104, 54))
-		add("LegL", Vector3.new(1.25, 4.2, 1.25), Vector3.new(-0.95, -4.0, -0.1), Color3.fromRGB(38, 86, 42))
-		add("LegR", Vector3.new(1.25, 4.2, 1.25), Vector3.new(0.95, -4.0, -0.1), Color3.fromRGB(38, 86, 42))
+		torso = add("Torso", Vector3.new(2.2, 2.0, 1.5), Vector3.new(0, 0, 0), skin, SKIN_MAT)
+		add("Head", Vector3.new(0.9, 0.9, 0.9), Vector3.new(0, 1.6, -0.12), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.55, 1.5, 0.55), Vector3.new(-1.35, -0.2, 0), skinDark, SKIN_MAT)
+		add("ArmR", Vector3.new(0.55, 1.5, 0.55), Vector3.new(1.35, -0.2, 0), skinDark, SKIN_MAT)
+		add("LegL", Vector3.new(0.8, 1.4, 0.8), Vector3.new(-0.65, -2.05, 0), skinDark, SKIN_MAT)
+		add("LegR", Vector3.new(0.8, 1.4, 0.8), Vector3.new(0.65, -2.05, 0), skinDark, SKIN_MAT)
 
-		local eyeColor = Color3.fromRGB(180, 255, 90)
-		for _, x in ipairs({ -0.45, 0.45 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.5, 0.3, 0.2),
-				CFrame = CFrame.new(x, 3.0, -1.02),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
-	elseif variant == "boss3" then
-		torso = add("Torso", Vector3.new(5.0, 4.6, 2.6), Vector3.new(0, 0, 0), Color3.fromRGB(96, 52, 128))
-		add("Head", Vector3.new(3.0, 3.0, 3.0), Vector3.new(0, 3.8, 0), Color3.fromRGB(120, 68, 154))
-		-- 3 arms
-		add("ArmL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-3.3, 0.2, 0), Color3.fromRGB(82, 42, 112))
-		add("ArmR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(3.3, 0.2, 0), Color3.fromRGB(82, 42, 112))
-		add("ArmMid", Vector3.new(1.4, 3.8, 1.4), Vector3.new(0, 1.4, -1.9), Color3.fromRGB(88, 46, 118))
-		-- 4 legs
-		add("LegFL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-1.35, -4.0, -1.05), Color3.fromRGB(62, 30, 88))
-		add("LegFR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(1.35, -4.0, -1.05), Color3.fromRGB(62, 30, 88))
-		add("LegBL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-1.35, -4.0, 1.05), Color3.fromRGB(62, 30, 88))
-		add("LegBR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(1.35, -4.0, 1.05), Color3.fromRGB(62, 30, 88))
+		ball("BellySac", 1.5, Vector3.new(0, -0.05, -0.42), toxic, Enum.Material.Neon, { transparency = 0.2 })
+		ball("Boil1", 0.4, Vector3.new(-1.35, 0.45, -0.12), Color3.fromRGB(220, 240, 90), Enum.Material.Neon, { transparency = 0.1 })
+		ball("Boil2", 0.34, Vector3.new(1.3, 0.55, 0.1), Color3.fromRGB(220, 240, 90), Enum.Material.Neon, { transparency = 0.1 })
+		ball("Boil3", 0.42, Vector3.new(0.5, 0.85, 0.62), Color3.fromRGB(220, 240, 90), Enum.Material.Neon, { transparency = 0.1 })
+		ball("Boil4", 0.3, Vector3.new(-0.62, 0.35, 0.72), Color3.fromRGB(220, 240, 90), Enum.Material.Neon, { transparency = 0.1 })
+		detail("Neck", Vector3.new(0.72, 0.34, 0.72), Vector3.new(0, 1.06, -0.12), skinDark, SKIN_MAT)
+		detail("Pants", Vector3.new(1.72, 0.62, 1.56), Vector3.new(0, -0.78, 0), rags, CLOTH_MAT)
+		detail("Mouth", Vector3.new(0.5, 0.28, 0.12), Vector3.new(0, 1.52, -0.6), toxic, Enum.Material.Neon)
+		detail("Jaw", Vector3.new(0.66, 0.22, 0.22), Vector3.new(0, 1.38, -0.48), skinDark, SKIN_MAT)
+		detail("HandL", Vector3.new(0.62, 0.36, 0.62), Vector3.new(-1.35, -1.0, -0.04), skinDark, SKIN_MAT)
+		detail("HandR", Vector3.new(0.62, 0.36, 0.62), Vector3.new(1.35, -1.0, -0.04), skinDark, SKIN_MAT)
+		detail("ShoeL", Vector3.new(0.86, 0.3, 1.0), Vector3.new(-0.65, -2.7, -0.08), Color3.fromRGB(38, 32, 28), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.86, 0.3, 1.0), Vector3.new(0.65, -2.7, -0.08), Color3.fromRGB(38, 32, 28), PANTS_MAT)
+
+		local eyeColor = Color3.fromRGB(255, 236, 90)
+		eye(-0.22, 1.66, -0.48, 0.16, 0.16, eyeColor)
+		eye(0.22, 1.66, -0.48, 0.16, 0.16, eyeColor)
+	elseif variant == "stalker" then
+		local skin = Color3.fromRGB(62, 46, 84)
+		local skinDark = Color3.fromRGB(44, 32, 62)
+		local cloth = Color3.fromRGB(30, 26, 40)
+		local glow = Color3.fromRGB(255, 70, 190)
+
+		torso = add("Torso", Vector3.new(1.3, 1.7, 0.7), Vector3.new(0, 0, 0), cloth, CLOTH_MAT)
+		add("Head", Vector3.new(0.95, 0.95, 0.95), Vector3.new(0, 1.35, -0.05), skin, Enum.Material.Slate)
+		add("ArmL", Vector3.new(0.35, 1.95, 0.35), Vector3.new(-0.85, -0.2, -0.05), skin, Enum.Material.Slate)
+		add("ArmR", Vector3.new(0.35, 1.95, 0.35), Vector3.new(0.85, -0.2, -0.05), skin, Enum.Material.Slate)
+		add("LegL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-0.45, -1.75, 0), skinDark, Enum.Material.Slate)
+		add("LegR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(0.45, -1.75, 0), skinDark, Enum.Material.Slate)
+
+		detail("Cape", Vector3.new(1.15, 1.35, 0.14), Vector3.new(0, 0.05, 0.42), cloth, CLOTH_MAT)
+		detail("CapeTatter1", Vector3.new(0.34, 0.65, 0.1), Vector3.new(-0.34, -0.92, 0.44), cloth, CLOTH_MAT)
+		detail("CapeTatter2", Vector3.new(0.28, 0.5, 0.1), Vector3.new(0.3, -0.84, 0.44), cloth, CLOTH_MAT)
+		detail("Hood", Vector3.new(0.9, 0.42, 0.46), Vector3.new(0, 1.8, 0.24), cloth, CLOTH_MAT)
+		detail("ChestGlow", Vector3.new(0.12, 0.72, 0.08), Vector3.new(0, 0.18, -0.38), glow, Enum.Material.Neon)
+		detail("ChestGlowL", Vector3.new(0.3, 0.1, 0.08), Vector3.new(-0.26, 0.34, -0.38), glow, Enum.Material.Neon)
+		detail("ChestGlowR", Vector3.new(0.3, 0.1, 0.08), Vector3.new(0.26, 0.34, -0.38), glow, Enum.Material.Neon)
+		detail("Spine1", Vector3.new(0.16, 0.32, 0.16), Vector3.new(0, 0.6, 0.56), BONE_COLOR, BONE_MAT)
+		detail("Spine2", Vector3.new(0.14, 0.3, 0.14), Vector3.new(0, 0.2, 0.56), BONE_COLOR, BONE_MAT)
+		detail("Spine3", Vector3.new(0.12, 0.26, 0.12), Vector3.new(0, -0.2, 0.56), BONE_COLOR, BONE_MAT)
+		detail("HandL", Vector3.new(0.42, 0.32, 0.42), Vector3.new(-0.85, -1.08, -0.05), skinDark, Enum.Material.Slate)
+		detail("HandR", Vector3.new(0.42, 0.32, 0.42), Vector3.new(0.85, -1.08, -0.05), skinDark, Enum.Material.Slate)
+		detail("ClawL1", Vector3.new(0.1, 0.62, 0.14), Vector3.new(-0.98, -1.42, -0.2), BONE_COLOR, BONE_MAT)
+		detail("ClawL2", Vector3.new(0.1, 0.7, 0.14), Vector3.new(-0.85, -1.46, -0.24), BONE_COLOR, BONE_MAT)
+		detail("ClawL3", Vector3.new(0.1, 0.62, 0.14), Vector3.new(-0.72, -1.42, -0.2), BONE_COLOR, BONE_MAT)
+		detail("ClawR1", Vector3.new(0.1, 0.62, 0.14), Vector3.new(0.72, -1.42, -0.2), BONE_COLOR, BONE_MAT)
+		detail("ClawR2", Vector3.new(0.1, 0.7, 0.14), Vector3.new(0.85, -1.46, -0.24), BONE_COLOR, BONE_MAT)
+		detail("ClawR3", Vector3.new(0.1, 0.62, 0.14), Vector3.new(0.98, -1.42, -0.2), BONE_COLOR, BONE_MAT)
+		detail("Jaw", Vector3.new(0.72, 0.24, 0.24), Vector3.new(0, 1.08, -0.46), skinDark, Enum.Material.Slate)
+		detail("Mouth", Vector3.new(0.5, 0.16, 0.1), Vector3.new(0, 1.1, -0.6), glow, Enum.Material.Neon)
+		detail("ShoeL", Vector3.new(0.54, 0.3, 0.76), Vector3.new(-0.45, -2.44, -0.08), Color3.fromRGB(24, 22, 28), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.54, 0.3, 0.76), Vector3.new(0.45, -2.44, -0.08), Color3.fromRGB(24, 22, 28), PANTS_MAT)
 
 		local eyeColor = Color3.fromRGB(255, 70, 190)
-		for _, x in ipairs({ -0.85, 0, 0.85 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.55, 0.35, 0.2),
-				CFrame = CFrame.new(x, 3.95, -1.52),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
-	else
-		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), ZOMBIE_TORSO)
-		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), ZOMBIE_SKIN)
-		add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), ZOMBIE_TORSO)
-		add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), ZOMBIE_TORSO)
-		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), ZOMBIE_LEG)
-		add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.5, -1.75, 0), ZOMBIE_LEG)
+		eye(-0.22, 1.42, -0.52, 0.16, 0.12, eyeColor)
+		eye(0.22, 1.42, -0.52, 0.16, 0.12, eyeColor)
+	elseif variant == "boss1" then
+		local skin = Color3.fromRGB(128, 42, 46)
+		local skinDark = Color3.fromRGB(96, 28, 32)
+		local armor = Color3.fromRGB(46, 40, 44)
 
-		local eyeColor = Color3.fromRGB(255, 40, 30)
-		for _, x in ipairs({ -0.26, 0.26 }) do
-			local eye = newPart({
-				Name = "Eye",
-				Size = Vector3.new(0.18, 0.18, 0.14),
-				CFrame = CFrame.new(x, 1.58, -0.6),
-				Color = eyeColor,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-			}, model)
-			table.insert(parts, eye)
-			colors[eye] = eyeColor
-		end
+		torso = add("Torso", Vector3.new(4.6, 4.2, 2.4), Vector3.new(0, 0, 0), skin, Enum.Material.Sand)
+		add("Head", Vector3.new(2.6, 2.6, 2.6), Vector3.new(0, 3.4, 0), skin, Enum.Material.Sand)
+		add("ArmL", Vector3.new(1.5, 3.8, 1.5), Vector3.new(-3.05, 0.1, 0), skin, Enum.Material.Sand)
+		add("ArmR", Vector3.new(1.5, 3.8, 1.5), Vector3.new(3.05, 0.1, 0), skin, Enum.Material.Sand)
+		add("ArmL2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(-3.35, -2.4, 0.1), skinDark, Enum.Material.Sand)
+		add("ArmR2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(3.35, -2.4, 0.1), skinDark, Enum.Material.Sand)
+		add("LegL", Vector3.new(1.9, 3.6, 1.9), Vector3.new(-1.25, -3.9, 0), skinDark, Enum.Material.Sand)
+		add("LegR", Vector3.new(1.9, 3.6, 1.9), Vector3.new(1.25, -3.9, 0), skinDark, Enum.Material.Sand)
+
+		detail("ChestPlate", Vector3.new(3.6, 2.4, 0.5), Vector3.new(0, 0.45, -1.34), armor, PLATE_MAT)
+		detail("Crack1", Vector3.new(1.5, 0.3, 0.14), Vector3.new(-0.2, 0.85, -1.63), Color3.fromRGB(255, 140, 60), Enum.Material.Neon)
+		detail("Crack2", Vector3.new(0.9, 0.26, 0.14), Vector3.new(0.5, 0.4, -1.63), Color3.fromRGB(255, 140, 60), Enum.Material.Neon)
+		detail("Crack3", Vector3.new(0.7, 0.24, 0.14), Vector3.new(-0.75, 0.1, -1.63), Color3.fromRGB(255, 140, 60), Enum.Material.Neon)
+		detail("ShoulderL", Vector3.new(1.9, 1.0, 2.0), Vector3.new(-3.05, 1.95, 0), armor, SHELL_MAT)
+		detail("ShoulderR", Vector3.new(1.9, 1.0, 2.0), Vector3.new(3.05, 1.95, 0), armor, SHELL_MAT)
+		detail("SpikeL1", Vector3.new(0.45, 1.1, 0.45), Vector3.new(-3.5, 2.9, 0), BONE_COLOR, BONE_MAT)
+		detail("SpikeL2", Vector3.new(0.4, 0.95, 0.4), Vector3.new(-2.7, 2.9, 0.3), BONE_COLOR, BONE_MAT)
+		detail("SpikeR1", Vector3.new(0.45, 1.1, 0.45), Vector3.new(3.5, 2.9, 0), BONE_COLOR, BONE_MAT)
+		detail("SpikeR2", Vector3.new(0.4, 0.95, 0.4), Vector3.new(2.7, 2.9, 0.3), BONE_COLOR, BONE_MAT)
+		detail("HornL", Vector3.new(0.45, 1.0, 0.45), Vector3.new(-0.95, 4.9, 0), BONE_COLOR, BONE_MAT)
+		detail("HornR", Vector3.new(0.45, 1.0, 0.45), Vector3.new(0.95, 4.9, 0), BONE_COLOR, BONE_MAT)
+		detail("Belt", Vector3.new(4.74, 0.55, 2.54), Vector3.new(0, -1.55, 0), Color3.fromRGB(40, 30, 24), PANTS_MAT)
+		detail("Buckle", Vector3.new(1.0, 0.8, 0.24), Vector3.new(0, -1.55, -1.3), Color3.fromRGB(200, 166, 86), Enum.Material.Metal)
+		detail("Loincloth", Vector3.new(1.6, 1.25, 0.3), Vector3.new(0, -2.6, -1.15), Color3.fromRGB(66, 34, 34), CLOTH_MAT)
+		detail("Jaw", Vector3.new(2.2, 0.65, 0.65), Vector3.new(0, 2.75, -1.1), skinDark, Enum.Material.Sand)
+		detail("Mouth", Vector3.new(1.8, 0.45, 0.2), Vector3.new(0, 2.8, -1.46), Color3.fromRGB(44, 16, 16), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.34, 0.4, 0.18), Vector3.new(-0.55, 3.0, -1.56), BONE_COLOR, BONE_MAT)
+		detail("ToothC", Vector3.new(0.34, 0.4, 0.18), Vector3.new(0, 2.96, -1.58), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.34, 0.4, 0.18), Vector3.new(0.55, 3.0, -1.56), BONE_COLOR, BONE_MAT)
+		detail("TuskL", Vector3.new(0.4, 1.1, 0.4), Vector3.new(-1.05, 2.9, -1.2), BONE_COLOR, BONE_MAT)
+		detail("TuskR", Vector3.new(0.4, 1.1, 0.4), Vector3.new(1.05, 2.9, -1.2), BONE_COLOR, BONE_MAT)
+		detail("Scar", Vector3.new(0.16, 1.2, 0.1), Vector3.new(0.7, 3.8, -1.32), Color3.fromRGB(72, 18, 22), Enum.Material.Slate)
+		detail("HandL", Vector3.new(1.6, 0.8, 1.6), Vector3.new(-3.05, -1.8, 0), skinDark, Enum.Material.Sand)
+		detail("HandR", Vector3.new(1.6, 0.8, 1.6), Vector3.new(3.05, -1.8, 0), skinDark, Enum.Material.Sand)
+		detail("HandL2", Vector3.new(1.4, 0.75, 1.4), Vector3.new(-3.35, -4.0, 0.1), skinDark, Enum.Material.Sand)
+		detail("HandR2", Vector3.new(1.4, 0.75, 1.4), Vector3.new(3.35, -4.0, 0.1), skinDark, Enum.Material.Sand)
+		detail("FootL", Vector3.new(2.0, 0.7, 3.0), Vector3.new(-1.25, -5.55, -0.5), Color3.fromRGB(60, 30, 28), PANTS_MAT)
+		detail("FootR", Vector3.new(2.0, 0.7, 3.0), Vector3.new(1.25, -5.55, -0.5), Color3.fromRGB(60, 30, 28), PANTS_MAT)
+
+		local eyeColor = Color3.fromRGB(255, 230, 60)
+		eye(-0.62, 3.5, -1.33, 0.5, 0.28, eyeColor)
+		eye(0.62, 3.5, -1.33, 0.5, 0.28, eyeColor)
+	elseif variant == "boss2" then
+		local skin = Color3.fromRGB(64, 128, 68)
+		local skinDark = Color3.fromRGB(46, 100, 52)
+		local cloth = Color3.fromRGB(28, 32, 34)
+		local glow = Color3.fromRGB(170, 255, 90)
+
+		torso = add("Torso", Vector3.new(3.0, 3.6, 1.6), Vector3.new(0, 0, 0), cloth, CLOTH_MAT)
+		add("Head", Vector3.new(2.0, 2.0, 2.0), Vector3.new(0, 2.9, 0), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.95, 3.6, 0.95), Vector3.new(-2.0, 0, 0), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.95, 3.6, 0.95), Vector3.new(2.0, 0, 0), skin, SKIN_MAT)
+		add("LegL", Vector3.new(1.25, 4.2, 1.25), Vector3.new(-0.95, -4.0, -0.1), skinDark, SKIN_MAT)
+		add("LegR", Vector3.new(1.25, 4.2, 1.25), Vector3.new(0.95, -4.0, -0.1), skinDark, SKIN_MAT)
+
+		detail("Mantle", Vector3.new(2.8, 3.2, 0.3), Vector3.new(0, 0.4, 1.0), cloth, CLOTH_MAT)
+		detail("MantleL", Vector3.new(0.6, 1.7, 0.22), Vector3.new(-1.05, -1.7, 1.02), cloth, CLOTH_MAT)
+		detail("MantleR", Vector3.new(0.54, 1.4, 0.22), Vector3.new(1.0, -1.55, 1.02), cloth, CLOTH_MAT)
+		detail("ChestPlate", Vector3.new(2.1, 1.7, 0.3), Vector3.new(0, 0.4, -0.9), Color3.fromRGB(72, 76, 84), PLATE_MAT)
+		detail("VeinL", Vector3.new(0.16, 2.0, 0.1), Vector3.new(-0.55, 0.35, -1.07), glow, Enum.Material.Neon)
+		detail("VeinR", Vector3.new(0.16, 1.6, 0.1), Vector3.new(0.55, 0.2, -1.07), glow, Enum.Material.Neon)
+		detail("VeinMid", Vector3.new(0.5, 0.14, 0.1), Vector3.new(0, 0.85, -1.07), glow, Enum.Material.Neon)
+		detail("BackSpike1", Vector3.new(0.42, 1.3, 0.42), Vector3.new(0, 1.5, 1.15), BONE_COLOR, BONE_MAT)
+		detail("BackSpike2", Vector3.new(0.36, 1.0, 0.36), Vector3.new(0, 0.3, 1.18), BONE_COLOR, BONE_MAT)
+		detail("BackSpike3", Vector3.new(0.3, 0.8, 0.3), Vector3.new(0, -0.8, 1.15), BONE_COLOR, BONE_MAT)
+		detail("ShoulderL", Vector3.new(1.3, 0.7, 1.6), Vector3.new(-2.0, 1.85, 0), Color3.fromRGB(72, 76, 84), SHELL_MAT)
+		detail("ShoulderR", Vector3.new(1.3, 0.7, 1.6), Vector3.new(2.0, 1.85, 0), Color3.fromRGB(72, 76, 84), SHELL_MAT)
+		detail("Belt", Vector3.new(3.14, 0.55, 1.74), Vector3.new(0, -1.55, 0), Color3.fromRGB(44, 34, 26), PANTS_MAT)
+		detail("Buckle", Vector3.new(0.85, 0.7, 0.2), Vector3.new(0, -1.55, -0.92), Color3.fromRGB(200, 166, 86), Enum.Material.Metal)
+		detail("ClawL1", Vector3.new(0.3, 1.7, 0.36), Vector3.new(-2.3, -2.35, -0.25), BONE_COLOR, BONE_MAT)
+		detail("ClawL2", Vector3.new(0.3, 1.9, 0.36), Vector3.new(-2.0, -2.45, -0.3), BONE_COLOR, BONE_MAT)
+		detail("ClawL3", Vector3.new(0.3, 1.7, 0.36), Vector3.new(-1.7, -2.35, -0.25), BONE_COLOR, BONE_MAT)
+		detail("ClawR1", Vector3.new(0.3, 1.7, 0.36), Vector3.new(1.7, -2.35, -0.25), BONE_COLOR, BONE_MAT)
+		detail("ClawR2", Vector3.new(0.3, 1.9, 0.36), Vector3.new(2.0, -2.45, -0.3), BONE_COLOR, BONE_MAT)
+		detail("ClawR3", Vector3.new(0.3, 1.7, 0.36), Vector3.new(2.3, -2.35, -0.25), BONE_COLOR, BONE_MAT)
+		detail("Jaw", Vector3.new(1.5, 0.5, 0.5), Vector3.new(0, 2.42, -0.9), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(1.2, 0.36, 0.16), Vector3.new(0, 2.46, -1.2), Color3.fromRGB(26, 44, 26), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.28, 0.3, 0.14), Vector3.new(-0.4, 2.62, -1.28), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.28, 0.3, 0.14), Vector3.new(0.4, 2.62, -1.28), BONE_COLOR, BONE_MAT)
+		detail("Hood", Vector3.new(2.2, 0.6, 1.2), Vector3.new(0, 3.95, 0.45), cloth, CLOTH_MAT)
+		detail("FootL", Vector3.new(1.35, 0.56, 2.0), Vector3.new(-0.95, -5.82, -0.45), Color3.fromRGB(28, 30, 32), PANTS_MAT)
+		detail("FootR", Vector3.new(1.35, 0.56, 2.0), Vector3.new(0.95, -5.82, -0.45), Color3.fromRGB(28, 30, 32), PANTS_MAT)
+
+		local eyeColor = Color3.fromRGB(180, 255, 90)
+		eye(-0.45, 3.0, -1.03, 0.5, 0.3, eyeColor)
+		eye(0.45, 3.0, -1.03, 0.5, 0.3, eyeColor)
+	elseif variant == "boss3" then
+		local skin = Color3.fromRGB(96, 52, 128)
+		local skinDark = Color3.fromRGB(68, 34, 96)
+		local armor = Color3.fromRGB(42, 38, 54)
+		local glow = Color3.fromRGB(255, 70, 190)
+
+		torso = add("Torso", Vector3.new(5.0, 4.6, 2.6), Vector3.new(0, 0, 0), skin, Enum.Material.Slate)
+		add("Head", Vector3.new(3.0, 3.0, 3.0), Vector3.new(0, 3.8, 0), skin, Enum.Material.Slate)
+		-- 3 arms
+		add("ArmL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-3.3, 0.2, 0), skinDark, Enum.Material.Slate)
+		add("ArmR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(3.3, 0.2, 0), skinDark, Enum.Material.Slate)
+		add("ArmMid", Vector3.new(1.4, 2.7, 1.4), Vector3.new(0, -0.85, -1.8), skinDark, Enum.Material.Slate)
+		-- 4 legs
+		add("LegFL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-1.35, -4.0, -1.05), skinDark, Enum.Material.Slate)
+		add("LegFR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(1.35, -4.0, -1.05), skinDark, Enum.Material.Slate)
+		add("LegBL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-1.35, -4.0, 1.05), skinDark, Enum.Material.Slate)
+		add("LegBR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(1.35, -4.0, 1.05), skinDark, Enum.Material.Slate)
+
+		detail("ChestPlate", Vector3.new(3.5, 2.7, 0.45), Vector3.new(0, 0.65, -1.44), armor, PLATE_MAT)
+		detail("Core", Vector3.new(1.05, 1.05, 0.34), Vector3.new(0, 1.35, -1.75), glow, Enum.Material.Neon)
+		detail("CoreRimTop", Vector3.new(1.5, 0.22, 0.3), Vector3.new(0, 2.0, -1.7), Color3.fromRGB(170, 160, 190), Enum.Material.Metal)
+		detail("CoreRimBottom", Vector3.new(1.5, 0.22, 0.3), Vector3.new(0, 0.7, -1.7), Color3.fromRGB(170, 160, 190), Enum.Material.Metal)
+		detail("CoreRimL", Vector3.new(0.22, 1.5, 0.3), Vector3.new(-0.64, 1.35, -1.7), Color3.fromRGB(170, 160, 190), Enum.Material.Metal)
+		detail("CoreRimR", Vector3.new(0.22, 1.5, 0.3), Vector3.new(0.64, 1.35, -1.7), Color3.fromRGB(170, 160, 190), Enum.Material.Metal)
+		detail("VeinL", Vector3.new(0.2, 1.6, 0.12), Vector3.new(-1.35, 0.9, -1.68), glow, Enum.Material.Neon)
+		detail("VeinR", Vector3.new(0.2, 1.2, 0.12), Vector3.new(1.35, 0.9, -1.68), glow, Enum.Material.Neon)
+		detail("Belt", Vector3.new(5.14, 0.6, 2.74), Vector3.new(0, -1.9, 0), Color3.fromRGB(34, 28, 36), PANTS_MAT)
+		detail("Loincloth", Vector3.new(1.6, 1.2, 0.3), Vector3.new(0, -3.25, -1.35), Color3.fromRGB(52, 28, 66), CLOTH_MAT)
+		detail("ShoulderL", Vector3.new(2.2, 1.1, 2.0), Vector3.new(-3.3, 2.35, 0), armor, SHELL_MAT)
+		detail("ShoulderR", Vector3.new(2.2, 1.1, 2.0), Vector3.new(3.3, 2.35, 0), armor, SHELL_MAT)
+		detail("SpikeL1", Vector3.new(0.5, 1.3, 0.5), Vector3.new(-3.9, 3.35, 0), BONE_COLOR, BONE_MAT)
+		detail("SpikeL2", Vector3.new(0.44, 1.1, 0.44), Vector3.new(-3.1, 3.35, 0.3), BONE_COLOR, BONE_MAT)
+		detail("SpikeR1", Vector3.new(0.5, 1.3, 0.5), Vector3.new(3.9, 3.35, 0), BONE_COLOR, BONE_MAT)
+		detail("SpikeR2", Vector3.new(0.44, 1.1, 0.44), Vector3.new(3.1, 3.35, 0.3), BONE_COLOR, BONE_MAT)
+		detail("ArmPlateL", Vector3.new(1.8, 1.4, 1.8), Vector3.new(-3.3, 1.45, 0), armor, SHELL_MAT)
+		detail("ArmPlateR", Vector3.new(1.8, 1.4, 1.8), Vector3.new(3.3, 1.45, 0), armor, SHELL_MAT)
+		detail("MidClaw", Vector3.new(1.0, 0.9, 1.0), Vector3.new(0, -2.5, -2.0), BONE_COLOR, BONE_MAT)
+		detail("HandL", Vector3.new(1.65, 0.8, 1.65), Vector3.new(-3.3, -2.2, 0), skinDark, Enum.Material.Slate)
+		detail("HandR", Vector3.new(1.65, 0.8, 1.65), Vector3.new(3.3, -2.2, 0), skinDark, Enum.Material.Slate)
+		detail("ShinFL", Vector3.new(1.7, 1.4, 0.4), Vector3.new(-1.35, -3.3, -1.95), armor, SHELL_MAT)
+		detail("ShinFR", Vector3.new(1.7, 1.4, 0.4), Vector3.new(1.35, -3.3, -1.95), armor, SHELL_MAT)
+		detail("HornL", Vector3.new(0.55, 0.8, 0.55), Vector3.new(-0.95, 5.4, 0), BONE_COLOR, BONE_MAT)
+		detail("HornR", Vector3.new(0.55, 0.8, 0.55), Vector3.new(0.95, 5.4, 0), BONE_COLOR, BONE_MAT)
+		detail("Jaw", Vector3.new(2.2, 0.65, 0.7), Vector3.new(0, 2.78, -1.28), skinDark, Enum.Material.Slate)
+		detail("Mouth", Vector3.new(1.8, 0.45, 0.2), Vector3.new(0, 2.82, -1.66), glow, Enum.Material.Neon)
+		detail("ToothL", Vector3.new(0.34, 0.42, 0.16), Vector3.new(-0.55, 2.5, -1.75), BONE_COLOR, BONE_MAT)
+		detail("ToothC", Vector3.new(0.34, 0.42, 0.16), Vector3.new(0, 2.48, -1.78), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.34, 0.42, 0.16), Vector3.new(0.55, 2.5, -1.75), BONE_COLOR, BONE_MAT)
+		detail("FootFL", Vector3.new(1.6, 0.5, 2.2), Vector3.new(-1.35, -6.0, -1.45), Color3.fromRGB(28, 24, 34), PANTS_MAT)
+		detail("FootFR", Vector3.new(1.6, 0.5, 2.2), Vector3.new(1.35, -6.0, -1.45), Color3.fromRGB(28, 24, 34), PANTS_MAT)
+		detail("FootBL", Vector3.new(1.6, 0.5, 2.2), Vector3.new(-1.35, -6.0, 1.25), Color3.fromRGB(28, 24, 34), PANTS_MAT)
+		detail("FootBR", Vector3.new(1.6, 0.5, 2.2), Vector3.new(1.35, -6.0, 1.25), Color3.fromRGB(28, 24, 34), PANTS_MAT)
+
+		local eyeColor = Color3.fromRGB(255, 70, 190)
+		eye(-0.85, 3.95, -1.53, 0.55, 0.35, eyeColor)
+		eye(0, 3.95, -1.53, 0.55, 0.35, eyeColor)
+		eye(0.85, 3.95, -1.53, 0.55, 0.35, eyeColor)
+	else
+		local skin = Color3.fromRGB(112, 134, 96)
+		local skinDark = Color3.fromRGB(88, 108, 76)
+		local shirt = Color3.fromRGB(70, 86, 110)
+		local pants = Color3.fromRGB(56, 52, 60)
+
+		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), shirt, CLOTH_MAT)
+		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), skin, SKIN_MAT)
+		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), pants, PANTS_MAT)
+		add("LegR", Vector3.new(0.7, 1.7, 0.7), Vector3.new(0.5, -1.75, 0), pants, PANTS_MAT)
+
+		detail("SleeveL", Vector3.new(0.6, 0.62, 0.6), Vector3.new(-1.15, 0.42, 0), shirt, CLOTH_MAT)
+		detail("SleeveR", Vector3.new(0.6, 0.62, 0.6), Vector3.new(1.15, 0.42, 0), shirt, CLOTH_MAT)
+		detail("HandL", Vector3.new(0.54, 0.34, 0.54), Vector3.new(-1.15, -0.95, -0.04), skinDark, SKIN_MAT)
+		detail("HandR", Vector3.new(0.54, 0.34, 0.54), Vector3.new(1.15, -0.95, -0.04), skinDark, SKIN_MAT)
+		detail("ChestTear", Vector3.new(0.62, 0.72, 0.1), Vector3.new(0.32, 0.08, -0.47), skinDark, SKIN_MAT)
+		detail("Rib1", Vector3.new(0.5, 0.08, 0.1), Vector3.new(0.32, 0.28, -0.52), BONE_COLOR, BONE_MAT)
+		detail("Rib2", Vector3.new(0.44, 0.08, 0.1), Vector3.new(0.32, 0.08, -0.52), BONE_COLOR, BONE_MAT)
+		detail("Rib3", Vector3.new(0.34, 0.08, 0.1), Vector3.new(0.32, -0.12, -0.52), BONE_COLOR, BONE_MAT)
+		detail("Belt", Vector3.new(1.86, 0.2, 0.96), Vector3.new(0, -0.78, 0), Color3.fromRGB(40, 30, 24), PANTS_MAT)
+		detail("Buckle", Vector3.new(0.26, 0.22, 0.1), Vector3.new(0, -0.78, -0.5), Color3.fromRGB(176, 146, 78), Enum.Material.Metal)
+		detail("TatterL", Vector3.new(0.5, 0.42, 0.96), Vector3.new(-0.55, -1.0, 0), shirt, CLOTH_MAT)
+		detail("TatterR", Vector3.new(0.38, 0.3, 0.9), Vector3.new(0.62, -0.94, 0.02), shirt, CLOTH_MAT)
+		detail("Hair", Vector3.new(1.05, 0.3, 0.86), Vector3.new(0.04, 2.1, 0.14), Color3.fromRGB(44, 38, 32), Enum.Material.Slate)
+		detail("Jaw", Vector3.new(0.92, 0.3, 0.3), Vector3.new(0, 1.18, -0.48), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(0.68, 0.2, 0.1), Vector3.new(0, 1.2, -0.65), Color3.fromRGB(46, 20, 20), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.12, 0.12, 0.08), Vector3.new(-0.18, 1.26, -0.7), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.12, 0.12, 0.08), Vector3.new(0.18, 1.26, -0.7), BONE_COLOR, BONE_MAT)
+		detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), Color3.fromRGB(34, 30, 28), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), Color3.fromRGB(34, 30, 28), PANTS_MAT)
+
+		local eyeColor = Color3.fromRGB(255, 54, 40)
+		eye(-0.26, 1.58, -0.6, 0.18, 0.18, eyeColor)
+		eye(0.26, 1.58, -0.6, 0.18, 0.18, eyeColor)
 	end
 
 	model.PrimaryPart = torso
@@ -1696,6 +2203,7 @@ local function updateBossBar(zombie)
 end
 
 local spawnZombieAt
+local bloaterBurst
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -1707,6 +2215,10 @@ local function killZombie(zombie, player)
 	State.zombieByModel[zombie.model] = nil
 	popEffect(position)
 	zombie.model:Destroy()
+
+	if zombie.variant == "bloater" then
+		bloaterBurst(position)
+	end
 
 	if player and player.Parent then
 		local stats = getStats(player)
@@ -1723,7 +2235,8 @@ local function killZombie(zombie, player)
 		return
 	end
 
-	if zombie.variant ~= "crawler" and math.random() < CONFIG.crawlerChance then
+	if zombie.variant ~= "crawler" and zombie.variant ~= "bloater"
+		and math.random() < CONFIG.crawlerChance then
 		spawnZombieAt(position, zombie.kind, zombie.building, "crawler")
 	end
 
@@ -1804,6 +2317,16 @@ spawnZombieAt = function(position, kind, building, variant)
 		speed = CONFIG.spitterSpeed
 		damage = CONFIG.spitterDamage
 		coinValue = CONFIG.spitterCoins
+	elseif variant == "bloater" then
+		maxHP = CONFIG.bloaterHP + math.random(0, 20)
+		speed = CONFIG.bloaterSpeed
+		damage = CONFIG.bloaterDamage
+		coinValue = CONFIG.bloaterCoins
+	elseif variant == "stalker" then
+		maxHP = CONFIG.stalkerHP + math.random(0, 8)
+		speed = CONFIG.stalkerSpeed
+		damage = CONFIG.stalkerDamage
+		coinValue = CONFIG.stalkerCoins
 	else
 		maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
 			+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
@@ -1818,6 +2341,8 @@ spawnZombieAt = function(position, kind, building, variant)
 		baseY = bossInfo.baseY
 	elseif variant == "crawler" then
 		baseY = interior and 0.7 or 0.4
+	elseif variant == "bloater" then
+		baseY = interior and 3.1 or 2.8
 	else
 		baseY = interior and 2.9 or 2.6
 	end
@@ -1887,12 +2412,28 @@ local function randomInteriorPoint(building)
 	)
 end
 
-local function randomCommonVariant()
+local function randomCommonVariant(isNight)
 	local roll = math.random()
-	if roll < 0.15 then
+	if isNight then
+		if roll < 0.22 then
+			return "stalker"
+		elseif roll < 0.32 then
+			return "sprinter"
+		elseif roll < 0.40 then
+			return "spitter"
+		elseif roll < 0.50 then
+			return "bloater"
+		end
+		return "normal"
+	end
+	if roll < 0.12 then
 		return "sprinter"
-	elseif roll < 0.30 then
+	elseif roll < 0.24 then
 		return "spitter"
+	elseif roll < 0.34 then
+		return "bloater"
+	elseif roll < 0.40 then
+		return "stalker"
 	end
 	return "normal"
 end
@@ -1917,7 +2458,7 @@ local function spawnInteriorOne(building)
 	if building.mutant then
 		variant = math.random() < 0.45 and "brute" or "runner"
 	else
-		variant = randomCommonVariant()
+		variant = randomCommonVariant(State.phase == "night")
 	end
 
 	local zombie = spawnZombieAt(randomInteriorPoint(building), "interior", building, variant)
@@ -2020,10 +2561,10 @@ local function spawnAmbientZombie()
 		if flat.Magnitude < 110 and math.random() < 0.6 then
 			variant = math.random() < 0.45 and "brute" or "runner"
 		else
-			variant = randomCommonVariant()
+			variant = randomCommonVariant(State.phase == "night")
 		end
 	else
-		variant = randomCommonVariant()
+		variant = randomCommonVariant(State.phase == "night")
 	end
 	spawnZombieAt(point, "ambient", nil, variant)
 end
@@ -2079,6 +2620,41 @@ local function createPoisonPool(position)
 		radius = CONFIG.poisonRadius,
 		expiresAt = os.clock() + CONFIG.poisonDuration,
 	})
+end
+
+bloaterBurst = function(position)
+	local radius = CONFIG.bloaterBurstRadius
+	for _, other in ipairs(Players:GetPlayers()) do
+		local character = other.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and humanoid.Health > 0 and root
+			and (root.Position - position).Magnitude <= radius then
+			humanoid:TakeDamage(CONFIG.bloaterBurstDamage)
+		end
+	end
+
+	createPoisonPool(position)
+
+	local burst = newPart({
+		Name = "BloaterBurst",
+		Size = Vector3.new(3, 3, 3),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(130, 250, 90),
+		Material = Enum.Material.Neon,
+		Shape = Enum.PartType.Ball,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+		Transparency = 0.2,
+	}, workspace)
+	TweenService:Create(burst, TweenInfo.new(0.4, Enum.EasingStyle.Quad), {
+		Size = Vector3.new(radius * 1.6, radius * 1.6, radius * 1.6),
+		Transparency = 1,
+	}):Play()
+	task.delay(0.45, function()
+		burst:Destroy()
+	end)
 end
 
 local function firePoisonBall(zombie, targetPlayer)
@@ -2210,14 +2786,15 @@ local function safeLookAt(from, to)
 	return CFrame.lookAt(from, to, up)
 end
 
-local function fireTracer(from, to, color)
+local function fireTracer(from, to, color, thickness)
 	local distance = (to - from).Magnitude
 	if distance < 0.2 then
 		return
 	end
+	local width = thickness or 0.12
 	local tracer = newPart({
 		Name = "Tracer",
-		Size = Vector3.new(0.12, 0.12, distance),
+		Size = Vector3.new(width, width, distance),
 		CFrame = safeLookAt(from + (to - from) * 0.5, to),
 		Color = color or Color3.fromRGB(255, 232, 150),
 		Material = Enum.Material.Neon,
@@ -2230,6 +2807,93 @@ local function fireTracer(from, to, color)
 	task.delay(0.16, function()
 		tracer:Destroy()
 	end)
+end
+
+local function styleGunPart(part, tone, weapon, skin)
+	if tone == "body" then
+		if skin then
+			part.Color = skin.color
+			part.Material = skin.material
+		else
+			part.Color = weapon.color
+			part.Material = weapon.bodyMaterial or Enum.Material.Metal
+		end
+	elseif tone == "accent" then
+		part.Color = weapon.accentColor or Color3.fromRGB(170, 176, 190)
+		part.Material = weapon.accentMaterial or Enum.Material.Metal
+	elseif tone == "grip" then
+		part.Color = weapon.gripColor or Color3.fromRGB(46, 36, 30)
+		part.Material = weapon.gripMaterial or Enum.Material.Leather
+	elseif tone == "glow" then
+		part.Color = weapon.glowColor or Color3.fromRGB(255, 180, 70)
+		part.Material = Enum.Material.Neon
+	else
+		part.Color = Color3.fromRGB(26, 28, 34)
+		part.Material = Enum.Material.Metal
+	end
+end
+
+local function gunPartOffset(offset, kind)
+	if kind == "cyl" then
+		return CFrame.new(offset) * CFrame.Angles(0, math.rad(90), 0)
+	end
+	return CFrame.new(offset)
+end
+
+local function addGunDetailParts(container, bodyPart, weapon, skin, welded)
+	local created = {}
+	for _, spec in ipairs(weapon.parts or {}) do
+		local name = spec[1]
+		local size = spec[2]
+		local offset = spec[3]
+		local tone = spec[4]
+		local kind = spec[5]
+		local part = newPart({
+			Name = name,
+			Size = size,
+			CFrame = bodyPart.CFrame * gunPartOffset(offset, kind),
+			Color = weapon.color,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+			Anchored = not welded,
+			Massless = welded,
+		}, container)
+		if kind == "ball" then
+			part.Shape = Enum.PartType.Ball
+		elseif kind == "cyl" then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		styleGunPart(part, tone, weapon, skin)
+		if welded then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = bodyPart
+			weld.Part1 = part
+			weld.Parent = part
+		end
+		table.insert(created, part)
+	end
+	return created
+end
+
+local function buildGunDisplay(weapon, skin, originCFrame, parent)
+	local model = Instance.new("Model")
+	model.Name = "GunDisplay"
+	local body = newPart({
+		Name = "GunBody",
+		Size = weapon.handleSize,
+		CFrame = originCFrame,
+		Color = skin and skin.color or weapon.color,
+		Material = skin and skin.material or (weapon.bodyMaterial or Enum.Material.Metal),
+		CanCollide = false,
+		CanQuery = true,
+		CastShadow = true,
+	}, model)
+	addGunDetailParts(model, body, weapon, skin, false)
+	model.PrimaryPart = body
+	model.Parent = parent
+	return model, body
 end
 
 local function equipWeapon(player, weaponId)
@@ -2264,7 +2928,7 @@ local function equipWeapon(player, weaponId)
 		Name = "Handle",
 		Size = weapon.handleSize,
 		Color = weapon.color,
-		Material = Enum.Material.Metal,
+		Material = weapon.bodyMaterial or Enum.Material.Metal,
 		CanCollide = false,
 		Massless = true,
 		Anchored = false,
@@ -2276,6 +2940,7 @@ local function equipWeapon(player, weaponId)
 		handle.Color = skin.color
 		handle.Material = skin.material
 	end
+	addGunDetailParts(tool, handle, weapon, skin, true)
 
 	if backpack then
 		tool.Parent = backpack
@@ -2327,8 +2992,6 @@ local function dropWeaponPickup(weaponId, player)
 	end
 
 	local skin = SKIN_BY_ID[State.skin[player]]
-	local color = skin and skin.color or weapon.color
-	local material = skin and skin.material or Enum.Material.Metal
 
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -2345,29 +3008,13 @@ local function dropWeaponPickup(weaponId, player)
 	local result = workspace:Raycast(origin + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), params)
 	local groundY = result and result.Position.Y or origin.Y
 
-	local model = Instance.new("Model")
+	local model, body = buildGunDisplay(
+		weapon,
+		skin,
+		CFrame.new(origin.X, groundY + 1.15, origin.Z) * CFrame.Angles(0, math.rad(90), 0),
+		nil
+	)
 	model.Name = "DroppedGun"
-
-	local body = newPart({
-		Name = "DroppedGunBody",
-		Size = Vector3.new(2.4, 0.35, 0.35),
-		CFrame = CFrame.new(origin.X, groundY + 1, origin.Z),
-		Color = color,
-		Material = material,
-		CanCollide = false,
-		CanQuery = true,
-		CastShadow = true,
-	}, model)
-
-	newPart({
-		Name = "DroppedGunGrip",
-		Size = Vector3.new(0.35, 0.85, 0.35),
-		CFrame = body.CFrame * CFrame.new(0.9, -0.55, 0),
-		Color = color,
-		Material = material,
-		CanCollide = false,
-		CanQuery = false,
-	}, model)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(180, 54)
@@ -2477,15 +3124,17 @@ acquireWeapon = function(player, weaponId)
 	notify(player, "NOW CARRYING " .. WEAPON_BY_ID[best].name)
 end
 
-local function explode(player, position, damageMultiplier)
-	local radius = CONFIG.rocketRadius
+local function explode(player, position, damageMultiplier, weapon)
+	local radius = (weapon and weapon.blastRadius) or CONFIG.rocketRadius
+	local baseDamage = (weapon and weapon.blastDamage) or CONFIG.rocketDamage
+	local blastColor = (weapon and weapon.projectileColor) or Color3.fromRGB(255, 170, 60)
 	for _, zombie in ipairs(State.zombies) do
 		if not zombie.dead then
 			local zombiePosition = zombie.model:GetPivot().Position
 			local distance = (zombiePosition - position).Magnitude
 			if distance <= radius then
 				local falloff = 1 - 0.45 * (distance / radius)
-				damageZombie(zombie, CONFIG.rocketDamage * damageMultiplier * falloff, player)
+				damageZombie(zombie, baseDamage * damageMultiplier * falloff, player)
 			end
 		end
 	end
@@ -2494,7 +3143,7 @@ local function explode(player, position, damageMultiplier)
 		Name = "RocketBlast",
 		Size = Vector3.new(2, 2, 2),
 		CFrame = CFrame.new(position),
-		Color = Color3.fromRGB(255, 170, 60),
+		Color = blastColor,
 		Material = Enum.Material.Neon,
 		Shape = Enum.PartType.Ball,
 		CanCollide = false,
@@ -2506,11 +3155,11 @@ local function explode(player, position, damageMultiplier)
 	local flash = Instance.new("PointLight")
 	flash.Brightness = 6
 	flash.Range = 34
-	flash.Color = Color3.fromRGB(255, 160, 70)
+	flash.Color = blastColor
 	flash.Parent = blast
 
 	TweenService:Create(blast, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
-		Size = Vector3.new(26, 26, 26),
+		Size = Vector3.new(radius * 1.6, radius * 1.6, radius * 1.6),
 		Transparency = 1,
 	}):Play()
 	task.delay(0.5, function()
@@ -2518,12 +3167,15 @@ local function explode(player, position, damageMultiplier)
 	end)
 end
 
-local function launchRocket(player, origin, direction, damageMultiplier)
+local function launchRocket(player, origin, direction, damageMultiplier, weapon)
+	local speed = (weapon and weapon.projectileSpeed) or CONFIG.rocketSpeed
+	local size = (weapon and weapon.projectileSize) or 0.5
+	local color = (weapon and weapon.projectileColor) or Color3.fromRGB(255, 150, 50)
 	local rocket = newPart({
 		Name = "Rocket",
-		Size = Vector3.new(0.5, 0.5, 1.8),
+		Size = Vector3.new(size, size, size * 3.6),
 		CFrame = safeLookAt(origin, origin + direction),
-		Color = Color3.fromRGB(255, 150, 50),
+		Color = color,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		CanQuery = false,
@@ -2533,7 +3185,7 @@ local function launchRocket(player, origin, direction, damageMultiplier)
 	local light = Instance.new("PointLight")
 	light.Brightness = 2
 	light.Range = 14
-	light.Color = Color3.fromRGB(255, 160, 70)
+	light.Color = color
 	light.Parent = rocket
 
 	local params = RaycastParams.new()
@@ -2544,10 +3196,10 @@ local function launchRocket(player, origin, direction, damageMultiplier)
 	task.spawn(function()
 		local travelled = 0
 		while rocket.Parent and travelled < CONFIG.rocketRange do
-			local step = direction * (CONFIG.rocketSpeed * 0.04)
+			local step = direction * (speed * 0.04)
 			local result = workspace:Raycast(rocket.Position, step, params)
 			if result then
-				explode(player, result.Position, damageMultiplier)
+				explode(player, result.Position, damageMultiplier, weapon)
 				rocket:Destroy()
 				return
 			end
@@ -2559,7 +3211,7 @@ local function launchRocket(player, origin, direction, damageMultiplier)
 		end
 
 		if rocket.Parent then
-			explode(player, rocket.Position, damageMultiplier)
+			explode(player, rocket.Position, damageMultiplier, weapon)
 			rocket:Destroy()
 		end
 	end)
@@ -2598,29 +3250,63 @@ local function shoot(player, aimPoint)
 	local damageMultiplier = 1 + CONFIG.damagePerLevel * (State.damageLevel[player] or 0)
 
 	if weapon.rocket then
-		launchRocket(player, head.Position + baseDirection * 2.5, baseDirection, damageMultiplier)
+		launchRocket(player, head.Position + baseDirection * 2.5, baseDirection, damageMultiplier, weapon)
 		return
 	end
 
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
+	local range = weapon.range or CONFIG.gunRange
+	local pierce = math.max(1, weapon.pierce or 1)
 
 	for pellet = 1, weapon.pellets do
 		local direction = spreadDirection(baseDirection, weapon.spread)
-		local result = workspace:Raycast(head.Position, direction * CONFIG.gunRange, params)
-		local hitPosition = result and result.Position or (head.Position + direction * CONFIG.gunRange)
+		local hitPosition = head.Position + direction * range
 
-		if result then
-			local model = result.Instance:FindFirstAncestorOfClass("Model")
-			local zombie = model and State.zombieByModel[model]
-			if zombie and not zombie.dead then
-				damageZombie(zombie, weapon.damage * damageMultiplier, player)
+		if pierce > 1 then
+			local exclude = { character }
+			local castStart = 0
+			local hitsLeft = pierce
+			while hitsLeft > 0 and castStart < range do
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				params.FilterDescendantsInstances = exclude
+				local origin = head.Position + direction * castStart
+				local result = workspace:Raycast(origin, direction * (range - castStart), params)
+				if not result then
+					hitPosition = origin + direction * (range - castStart)
+					break
+				end
+				hitPosition = result.Position
+				local model = result.Instance:FindFirstAncestorOfClass("Model")
+				local zombie = model and State.zombieByModel[model]
+				if zombie and not zombie.dead then
+					damageZombie(zombie, weapon.damage * damageMultiplier, player)
+					hitsLeft -= 1
+					if hitsLeft <= 0 then
+						break
+					end
+					table.insert(exclude, model)
+					castStart += (result.Position - origin).Magnitude + 0.5
+				else
+					break
+				end
+			end
+		else
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { character }
+			local result = workspace:Raycast(head.Position, direction * range, params)
+			hitPosition = result and result.Position or (head.Position + direction * range)
+			if result then
+				local model = result.Instance:FindFirstAncestorOfClass("Model")
+				local zombie = model and State.zombieByModel[model]
+				if zombie and not zombie.dead then
+					damageZombie(zombie, weapon.damage * damageMultiplier, player)
+				end
 			end
 		end
 
-		if pellet <= 3 then
-			fireTracer(head.Position + direction * 2, hitPosition)
+		if pellet <= (weapon.maxTracers or 3) then
+			fireTracer(head.Position + direction * 2, hitPosition, weapon.tracerColor, weapon.tracerThickness)
 		end
 	end
 end
@@ -2724,14 +3410,42 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	local halfD = depth * 0.5
 	local zFront = cz - halfD
 
+	local wallMaterial = opts.wallMaterial or Enum.Material.WoodPlanks
+	local floorMaterial = opts.floorMaterial or Enum.Material.WoodPlanks
+	local floorColor = opts.floorColor or Color3.fromRGB(72, 56, 40)
+	local roofMaterial = opts.roofMaterial or Enum.Material.Slate
+	local trimColor = opts.trimColor or wallColor:Lerp(Color3.fromRGB(18, 18, 22), 0.42)
+	local trimMaterial = opts.trimMaterial or Enum.Material.Wood
+	local foundationColor = opts.foundationColor or Color3.fromRGB(92, 90, 88)
+	local foundationMaterial = opts.foundationMaterial or Enum.Material.Concrete
+	local windowColor = opts.windowColor or Color3.fromRGB(64, 92, 118)
+	local frameColor = opts.frameColor or trimColor
+	local frameMaterial = opts.frameMaterial or trimMaterial
+	local fasciaColor = opts.fasciaColor or roofColor:Lerp(Color3.fromRGB(240, 240, 240), 0.25)
+	local shutterColor = opts.shutterColor or trimColor
+	local shutterMaterial = opts.shutterMaterial or trimMaterial
+
 	local function wall(size, position)
-		newPart({
+		return newPart({
 			Name = "BuildingWall",
 			Size = size,
 			CFrame = CFrame.new(position),
 			Color = wallColor,
-			Material = Enum.Material.WoodPlanks,
+			Material = wallMaterial,
 			CanCollide = true,
+		}, workspace)
+	end
+
+	local function trimPart(name, size, position, material, color, collide)
+		return newPart({
+			Name = name,
+			Size = size,
+			CFrame = CFrame.new(position),
+			Color = color,
+			Material = material,
+			CanCollide = collide == true,
+			CanQuery = false,
+			CastShadow = false,
 		}, workspace)
 	end
 
@@ -2739,8 +3453,8 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		Name = "BuildingFloor",
 		Size = Vector3.new(width, 0.3, depth),
 		CFrame = CFrame.new(cx, 0.15, cz),
-		Color = Color3.fromRGB(72, 56, 40),
-		Material = Enum.Material.WoodPlanks,
+		Color = floorColor,
+		Material = floorMaterial,
 		CanCollide = true,
 	}, workspace)
 
@@ -2750,54 +3464,281 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	local segment = (width - doorWidth) * 0.5
 	local doorZ
 	local porchZ
+	local outwardZ
 	if opts.doorNorth then
 		wall(Vector3.new(width, height, thickness), Vector3.new(cx, height * 0.5, zFront))
 		doorZ = cz + halfD
 		porchZ = doorZ + 2
+		outwardZ = 1
 	else
 		wall(Vector3.new(width, height, thickness), Vector3.new(cx, height * 0.5, cz + halfD))
 		doorZ = zFront
 		porchZ = zFront - 2
+		outwardZ = -1
 	end
 
 	wall(Vector3.new(segment, height, thickness), Vector3.new(cx - doorWidth * 0.5 - segment * 0.5, height * 0.5, doorZ))
 	wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, doorZ))
 	wall(Vector3.new(doorWidth, height - doorHeight, thickness), Vector3.new(cx, doorHeight + (height - doorHeight) * 0.5, doorZ))
 
+	----------------------------------------------------------------
+	-- FACADE: foundation, corner trim, door frame, porch lamp
+	----------------------------------------------------------------
+	local skirtH = math.min(0.95, height * 0.16)
+	local skirtY = skirtH * 0.5
+	local skirtOut = 0.16
+	local oppositeZ = doorZ - outwardZ * depth
+
+	for _, side in ipairs({ -1, 1 }) do
+		trimPart(
+			"Foundation",
+			Vector3.new(segment + 0.6, skirtH, thickness + 0.5),
+			Vector3.new(cx + side * (doorWidth * 0.5 + segment * 0.5), skirtY, doorZ + outwardZ * skirtOut),
+			foundationMaterial,
+			foundationColor
+		)
+		trimPart(
+			"FoundationSide",
+			Vector3.new(thickness + 0.5, skirtH, depth + 0.5),
+			Vector3.new(cx + side * (halfW + skirtOut), skirtY, cz),
+			foundationMaterial,
+			foundationColor
+		)
+	end
+	trimPart(
+		"FoundationBack",
+		Vector3.new(width + 0.5, skirtH, thickness + 0.5),
+		Vector3.new(cx, skirtY, oppositeZ - outwardZ * skirtOut),
+		foundationMaterial,
+		foundationColor
+	)
+
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			newPart({
+				Name = "CornerTrim",
+				Size = Vector3.new(0.6, height, 0.6),
+				CFrame = CFrame.new(cx + sx * (halfW + 0.06), height * 0.5, cz + sz * (halfD + 0.06)),
+				Color = trimColor,
+				Material = trimMaterial,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, workspace)
+		end
+	end
+
+	local doorFace = doorZ + outwardZ * 0.3
+	for _, side in ipairs({ -1, 1 }) do
+		trimPart(
+			"DoorPost",
+			Vector3.new(0.5, doorHeight + 0.55, 0.42),
+			Vector3.new(cx + side * (doorWidth * 0.5 + 0.22), (doorHeight + 0.55) * 0.5, doorFace + outwardZ * 0.08),
+			trimMaterial,
+			trimColor
+		)
+	end
+	trimPart(
+		"DoorLintel",
+		Vector3.new(doorWidth + 1.05, 0.5, 0.46),
+		Vector3.new(cx, doorHeight + 0.3, doorFace + outwardZ * 0.08),
+		trimMaterial,
+		trimColor
+	)
+
+	local porchLamp = newPart({
+		Name = "PorchLamp",
+		Size = Vector3.new(0.85, 0.36, 0.28),
+		CFrame = CFrame.new(cx, doorHeight + 1.0, doorFace + outwardZ * 0.2),
+		Color = Color3.fromRGB(255, 214, 140),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	local porchLight = Instance.new("PointLight")
+	porchLight.Brightness = 1.1
+	porchLight.Range = 20
+	porchLight.Color = Color3.fromRGB(255, 205, 140)
+	porchLight.Parent = porchLamp
+
+	----------------------------------------------------------------
+	-- ROOF / FASCIA
+	----------------------------------------------------------------
 	if not opts.noRoof then
 		newPart({
 			Name = "Roof",
 			Size = Vector3.new(width + 1.4, 0.6, depth + 1.4),
 			CFrame = CFrame.new(cx, height + 0.3, cz),
 			Color = roofColor,
-			Material = Enum.Material.Slate,
+			Material = roofMaterial,
 			CanCollide = true,
 		}, workspace)
-	end
-
-	for _, side in ipairs({ -1, 1 }) do
-		for _, zOffset in ipairs({ -depth * 0.25, depth * 0.25 }) do
+		for _, side in ipairs({ -1, 1 }) do
+			trimPart(
+				"RoofFascia",
+				Vector3.new(width + 2.0, 0.48, 0.3),
+				Vector3.new(cx, height + 0.18, cz + side * (halfD + 0.74)),
+				trimMaterial,
+				fasciaColor
+			)
+			trimPart(
+				"RoofFasciaSide",
+				Vector3.new(0.3, 0.48, depth + 2.0),
+				Vector3.new(cx + side * (halfW + 0.74), height + 0.18, cz),
+				trimMaterial,
+				fasciaColor
+			)
+		end
+		if opts.roofUnit then
 			newPart({
-				Name = "Window",
-				Size = Vector3.new(0.16, 2.6, 3.4),
-				CFrame = CFrame.new(cx + side * (halfW + 0.3), 3.4, cz + zOffset),
-				Color = Color3.fromRGB(60, 80, 100),
-				Material = Enum.Material.Glass,
-				Transparency = 0.35,
+				Name = "RoofUnit",
+				Size = Vector3.new(4.6, 2.2, 3.6),
+				CFrame = CFrame.new(cx + width * 0.22, height + 1.7, cz + depth * 0.16),
+				Color = Color3.fromRGB(98, 102, 110),
+				Material = Enum.Material.CorrodedMetal,
 				CanCollide = false,
 				CanQuery = false,
 			}, workspace)
 		end
 	end
 
+	----------------------------------------------------------------
+	-- WINDOWS (side walls + two flanking the doorway)
+	----------------------------------------------------------------
+	local function addWindowX(xFace, y, z, outward)
+		newPart({
+			Name = "Window",
+			Size = Vector3.new(0.16, 2.6, 3.4),
+			CFrame = CFrame.new(xFace + outward * 0.02, y, z),
+			Color = windowColor,
+			Material = Enum.Material.Glass,
+			Transparency = 0.3,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		local fx = xFace + outward * 0.12
+		trimPart("WindowSillTop", Vector3.new(0.32, 0.24, 3.95), Vector3.new(fx, y + 1.42, z), frameMaterial, frameColor)
+		trimPart("WindowSillBottom", Vector3.new(0.42, 0.28, 4.05), Vector3.new(fx, y - 1.42, z), frameMaterial, frameColor)
+		trimPart("WindowJambL", Vector3.new(0.32, 3.1, 0.28), Vector3.new(fx, y, z - 1.84), frameMaterial, frameColor)
+		trimPart("WindowJambR", Vector3.new(0.32, 3.1, 0.28), Vector3.new(fx, y, z + 1.84), frameMaterial, frameColor)
+		trimPart("WindowMullionV", Vector3.new(0.24, 2.6, 0.1), Vector3.new(fx, y, z), frameMaterial, frameColor)
+		trimPart("WindowMullionH", Vector3.new(0.24, 0.1, 3.4), Vector3.new(fx, y, z), frameMaterial, frameColor)
+		if opts.shutters then
+			trimPart("ShutterL", Vector3.new(0.16, 2.9, 1.0), Vector3.new(xFace + outward * 0.08, y, z - 2.45), shutterMaterial, shutterColor)
+			trimPart("ShutterR", Vector3.new(0.16, 2.9, 1.0), Vector3.new(xFace + outward * 0.08, y, z + 2.45), shutterMaterial, shutterColor)
+		end
+	end
+
+	local function addWindowZ(zFace, y, x, outward)
+		newPart({
+			Name = "Window",
+			Size = Vector3.new(3.4, 2.6, 0.16),
+			CFrame = CFrame.new(x, y, zFace + outward * 0.02),
+			Color = windowColor,
+			Material = Enum.Material.Glass,
+			Transparency = 0.3,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		local fz = zFace + outward * 0.12
+		trimPart("WindowSillTop", Vector3.new(3.95, 0.24, 0.32), Vector3.new(x, y + 1.42, fz), frameMaterial, frameColor)
+		trimPart("WindowSillBottom", Vector3.new(4.05, 0.28, 0.42), Vector3.new(x, y - 1.42, fz), frameMaterial, frameColor)
+		trimPart("WindowJambL", Vector3.new(0.28, 3.1, 0.32), Vector3.new(x - 1.84, y, fz), frameMaterial, frameColor)
+		trimPart("WindowJambR", Vector3.new(0.28, 3.1, 0.32), Vector3.new(x + 1.84, y, fz), frameMaterial, frameColor)
+		trimPart("WindowMullionV", Vector3.new(0.1, 2.6, 0.24), Vector3.new(x, y, fz), frameMaterial, frameColor)
+		trimPart("WindowMullionH", Vector3.new(3.4, 0.1, 0.24), Vector3.new(x, y, fz), frameMaterial, frameColor)
+		if opts.shutters then
+			trimPart("ShutterL", Vector3.new(1.0, 2.9, 0.16), Vector3.new(x - 2.45, y, zFace + outward * 0.08), shutterMaterial, shutterColor)
+			trimPart("ShutterR", Vector3.new(1.0, 2.9, 0.16), Vector3.new(x + 2.45, y, zFace + outward * 0.08), shutterMaterial, shutterColor)
+		end
+	end
+
+	for _, side in ipairs({ -1, 1 }) do
+		for _, zOffset in ipairs({ -depth * 0.25, depth * 0.25 }) do
+			addWindowX(cx + side * (halfW + 0.3), 3.4, cz + zOffset, side)
+		end
+	end
+
+	local doorWallFaceZ = doorZ + outwardZ * 0.3
+	for _, side in ipairs({ -1, 1 }) do
+		local wx = cx + side * (doorWidth * 0.5 + segment * 0.5)
+		addWindowZ(doorWallFaceZ, 3.45, wx, outwardZ)
+	end
+
+	----------------------------------------------------------------
+	-- PORCH: deck, optional railings, chimney
+	----------------------------------------------------------------
 	newPart({
 		Name = "Porch",
 		Size = Vector3.new(width, 0.25, 4),
 		CFrame = CFrame.new(cx, 0.12, porchZ),
-		Color = Color3.fromRGB(86, 66, 46),
-		Material = Enum.Material.WoodPlanks,
+		Color = opts.porchColor or Color3.fromRGB(86, 66, 46),
+		Material = opts.porchMaterial or Enum.Material.WoodPlanks,
 		CanCollide = true,
 	}, workspace)
+
+	if opts.rails then
+		local railZ = porchZ + outwardZ * 1.2
+		local railY = 1.05
+		for _, side in ipairs({ -1, 1 }) do
+			trimPart(
+				"PorchRailSide",
+				Vector3.new(0.2, 0.2, 3.2),
+				Vector3.new(cx + side * (halfW - 0.5), railY, porchZ + outwardZ * 0.4),
+				frameMaterial,
+				frameColor
+			)
+			trimPart(
+				"PorchRailPost",
+				Vector3.new(0.34, 1.05, 0.34),
+				Vector3.new(cx + side * (halfW - 0.5), 0.52, porchZ + outwardZ * 1.85),
+				frameMaterial,
+				frameColor
+			)
+		end
+		for _, side in ipairs({ -1, 1 }) do
+			local railLen = halfW - doorWidth * 0.5 - 1.2
+			trimPart(
+				"PorchRailFront",
+				Vector3.new(railLen, 0.2, 0.2),
+				Vector3.new(cx + side * (doorWidth * 0.5 + 1.0 + railLen * 0.5), railY, railZ),
+				frameMaterial,
+				frameColor
+			)
+			trimPart(
+				"PorchRailFrontPost",
+				Vector3.new(0.34, 1.05, 0.34),
+				Vector3.new(cx + side * (doorWidth * 0.5 + 1.0), 0.52, railZ),
+				frameMaterial,
+				frameColor
+			)
+		end
+	end
+
+	if opts.chimney then
+		local chimneyColor = opts.chimneyColor or Color3.fromRGB(112, 76, 64)
+		local chimneyX = cx + width * 0.24
+		local chimneyZ = cz + depth * 0.12
+		local chimneyHeight = height + 4.2
+		newPart({
+			Name = "Chimney",
+			Size = Vector3.new(1.9, chimneyHeight, 1.9),
+			CFrame = CFrame.new(chimneyX, chimneyHeight * 0.5, chimneyZ),
+			Color = chimneyColor,
+			Material = Enum.Material.Brick,
+			CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "ChimneyCap",
+			Size = Vector3.new(2.3, 0.35, 2.3),
+			CFrame = CFrame.new(chimneyX, chimneyHeight + 0.17, chimneyZ),
+			Color = Color3.fromRGB(72, 72, 76),
+			Material = Enum.Material.Slate,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
 
 	table.insert(State.buildings, {
 		cx = cx,
@@ -3207,7 +4148,7 @@ local function makeGunRack(weaponId, position)
 	local weapon = WEAPON_BY_ID[weaponId]
 	local stand = newPart({
 		Name = "GunRack",
-		Size = Vector3.new(4, 2, 2),
+		Size = Vector3.new(5.2, 2, 2),
 		CFrame = CFrame.new(position + Vector3.new(0, 1, 0)),
 		Color = Color3.fromRGB(64, 48, 36),
 		Material = Enum.Material.Wood,
@@ -3215,27 +4156,24 @@ local function makeGunRack(weaponId, position)
 	}, workspace)
 
 	newPart({
-		Name = "DisplayGun",
-		Size = Vector3.new(2.4, 0.3, 0.3),
-		CFrame = CFrame.new(position + Vector3.new(0, 2.6, 0)),
-		Color = weapon.color,
-		Material = Enum.Material.Metal,
-		CanCollide = false,
-		CanQuery = false,
+		Name = "GunRackTop",
+		Size = Vector3.new(5.8, 0.25, 2.4),
+		CFrame = CFrame.new(position + Vector3.new(0, 2.05, 0)),
+		Color = Color3.fromRGB(82, 62, 44),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
 	}, workspace)
-	newPart({
-		Name = "DisplayGrip",
-		Size = Vector3.new(0.35, 0.9, 0.35),
-		CFrame = CFrame.new(position + Vector3.new(0.9, 2.05, 0)),
-		Color = weapon.color,
-		Material = Enum.Material.Metal,
-		CanCollide = false,
-		CanQuery = false,
-	}, workspace)
+
+	buildGunDisplay(
+		weapon,
+		nil,
+		CFrame.new(position + Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, math.rad(90), 0),
+		workspace
+	)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(190, 56)
-	billboard.StudsOffset = Vector3.new(0, 3.6, 0)
+	billboard.StudsOffset = Vector3.new(0, 4.1, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 50
 	billboard.Parent = stand
@@ -3324,9 +4262,11 @@ local function makeFoodOnTable(kind, x, z, tableTopY)
 	makeFoodOnTop(kind, x, z, tableTopY + 0.125)
 end
 
-local function addGableRoof(cx, cz, width, depth, height, roofColor)
+local function addGableRoof(cx, cz, width, depth, height, roofColor, opts)
+	opts = opts or {}
 	local slope = math.rad(24)
 	local panelDepth = (depth * 0.5) / math.cos(slope) + 1.5
+	local roofMaterial = opts.roofMaterial or Enum.Material.Slate
 	for _, side in ipairs({ -1, 1 }) do
 		newPart({
 			Name = "GableRoof",
@@ -3334,23 +4274,80 @@ local function addGableRoof(cx, cz, width, depth, height, roofColor)
 			CFrame = CFrame.new(cx, height + 1.2, cz + side * depth * 0.25)
 				* CFrame.Angles(side * slope, 0, 0),
 			Color = roofColor,
-			Material = Enum.Material.Slate,
+			Material = roofMaterial,
 			CanCollide = true,
 		}, workspace)
+		local eaveY = height + 1.2 - math.sin(slope) * (panelDepth * 0.5)
+		local eaveZ = cz + side * (depth * 0.25 + math.cos(slope) * panelDepth * 0.5)
+		newPart({
+			Name = "GableEave",
+			Size = Vector3.new(width + 2.3, 0.32, 0.42),
+			CFrame = CFrame.new(cx, eaveY - 0.05, eaveZ),
+			Color = roofColor:Lerp(Color3.fromRGB(240, 240, 240), 0.28),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
 	end
-end
-
-local function addAwning(cx, cz, depth, height, color)
+	local peakY = height + 1.2 + math.sin(slope) * (panelDepth * 0.5)
 	newPart({
-		Name = "Awning",
-		Size = Vector3.new(12, 0.3, 5),
-		CFrame = CFrame.new(cx, height - 1.2, cz - depth * 0.5 - 2.2)
-			* CFrame.Angles(math.rad(-16), 0, 0),
-		Color = color,
-		Material = Enum.Material.Fabric,
+		Name = "RoofRidge",
+		Size = Vector3.new(width + 2.4, 0.42, 0.8),
+		CFrame = CFrame.new(cx, peakY + 0.08, cz),
+		Color = roofColor:Lerp(Color3.fromRGB(255, 255, 255), 0.2),
+		Material = roofMaterial,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
+end
+
+local function addAwning(cx, cz, depth, height, color)
+	local stripeLight = color:Lerp(Color3.fromRGB(250, 244, 230), 0.62)
+	local centerY = height - 1.2
+	local centerZ = cz - depth * 0.5 - 2.2
+	local tilt = math.rad(-16)
+	for index = 1, 5 do
+		local x = cx + (index - 3) * 2.4
+		local stripeColor = (index % 2 == 1) and color or stripeLight
+		newPart({
+			Name = "AwningStripe",
+			Size = Vector3.new(2.4, 0.28, 5),
+			CFrame = CFrame.new(x, centerY, centerZ) * CFrame.Angles(tilt, 0, 0),
+			Color = stripeColor,
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	local outerY = centerY - math.sin(math.rad(16)) * 2.5
+	local outerZ = centerZ - math.cos(math.rad(16)) * 2.5
+	for index = 1, 5 do
+		local x = cx + (index - 3) * 2.4
+		local stripeColor = (index % 2 == 1) and color or stripeLight
+		newPart({
+			Name = "AwningValance",
+			Size = Vector3.new(2.4, 0.6, 0.14),
+			CFrame = CFrame.new(x, outerY - 0.28, outerZ - 0.02),
+			Color = stripeColor,
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+	end
+	local postH = math.max(2, outerY - 0.35)
+	for _, side in ipairs({ -1, 1 }) do
+		newPart({
+			Name = "AwningPost",
+			Size = Vector3.new(0.22, postH, 0.22),
+			CFrame = CFrame.new(cx + side * 5.6, postH * 0.5, outerZ + 0.25),
+			Color = Color3.fromRGB(58, 62, 70),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
 end
 
 local function addPorchColumns(cx, cz, width, depth)
@@ -3364,6 +4361,15 @@ local function addPorchColumns(cx, cz, width, depth)
 			CanCollide = true,
 		}, workspace)
 	end
+	newPart({
+		Name = "PorchBeam",
+		Size = Vector3.new(width * 0.62, 0.45, 0.55),
+		CFrame = CFrame.new(cx, 5.65, cz - depth * 0.5 - 2),
+		Color = Color3.fromRGB(200, 190, 170),
+		Material = Enum.Material.Concrete,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
 end
 
 local function addTrailerWheels(cx, cz, width, depth)
@@ -3484,43 +4490,81 @@ end
 -- RANDOM TOWN: 15 extra buildings that move every server
 ----------------------------------------------------------------
 local function placeCabin(cx, cz)
-	buildBuilding(cx, cz, 22, 18, 7, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), { noRoof = true })
-	addGableRoof(cx, cz, 22, 18, 7, Color3.fromRGB(44, 36, 30))
+	buildBuilding(cx, cz, 22, 18, 7, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), {
+		noRoof = true, wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(82, 62, 44), roofMaterial = Enum.Material.Wood,
+		trimColor = Color3.fromRGB(64, 46, 32), trimMaterial = Enum.Material.Wood,
+		foundationColor = Color3.fromRGB(76, 72, 68), foundationMaterial = Enum.Material.Slate,
+		chimney = true, rails = true,
+	})
+	addGableRoof(cx, cz, 22, 18, 7, Color3.fromRGB(44, 36, 30), { roofMaterial = Enum.Material.Wood })
 	makeSign("ABANDONED CABIN", Vector3.new(cx, 12, cz - 9), 16)
 	furnishHouse(cx, cz, 22, 18, { "beans", "medkit" }, true, 40, "cabin_cash")
 end
 
 local function placeTwoStory(cx, cz)
-	buildBuilding(cx, cz, 26, 20, 12, Color3.fromRGB(98, 98, 106), Color3.fromRGB(46, 44, 48))
+	buildBuilding(cx, cz, 26, 20, 12, Color3.fromRGB(98, 98, 106), Color3.fromRGB(46, 44, 48), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(78, 60, 44), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(56, 54, 60), trimMaterial = Enum.Material.Concrete,
+		foundationColor = Color3.fromRGB(88, 86, 84), foundationMaterial = Enum.Material.Concrete,
+		shutters = true, shutterColor = Color3.fromRGB(52, 62, 82), shutterMaterial = Enum.Material.Wood,
+		chimney = true,
+	})
 	makeSign("TWO-STORY HOUSE", Vector3.new(cx, 15, cz - 10), 16)
 	furnishHouse(cx, cz, 26, 20, { "soda" }, false, 0, nil)
 	addUpstairs(cx, cz, 26, 20, 55, "twostory_cash")
 end
 
 local function placeTrailer(cx, cz)
-	buildBuilding(cx, cz, 24, 12, 6, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76))
+	buildBuilding(cx, cz, 24, 12, 6, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76), {
+		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(96, 98, 102), roofMaterial = Enum.Material.CorrodedMetal,
+		trimColor = Color3.fromRGB(88, 92, 98), trimMaterial = Enum.Material.DiamondPlate,
+		foundationColor = Color3.fromRGB(60, 60, 64), foundationMaterial = Enum.Material.Metal,
+		windowColor = Color3.fromRGB(90, 120, 140),
+	})
 	makeSign("OLD TRAILER", Vector3.new(cx, 9, cz - 6), 14)
 	furnishHouse(cx, cz, 24, 12, { "soda", "burger" }, false, 35, "trailer_cash")
 	addTrailerWheels(cx, cz, 24, 12)
 end
 
 local function placeFarmhouse(cx, cz)
-	buildBuilding(cx, cz, 32, 24, 9, Color3.fromRGB(150, 136, 112), Color3.fromRGB(60, 48, 40), { noRoof = true })
-	addGableRoof(cx, cz, 32, 24, 9, Color3.fromRGB(60, 48, 40))
+	buildBuilding(cx, cz, 32, 24, 9, Color3.fromRGB(150, 136, 112), Color3.fromRGB(60, 48, 40), {
+		noRoof = true, wallMaterial = Enum.Material.Wood, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(86, 66, 46), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(236, 228, 210), trimMaterial = Enum.Material.Wood,
+		foundationColor = Color3.fromRGB(96, 92, 84), foundationMaterial = Enum.Material.Cobblestone,
+		shutters = true, shutterColor = Color3.fromRGB(72, 102, 78), shutterMaterial = Enum.Material.Wood,
+		chimney = true, rails = true,
+	})
+	addGableRoof(cx, cz, 32, 24, 9, Color3.fromRGB(60, 48, 40), { roofMaterial = Enum.Material.Slate })
 	addPorchColumns(cx, cz, 32, 24)
 	makeSign("FARMHOUSE", Vector3.new(cx, 14, cz - 12), 14)
 	furnishHouse(cx, cz, 32, 24, { "beans", "medkit" }, true, 50, "farmhouse_cash")
 end
 
 local function placeMansion(cx, cz)
-	buildBuilding(cx, cz, 40, 28, 10, Color3.fromRGB(92, 90, 96), Color3.fromRGB(40, 40, 44), { noRoof = true })
+	buildBuilding(cx, cz, 40, 28, 10, Color3.fromRGB(92, 90, 96), Color3.fromRGB(40, 40, 44), {
+		noRoof = true, wallMaterial = Enum.Material.Marble, floorMaterial = Enum.Material.Marble,
+		floorColor = Color3.fromRGB(120, 118, 122), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(64, 62, 68), trimMaterial = Enum.Material.Concrete,
+		foundationColor = Color3.fromRGB(78, 76, 80), foundationMaterial = Enum.Material.Granite,
+		windowColor = Color3.fromRGB(80, 100, 130), rails = true,
+	})
 	makeSign("RUINED MANSION", Vector3.new(cx, 14, cz - 14), 16)
 	furnishHouse(cx, cz, 40, 28, { "medkit" }, true, 60, "mansion_cash")
 	addRubble(cx, cz)
 end
 
 local function placeGrocery(cx, cz)
-	buildBuilding(cx, cz, 32, 22, 8, Color3.fromRGB(96, 132, 92), Color3.fromRGB(44, 52, 44))
+	buildBuilding(cx, cz, 32, 22, 8, Color3.fromRGB(96, 132, 92), Color3.fromRGB(44, 52, 44), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(110, 104, 96), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(56, 70, 56), trimMaterial = Enum.Material.Concrete,
+		foundationColor = Color3.fromRGB(84, 82, 80), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(80, 120, 150), roofUnit = true,
+	})
 	addAwning(cx, cz, 22, 8, Color3.fromRGB(70, 160, 90))
 	makeSign("GROCERY STORE", Vector3.new(cx, 11, cz - 11), 16)
 	furnishShop(cx, cz, 32, 22, { "burger", "soda", "beans", "burger" }, 60, "grocery_cash")
@@ -3528,7 +4572,13 @@ local function placeGrocery(cx, cz)
 end
 
 local function placePharmacy(cx, cz)
-	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(210, 214, 210), Color3.fromRGB(60, 90, 100))
+	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(210, 214, 210), Color3.fromRGB(60, 90, 100), {
+		wallMaterial = Enum.Material.SmoothPlastic, floorMaterial = Enum.Material.Pavement,
+		floorColor = Color3.fromRGB(150, 152, 156), roofMaterial = Enum.Material.Metal,
+		trimColor = Color3.fromRGB(70, 110, 126), trimMaterial = Enum.Material.Metal,
+		foundationColor = Color3.fromRGB(96, 96, 100), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(88, 140, 166), roofUnit = true,
+	})
 	addAwning(cx, cz, 20, 8, Color3.fromRGB(70, 170, 190))
 	makeSign("PHARMACY", Vector3.new(cx, 11, cz - 10), 14)
 	furnishShop(cx, cz, 26, 20, { "medkit", "medkit", "medkit", "soda" }, 50, "pharmacy_cash")
@@ -3536,11 +4586,18 @@ local function placePharmacy(cx, cz)
 end
 
 local function placeHardware(cx, cz)
-	buildBuilding(cx, cz, 32, 22, 9, Color3.fromRGB(140, 100, 60), Color3.fromRGB(52, 44, 36))
+	buildBuilding(cx, cz, 32, 22, 9, Color3.fromRGB(140, 100, 60), Color3.fromRGB(52, 44, 36), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(104, 98, 90), roofMaterial = Enum.Material.CorrodedMetal,
+		trimColor = Color3.fromRGB(64, 46, 32), trimMaterial = Enum.Material.Wood,
+		foundationColor = Color3.fromRGB(86, 82, 78), foundationMaterial = Enum.Material.Concrete,
+		roofUnit = true,
+	})
 	addAwning(cx, cz, 22, 9, Color3.fromRGB(220, 130, 50))
 	makeSign("HARDWARE STORE", Vector3.new(cx, 12, cz - 11), 16)
 	furnishShop(cx, cz, 32, 22, { "beans", "soda", "medkit" }, 55, "hardware_cash")
 	local tableZ = cz + 9
+	makeGunRack("flamethrower", Vector3.new(cx + 12.8, 0, cz + 4))
 	makeTable(cx - 8, tableZ, 4, 3, 1.8)
 	makeFlashlightPickup(Vector3.new(cx - 8, 1.825, tableZ))
 	makeTable(cx + 8, tableZ, 4, 3, 1.8)
@@ -3548,14 +4605,24 @@ local function placeHardware(cx, cz)
 end
 
 local function placeLiquor(cx, cz)
-	buildBuilding(cx, cz, 26, 18, 8, Color3.fromRGB(96, 80, 120), Color3.fromRGB(50, 44, 58))
+	buildBuilding(cx, cz, 26, 18, 8, Color3.fromRGB(96, 80, 120), Color3.fromRGB(50, 44, 58), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(70, 52, 40), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(46, 38, 56), trimMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(130, 90, 170), roofUnit = true,
+	})
 	addAwning(cx, cz, 18, 8, Color3.fromRGB(170, 110, 200))
 	makeSign("LIQUOR STORE", Vector3.new(cx, 11, cz - 9), 14)
 	furnishShop(cx, cz, 26, 18, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
 end
 
 local function placeClothing(cx, cz)
-	buildBuilding(cx, cz, 28, 20, 8, Color3.fromRGB(90, 110, 140), Color3.fromRGB(44, 50, 60))
+	buildBuilding(cx, cz, 28, 20, 8, Color3.fromRGB(90, 110, 140), Color3.fromRGB(44, 50, 60), {
+		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(96, 78, 60), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(52, 62, 82), trimMaterial = Enum.Material.Metal,
+		windowColor = Color3.fromRGB(96, 126, 170), roofUnit = true,
+	})
 	addAwning(cx, cz, 20, 8, Color3.fromRGB(80, 140, 210))
 	makeSign("CLOTHING STORE", Vector3.new(cx, 11, cz - 10), 16)
 	furnishShop(cx, cz, 28, 20, { "soda", "medkit" }, 50, "clothing_cash")
@@ -3565,35 +4632,65 @@ local function placeClothing(cx, cz)
 end
 
 local function placePolice(cx, cz)
-	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(78, 96, 130), Color3.fromRGB(40, 46, 58))
+	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(78, 96, 130), Color3.fromRGB(40, 46, 58), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Pavement,
+		floorColor = Color3.fromRGB(116, 118, 124), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(34, 40, 52), trimMaterial = Enum.Material.Metal,
+		foundationColor = Color3.fromRGB(76, 78, 84), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(90, 120, 160), roofUnit = true,
+	})
 	makeSign("POLICE STATION", Vector3.new(cx, 13, cz - 12), 16)
 	furnishGunShop(cx, cz, 34, 24, { "smg", "rifle" }, 70, "police_cash", true)
 	makeLamp(Vector3.new(cx, 6.2, cz), 1.4, 26)
 end
 
 local function placeHunting(cx, cz)
-	buildBuilding(cx, cz, 30, 22, 9, Color3.fromRGB(96, 110, 76), Color3.fromRGB(44, 50, 38))
+	buildBuilding(cx, cz, 30, 22, 9, Color3.fromRGB(96, 110, 76), Color3.fromRGB(44, 50, 38), {
+		wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(74, 58, 40), roofMaterial = Enum.Material.Wood,
+		trimColor = Color3.fromRGB(54, 42, 30), trimMaterial = Enum.Material.Wood,
+		foundationColor = Color3.fromRGB(74, 70, 64), foundationMaterial = Enum.Material.Cobblestone,
+		chimney = true,
+	})
 	makeSign("HUNTING STORE", Vector3.new(cx, 12, cz - 11), 16)
-	furnishGunShop(cx, cz, 30, 22, { "rifle", "shotgun" }, 50, "hunting_cash", false)
+	furnishGunShop(cx, cz, 30, 22, { "rifle", "sniper", "shotgun" }, 50, "hunting_cash", false)
 end
 
 local function placeSurplus(cx, cz)
-	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(96, 104, 76), Color3.fromRGB(44, 48, 38))
+	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(96, 104, 76), Color3.fromRGB(44, 48, 38), {
+		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(98, 98, 92), roofMaterial = Enum.Material.CorrodedMetal,
+		trimColor = Color3.fromRGB(46, 52, 40), trimMaterial = Enum.Material.Metal,
+		foundationColor = Color3.fromRGB(74, 74, 72), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(70, 90, 80), roofUnit = true,
+	})
 	makeSign("MILITARY SURPLUS", Vector3.new(cx, 13, cz - 12), 18)
-	furnishGunShop(cx, cz, 34, 24, { "shotgun", "minigun" }, 60, "surplus_cash", true)
+	furnishGunShop(cx, cz, 34, 24, { "shotgun", "minigun", "grenadelauncher" }, 60, "surplus_cash", true)
 end
 
 local function placeBlackMarket(cx, cz)
-	buildBuilding(cx, cz, 24, 18, 7, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30))
+	buildBuilding(cx, cz, 24, 18, 7, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(64, 58, 58), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(26, 22, 24), trimMaterial = Enum.Material.CorrodedMetal,
+		foundationColor = Color3.fromRGB(44, 42, 44), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(140, 60, 70),
+	})
 	makeSign("BLACK MARKET", Vector3.new(cx, 10, cz - 9), 15)
-	furnishGunShop(cx, cz, 24, 18, { "rpg" }, 80, "blackmarket_cash", false)
+	furnishGunShop(cx, cz, 24, 18, { "railgun", "rpg" }, 80, "blackmarket_cash", false)
 	makeLamp(Vector3.new(cx, 4.8, cz), 1.2, 20)
 end
 
 local function placePawn(cx, cz)
-	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(110, 90, 64), Color3.fromRGB(44, 38, 32))
+	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(110, 90, 64), Color3.fromRGB(44, 38, 32), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(84, 66, 48), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(56, 44, 30), trimMaterial = Enum.Material.Wood,
+		foundationColor = Color3.fromRGB(82, 78, 72), foundationMaterial = Enum.Material.Concrete,
+		roofUnit = true,
+	})
 	makeSign("PAWN SHOP", Vector3.new(cx, 11, cz - 10), 14)
-	furnishGunShop(cx, cz, 26, 20, { "smg", "shotgun" }, 65, "pawn_cash", false)
+	furnishGunShop(cx, cz, 26, 20, { "smg", "magnum", "shotgun" }, 65, "pawn_cash", false)
 end
 
 local NEW_TOWN = {
@@ -4535,7 +5632,14 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- DINER (food)
 	----------------------------------------------------------------
-	buildBuilding(110, 45, 34, 22, 9, Color3.fromRGB(120, 66, 58), Color3.fromRGB(54, 42, 38))
+	buildBuilding(110, 45, 34, 22, 9, Color3.fromRGB(120, 66, 58), Color3.fromRGB(54, 42, 38), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(150, 146, 138), roofMaterial = Enum.Material.Metal,
+		trimColor = Color3.fromRGB(64, 68, 76), trimMaterial = Enum.Material.Metal,
+		foundationColor = Color3.fromRGB(92, 92, 96), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(250, 170, 110), roofUnit = true,
+	})
+	addAwning(110, 45, 22, 9, Color3.fromRGB(200, 70, 60))
 	makeSign("DINER", Vector3.new(110, 12, 34), 14)
 	makeTable(110, 50, 20, 4, 2.4)
 	makeFood(Vector3.new(102, 3.0, 50), "burger")
@@ -4548,7 +5652,13 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- HOUSE A (food, flashlight, cash)
 	----------------------------------------------------------------
-	buildBuilding(-110, 15, 26, 20, 8, Color3.fromRGB(92, 92, 98), Color3.fromRGB(48, 44, 44))
+	buildBuilding(-110, 15, 26, 20, 8, Color3.fromRGB(92, 92, 98), Color3.fromRGB(48, 44, 44), {
+		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(80, 62, 46), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(60, 58, 62), trimMaterial = Enum.Material.Wood,
+		shutters = true, shutterColor = Color3.fromRGB(58, 76, 100), shutterMaterial = Enum.Material.Wood,
+		chimney = true, rails = true,
+	})
 	makeSign("ABANDONED HOUSE", Vector3.new(-110, 11, 5), 18)
 	makeTable(-110, 18, 6, 3, 2.3)
 	makeFood(Vector3.new(-111, 2.5, 18), "beans")
@@ -4560,7 +5670,14 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- HOUSE B (medkit, flashlight, cash)
 	----------------------------------------------------------------
-	buildBuilding(-195, 145, 28, 22, 9, Color3.fromRGB(110, 96, 80), Color3.fromRGB(50, 40, 36))
+	buildBuilding(-195, 145, 28, 22, 9, Color3.fromRGB(110, 96, 80), Color3.fromRGB(50, 40, 36), {
+		wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(86, 66, 46), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(76, 62, 48), trimMaterial = Enum.Material.Wood,
+		foundationMaterial = Enum.Material.Cobblestone, foundationColor = Color3.fromRGB(88, 84, 78),
+		shutters = true, shutterColor = Color3.fromRGB(92, 60, 46), shutterMaterial = Enum.Material.Wood,
+		chimney = true, rails = true,
+	})
 	makeSign("ABANDONED HOUSE", Vector3.new(-195, 12, 134), 18)
 	makeTable(-195, 150, 7, 3, 2.3)
 	makeFood(Vector3.new(-195, 2.45, 150), "medkit")
@@ -4574,7 +5691,13 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- HOUSE C (food, cash)
 	----------------------------------------------------------------
-	buildBuilding(175, 235, 26, 20, 8, Color3.fromRGB(86, 94, 104), Color3.fromRGB(44, 46, 50))
+	buildBuilding(175, 235, 26, 20, 8, Color3.fromRGB(86, 94, 104), Color3.fromRGB(44, 46, 50), {
+		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.WoodPlanks,
+		floorColor = Color3.fromRGB(84, 70, 56), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(60, 66, 78), trimMaterial = Enum.Material.Wood,
+		shutters = true, shutterColor = Color3.fromRGB(60, 70, 86), shutterMaterial = Enum.Material.Wood,
+		chimney = true, rails = true,
+	})
 	makeSign("ABANDONED HOUSE", Vector3.new(175, 11, 225), 18)
 	makeTable(175, 240, 6, 3, 2.3)
 	makeFood(Vector3.new(175, 2.9, 240), "burger")
@@ -4586,11 +5709,19 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- GUN SHOP (free guns + cash)
 	----------------------------------------------------------------
-	buildBuilding(135, 155, 32, 22, 10, Color3.fromRGB(74, 82, 96), Color3.fromRGB(38, 42, 50))
+	buildBuilding(135, 155, 32, 22, 10, Color3.fromRGB(74, 82, 96), Color3.fromRGB(38, 42, 50), {
+		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(100, 102, 106), roofMaterial = Enum.Material.DiamondPlate,
+		trimColor = Color3.fromRGB(38, 42, 50), trimMaterial = Enum.Material.Metal,
+		foundationColor = Color3.fromRGB(72, 74, 80), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(90, 110, 130), roofUnit = true,
+	})
 	makeSign("GUN SHOP", Vector3.new(135, 13, 144), 14)
 	makeGunRack("smg", Vector3.new(124, 0, 150))
 	makeGunRack("shotgun", Vector3.new(124, 0, 156))
 	makeGunRack("rifle", Vector3.new(124, 0, 162))
+	makeGunRack("magnum", Vector3.new(124, 0, 147))
+	makeGunRack("sniper", Vector3.new(146, 0, 148))
 	makeTable(141, 163, 16, 3, 2.4)
 	makeCashStash(Vector3.new(141, 2.3, 163), 70, "gunshop_cash")
 	makeLamp(Vector3.new(135, 7.4, 155), 1.6, 28)
@@ -4598,7 +5729,13 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- GAS STATION (food)
 	----------------------------------------------------------------
-	buildBuilding(-160, 255, 24, 18, 8, Color3.fromRGB(96, 88, 70), Color3.fromRGB(40, 40, 38))
+	buildBuilding(-160, 255, 24, 18, 8, Color3.fromRGB(96, 88, 70), Color3.fromRGB(40, 40, 38), {
+		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(110, 106, 96), roofMaterial = Enum.Material.Metal,
+		trimColor = Color3.fromRGB(64, 58, 46), trimMaterial = Enum.Material.Metal,
+		foundationColor = Color3.fromRGB(90, 86, 80), foundationMaterial = Enum.Material.Concrete,
+		roofUnit = true,
+	})
 	makeSign("GAS STATION", Vector3.new(-160, 11, 246), 16)
 	makeTable(-160, 258, 8, 3, 2.3)
 	makeFood(Vector3.new(-162, 2.55, 258), "soda")
@@ -4637,7 +5774,13 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- CHURCH (medkits, flashlight, graveyard)
 	----------------------------------------------------------------
-	buildBuilding(-235, -75, 30, 42, 14, Color3.fromRGB(120, 116, 108), Color3.fromRGB(44, 42, 40))
+	buildBuilding(-235, -75, 30, 42, 14, Color3.fromRGB(120, 116, 108), Color3.fromRGB(44, 42, 40), {
+		wallMaterial = Enum.Material.Granite, floorMaterial = Enum.Material.Marble,
+		floorColor = Color3.fromRGB(120, 116, 110), roofMaterial = Enum.Material.Slate,
+		trimColor = Color3.fromRGB(86, 82, 76), trimMaterial = Enum.Material.Marble,
+		foundationColor = Color3.fromRGB(80, 78, 74), foundationMaterial = Enum.Material.Granite,
+		windowColor = Color3.fromRGB(150, 130, 90), rails = true,
+	})
 	makeSign("CHURCH", Vector3.new(-235, 17, -96), 12)
 	for _, z in ipairs({ -84, -78, -72 }) do
 		for _, x in ipairs({ -243, -227 }) do
@@ -4699,9 +5842,16 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- WAREHOUSE (minigun + cash)
 	----------------------------------------------------------------
-	buildBuilding(235, 130, 46, 32, 13, Color3.fromRGB(86, 88, 92), Color3.fromRGB(40, 42, 46))
+	buildBuilding(235, 130, 46, 32, 13, Color3.fromRGB(86, 88, 92), Color3.fromRGB(40, 42, 46), {
+		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
+		floorColor = Color3.fromRGB(96, 96, 98), roofMaterial = Enum.Material.CorrodedMetal,
+		trimColor = Color3.fromRGB(48, 50, 56), trimMaterial = Enum.Material.DiamondPlate,
+		foundationColor = Color3.fromRGB(70, 72, 76), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(74, 90, 104), roofUnit = true,
+	})
 	makeSign("WAREHOUSE", Vector3.new(235, 16, 114), 16)
 	makeGunRack("minigun", Vector3.new(222, 0, 138))
+	makeGunRack("flamethrower", Vector3.new(248, 0, 134))
 	makeCashStash(Vector3.new(248, 0, 140), 80, "warehouse_cash")
 	makeTable(235, 120, 8, 3, 2.3)
 	makeFood(Vector3.new(235, 2.45, 120), "medkit")
@@ -4757,6 +5907,11 @@ local function buildWorld()
 		doorNorth = true,
 		mutant = true,
 		population = 14,
+		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.Pavement,
+		floorColor = Color3.fromRGB(156, 162, 166), roofMaterial = Enum.Material.Metal,
+		trimColor = Color3.fromRGB(116, 126, 132), trimMaterial = Enum.Material.Concrete,
+		foundationColor = Color3.fromRGB(96, 100, 104), foundationMaterial = Enum.Material.Concrete,
+		windowColor = Color3.fromRGB(110, 170, 190), roofUnit = true,
 	})
 	makeSign("MERCY HOSPITAL", Vector3.new(hospitalX, 18, hospitalZ + 22), 22)
 	State.hospitalCenter = Vector3.new(hospitalX, 0, hospitalZ)
