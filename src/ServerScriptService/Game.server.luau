@@ -3110,6 +3110,7 @@ local spawnMechHorde
 local onMechPresenceChanged
 do
 	local MECH_MUSIC_ID = "rbxassetid://128007000574959"
+	local MECH_ASSIST_COINS = 1000
 	local MECH_HORDE_LIMIT = 96
 	local MECH_HORDE_MIX = {
 		{ variant = "normal", count = 3 },
@@ -3263,6 +3264,33 @@ do
 						.. damageLine,
 					3.5
 				)
+			end
+		end
+
+		-- Everyone else who chipped in at least 1 real damage gets a 1,000-coin
+		-- assist payout. The MECH CORE skin stays exclusive to the top damage player.
+		if mech.damageBy then
+			local assistCoins = MECH_ASSIST_COINS
+			if State.bloodMoon then
+				assistCoins *= 2
+			end
+			for contributor, dealt in pairs(mech.damageBy) do
+				if contributor ~= killer and contributor.Parent and dealt > 0 then
+					local stats = getStats(contributor)
+					if stats then
+						stats.Coins.Value += assistCoins
+						local cCharacter = contributor.Character
+						local cRoot = cCharacter and cCharacter:FindFirstChild("HumanoidRootPart")
+						if cRoot then
+							coinPopup(cRoot.Position, assistCoins)
+						end
+						showMessage(
+							contributor,
+							"ZOMBIE MECH ASSIST - +" .. assistCoins .. " COINS",
+							3
+						)
+					end
+				end
 			end
 		end
 	end

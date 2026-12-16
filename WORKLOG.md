@@ -1056,4 +1056,31 @@ Added two live top-5 leaderboards and a native survival stat.
   globals. Needs Studio playtest with 2 players: have player B chip the
   Mech and player A out-damage them but let B land the last hit; confirm
   A gets the coins, the skin, the HUD message (`TOP DAMAGE`) and the
-  announcement name, while B gets nothing.
+  announcement name, while B gets nothing.\n
+## 2026-12-16 - Assist payout: 1,000 coins for any damage to the Zombie Mech (v31)
+
+- Added `MECH_ASSIST_COINS = 1000` in the ZOMBIE MECH block (first
+  drafted as 500, user asked for 1,000 before commit).
+- `onMechKilled()` now pays every **other** still-present player who dealt
+  at least 1 point of real damage to the Mech (`mech.damageBy[contributor] > 0`,
+  `contributor ~= killer`, `contributor.Parent` set): `+1,000 coins`,
+  doubled to `+2,000` during a Blood Moon. Recipients get a coin popup
+  over their character (if they have a root) and `showMessage`
+  "ZOMBIE MECH ASSIST - +1,000 COINS" for 3s. They do not get kill credit
+  and their skin is never touched, so MECH CORE remains top-damage only.
+- The top-damage player (`killer` passed from `killZombie`) is excluded
+  from the assist loop and keeps the bigger reward: 5,000 coins (10,000
+  Blood Moon) + MECH CORE skin. A participant who owns MECH CORE from an
+  earlier Mech kill only gets the 1,000 coins, no re-equip/notification
+  about the skin. Departed contributors are skipped; dead-but-present
+  contributors still get coins/message.
+- README/WORKLOG updated (defeat/assist bullets, coins table, tip 27,
+  tuning). Place rebuilt.
+
+**Verification**
+
+- Server + client compile; analyzer clean apart from expected Roblox
+  globals. Needs Studio playtest with 3 players: top damage gets 5,000 +
+  MECH CORE, the other two each get 1,000 with the assist message and no
+  skin change; verify Blood Moon pays 2,000 to each helper and 10,000 to
+  the top player.
