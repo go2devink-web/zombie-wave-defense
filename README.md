@@ -24,13 +24,17 @@ Nothing else to install. No models or assets to import.
 >
 > **Team follow across servers only works after you publish the place to Roblox.** Studio can form and test teams, but Roblox does not allow server-to-server teleports from Studio.
 
-## First-person camera
+## Camera: first person, third person in the lobby
 
-The game is **permanently first person**. There is no third-person toggle and no zooming out:
+The game is **first person everywhere except the death lobby**:
 
-- The place's `StarterPlayer` defaults are `CameraMode = LockFirstPerson` with min/max zoom both **0.5**.
-- The server re-applies the lock when you join and on **every respawn** (including after the death lobby and team teleports).
-- The client script also re-applies it if anything tries to change the camera mode or zoom distance.
+- **Town, fort and hospital:** locked first person. No third-person toggle and no zooming out.
+- **Death lobby:** switches to **classic third person** with the camera pulled back **8–12 studs**, so you can see your character while you shop, spin skins or wait to return. Mouse wheel / pinch zooms between 8 and 12.
+- **Back to town:** clicking **RETURN TO TOWN** (or respawning at the fort) switches straight back to locked first person.
+- **How it's enforced:**
+  - The place's `StarterPlayer` defaults are `CameraMode = LockFirstPerson` with min/max zoom both **0.5**.
+  - The server sets a `LobbyThirdPerson` attribute on each player and re-applies the right camera mode when you join, on **every respawn**, and when you return to town.
+  - The client script re-applies the same mode if anything tries to change the camera mode or zoom distance.
 
 ## The loop
 
@@ -217,6 +221,9 @@ Kills are counted **server-wide**: solo they are your kills, with teammates in t
 ## Death lobby: permanent upgrades, skins and return
 
 When you die, you respawn in a floating **lobby** after 4 seconds instead of at the fort. **Coins are kept.**
+
+- **Camera:** the lobby is **third person** — the camera pulls back 8–12 studs so you can see your character. Returning to town switches back to locked first person.
+- **HUD:** shows `IN THE LOBBY - SPIN OR RETURN` while you're there.
 
 ### Permanent upgrades (saved forever)
 

@@ -5107,6 +5107,29 @@ local function cycleSkin(player)
 	notify(player, "SKIN: " .. SKIN_BY_ID[nextId].name)
 end
 
+local LOBBY_MIN_ZOOM = 8
+local LOBBY_MAX_ZOOM = 12
+
+local function playerInLobby(player)
+	return State.lobbySpawn ~= nil and player.RespawnLocation == State.lobbySpawn
+end
+
+-- First person everywhere, except the death lobby where the camera pulls back
+-- to classic third person so you can see your character.
+local function applyCameraFor(player)
+	local inLobby = playerInLobby(player)
+	player:SetAttribute("LobbyThirdPerson", inLobby)
+	if inLobby then
+		player.CameraMaxZoomDistance = LOBBY_MAX_ZOOM
+		player.CameraMinZoomDistance = LOBBY_MIN_ZOOM
+		player.CameraMode = Enum.CameraMode.Classic
+	else
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	end
+end
+
 local function returnToTown(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -5115,6 +5138,7 @@ local function returnToTown(player)
 	end
 
 	player.RespawnLocation = State.baseSpawn
+	applyCameraFor(player)
 	State.survivalStart[player] = os.clock()
 	local basePosition = State.baseSpawn.Position
 	character:PivotTo(CFrame.lookAt(
@@ -6217,12 +6241,6 @@ end
 ----------------------------------------------------------------
 -- PLAYERS
 ----------------------------------------------------------------
-local function lockFirstPerson(player)
-	player.CameraMode = Enum.CameraMode.LockFirstPerson
-	player.CameraMinZoomDistance = 0.5
-	player.CameraMaxZoomDistance = 0.5
-end
-
 local function applyPermanentStats(player, humanoid)
 	if not humanoid then
 		return
@@ -6236,7 +6254,7 @@ local function applyPermanentStats(player, humanoid)
 end
 
 local function onCharacterAdded(player, character)
-	lockFirstPerson(player)
+	applyCameraFor(player)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
@@ -6299,10 +6317,10 @@ local function setupPlayer(player)
 	State.bestSurvival[player] = 0
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
-	lockFirstPerson(player)
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
 	end
+	applyCameraFor(player)
 
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)

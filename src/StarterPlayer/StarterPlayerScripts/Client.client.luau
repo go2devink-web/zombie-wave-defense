@@ -15,25 +15,42 @@ local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 
--- Permanently first person: lock the camera on join, on every respawn, and
--- again if anything (a camera toggle, a script, a future update) changes it.
-local function lockFirstPerson()
-	if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
-		player.CameraMode = Enum.CameraMode.LockFirstPerson
-	end
-	if player.CameraMinZoomDistance ~= 0.5 then
-		player.CameraMinZoomDistance = 0.5
-	end
-	if player.CameraMaxZoomDistance ~= 0.5 then
-		player.CameraMaxZoomDistance = 0.5
+-- Camera: first person everywhere, except the death lobby where the server
+-- sets LobbyThirdPerson and the camera pulls back to classic third person.
+local LOBBY_MIN_ZOOM = 8
+local LOBBY_MAX_ZOOM = 12
+
+local function applyCameraMode()
+	local inLobby = player:GetAttribute("LobbyThirdPerson") == true
+	if inLobby then
+		if player.CameraMode ~= Enum.CameraMode.Classic then
+			player.CameraMode = Enum.CameraMode.Classic
+		end
+		if player.CameraMaxZoomDistance ~= LOBBY_MAX_ZOOM then
+			player.CameraMaxZoomDistance = LOBBY_MAX_ZOOM
+		end
+		if player.CameraMinZoomDistance ~= LOBBY_MIN_ZOOM then
+			player.CameraMinZoomDistance = LOBBY_MIN_ZOOM
+		end
+	else
+		if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
+			player.CameraMode = Enum.CameraMode.LockFirstPerson
+		end
+		if player.CameraMinZoomDistance ~= 0.5 then
+			player.CameraMinZoomDistance = 0.5
+		end
+		if player.CameraMaxZoomDistance ~= 0.5 then
+			player.CameraMaxZoomDistance = 0.5
+		end
 	end
 end
 
-lockFirstPerson()
-player:GetPropertyChangedSignal("CameraMode"):Connect(lockFirstPerson)
-player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(lockFirstPerson)
-player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(lockFirstPerson)
-player.CharacterAdded:Connect(lockFirstPerson)
+applyCameraMode()
+player:GetAttributeChangedSignal("LobbyThirdPerson"):Connect(applyCameraMode)
+player:GetPropertyChangedSignal("CameraMode"):Connect(applyCameraMode)
+player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(applyCameraMode)
+player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(applyCameraMode)
+player.CharacterAdded:Connect(applyCameraMode)
 
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400

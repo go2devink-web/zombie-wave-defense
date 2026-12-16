@@ -716,3 +716,28 @@ Added two live top-5 leaderboards and a native survival stat.
   XML validated with the new StarterPlayer camera properties.
 - Needs a quick Studio check: mouse wheel / pinch zoom does nothing and the
   camera stays first person after dying and returning from the lobby.
+
+## 2026-12-16 - Third-person camera only in the death lobby (v23)
+
+- Replaced the unconditional first-person lock with a lobby-aware camera:
+  - Server `applyCameraFor(player)` checks whether the player's respawn
+    location is the lobby spawn, sets a `LobbyThirdPerson` player attribute,
+    and applies either:
+    - **Lobby:** Classic camera, zoom clamped 8-12 studs (third person).
+    - **Everywhere else:** LockFirstPerson, min/max zoom 0.5.
+  - Called on join (`setupPlayer`), every respawn (`onCharacterAdded`), and in
+    `returnToTown` so clicking RETURN TO TOWN switches immediately back to
+    first person.
+  - Client `applyCameraMode()` reads the `LobbyThirdPerson` attribute and
+    re-applies the matching camera mode/zoom on attribute change, property
+    change and CharacterAdded.
+- StarterPlayer defaults remain LockFirstPerson, so the first frame and all
+  normal play are first person.
+- README updated (camera section + lobby section).
+
+**Verification**
+
+- Server and client compile; analyzer clean; place rebuilt, XML validated.
+- Needs a playtest: die -> lobby should be third person at 8-12 studs with
+  zoom working; RETURN TO TOWN should snap back to locked first person;
+  dying again should return to lobby third person.

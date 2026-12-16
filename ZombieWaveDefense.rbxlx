@@ -5127,6 +5127,29 @@ local function cycleSkin(player)
 	notify(player, "SKIN: " .. SKIN_BY_ID[nextId].name)
 end
 
+local LOBBY_MIN_ZOOM = 8
+local LOBBY_MAX_ZOOM = 12
+
+local function playerInLobby(player)
+	return State.lobbySpawn ~= nil and player.RespawnLocation == State.lobbySpawn
+end
+
+-- First person everywhere, except the death lobby where the camera pulls back
+-- to classic third person so you can see your character.
+local function applyCameraFor(player)
+	local inLobby = playerInLobby(player)
+	player:SetAttribute("LobbyThirdPerson", inLobby)
+	if inLobby then
+		player.CameraMaxZoomDistance = LOBBY_MAX_ZOOM
+		player.CameraMinZoomDistance = LOBBY_MIN_ZOOM
+		player.CameraMode = Enum.CameraMode.Classic
+	else
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	end
+end
+
 local function returnToTown(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -5135,6 +5158,7 @@ local function returnToTown(player)
 	end
 
 	player.RespawnLocation = State.baseSpawn
+	applyCameraFor(player)
 	State.survivalStart[player] = os.clock()
 	local basePosition = State.baseSpawn.Position
 	character:PivotTo(CFrame.lookAt(
@@ -6237,12 +6261,6 @@ end
 ----------------------------------------------------------------
 -- PLAYERS
 ----------------------------------------------------------------
-local function lockFirstPerson(player)
-	player.CameraMode = Enum.CameraMode.LockFirstPerson
-	player.CameraMinZoomDistance = 0.5
-	player.CameraMaxZoomDistance = 0.5
-end
-
 local function applyPermanentStats(player, humanoid)
 	if not humanoid then
 		return
@@ -6256,7 +6274,7 @@ local function applyPermanentStats(player, humanoid)
 end
 
 local function onCharacterAdded(player, character)
-	lockFirstPerson(player)
+	applyCameraFor(player)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
@@ -6319,10 +6337,10 @@ local function setupPlayer(player)
 	State.bestSurvival[player] = 0
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
-	lockFirstPerson(player)
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
 	end
+	applyCameraFor(player)
 
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
@@ -7721,25 +7739,42 @@ local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 
--- Permanently first person: lock the camera on join, on every respawn, and
--- again if anything (a camera toggle, a script, a future update) changes it.
-local function lockFirstPerson()
-	if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
-		player.CameraMode = Enum.CameraMode.LockFirstPerson
-	end
-	if player.CameraMinZoomDistance ~= 0.5 then
-		player.CameraMinZoomDistance = 0.5
-	end
-	if player.CameraMaxZoomDistance ~= 0.5 then
-		player.CameraMaxZoomDistance = 0.5
+-- Camera: first person everywhere, except the death lobby where the server
+-- sets LobbyThirdPerson and the camera pulls back to classic third person.
+local LOBBY_MIN_ZOOM = 8
+local LOBBY_MAX_ZOOM = 12
+
+local function applyCameraMode()
+	local inLobby = player:GetAttribute("LobbyThirdPerson") == true
+	if inLobby then
+		if player.CameraMode ~= Enum.CameraMode.Classic then
+			player.CameraMode = Enum.CameraMode.Classic
+		end
+		if player.CameraMaxZoomDistance ~= LOBBY_MAX_ZOOM then
+			player.CameraMaxZoomDistance = LOBBY_MAX_ZOOM
+		end
+		if player.CameraMinZoomDistance ~= LOBBY_MIN_ZOOM then
+			player.CameraMinZoomDistance = LOBBY_MIN_ZOOM
+		end
+	else
+		if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
+			player.CameraMode = Enum.CameraMode.LockFirstPerson
+		end
+		if player.CameraMinZoomDistance ~= 0.5 then
+			player.CameraMinZoomDistance = 0.5
+		end
+		if player.CameraMaxZoomDistance ~= 0.5 then
+			player.CameraMaxZoomDistance = 0.5
+		end
 	end
 end
 
-lockFirstPerson()
-player:GetPropertyChangedSignal("CameraMode"):Connect(lockFirstPerson)
-player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(lockFirstPerson)
-player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(lockFirstPerson)
-player.CharacterAdded:Connect(lockFirstPerson)
+applyCameraMode()
+player:GetAttributeChangedSignal("LobbyThirdPerson"):Connect(applyCameraMode)
+player:GetPropertyChangedSignal("CameraMode"):Connect(applyCameraMode)
+player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(applyCameraMode)
+player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(applyCameraMode)
+player.CharacterAdded:Connect(applyCameraMode)
 
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400
