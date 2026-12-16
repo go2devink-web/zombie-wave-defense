@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **11 free guns** — from SMG and Magnum to Sniper, Railgun and RPG — then use coins in the lobby to buy **permanent speed, health and extra gun slots**. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -150,12 +150,22 @@ The Doctor is a huge lab-coat figure with a head mirror, surgical mask, glowing 
 
 - **Blinding Flash:** about **6 seconds** into the fight (then every **14 seconds**) he flashes the whole bunker. Every player inside gets a white screen reading **BLINDED BY THE DOCTOR!** for about **2.8 seconds** — the HUD and world are covered, so back up or keep firing where he was.
 - **Summon Mutants:** about **2.5 seconds** in (then every **11 seconds**) he spawns a **3-Leg Runner** or **4-Arm Brute** at a random spot away from players, up to **4 alive at once**. They use their normal stats and coin drops.
+- **Syringe Rush:** once his charge is ready he winds up for 0.6s (red lane on the floor) then darts ~15 studs at speed 30 for **28 contact damage**.
 - **Defeat:** the killer gets **1,000 coins**, and every summoned mutant still alive collapses and pays its coins to the killer too. The kill is announced server-wide.
 - **Respawn:** he comes back **90 seconds** after being defeated, so the bunker can be farmed.
 - He has a health bar above his head that only renders for players inside the bunker.
 - Blindness only affects players inside the bunker; players on the surface or in the lobby are unaffected.
 
 ## The zombies
+
+### Walking and attack animations
+
+Every zombie — common, mutant, bosses and The Doctor — now animates in code:
+
+- **Walk cycle:** legs and arms swing in opposing diagonal pairs as they move (four-legged bosses trot in diagonal pairs, The Doctor strides in his lab coat, crawlers scuttle).
+- **Attack swing:** arms lunge forward for about 0.3 seconds whenever a zombie hits you or a Spitter spits.
+- **Boss poses:** bosses raise their arms during a slam wind-up, pull back during a charge wind-up, pump their arms and legs during a charge, and settle during recovery.
+- Idle zombies relax smoothly back to their rest pose.
 
 ### Common types
 
@@ -240,6 +250,22 @@ Kills are counted **server-wide**: solo they are your kills, with teammates in t
 
 **Bunker boss:** **The Doctor** waits in the B7 Research Bunker under Mercy Hospital. He is not tied to the kill milestones — see the bunker section above for his stats, blinding flash and mutant summons.
 
+### Boss special moves and telegraphs
+
+Bosses are no longer just big HP bars — each one has a telegraphed move it starts about 4 seconds after locking onto a player. A **red glowing shape appears on the ground** for the wind-up (and the boss's arms/legs animate), so you have time to step out of it.
+
+| Boss | Move | Telegraph | What it does | Cooldown |
+|---|---|---|---|---|
+| **The Abomination** | **Ground Slam** | red circle, **15-stud radius**, 0.9s | raises both pairs of arms and slams: **35 damage** to everyone in the circle | 9s |
+| **Sprint Reaper** | **Charge Dash** | red lane, 5 wide × ~23 long, 0.75s | sprints straight down the lane at speed 38: **32 damage** to players hit | 7.5s |
+| **Mutant Colossus** | **Stampede Charge** | red lane, 6 wide × ~27 long, 0.85s | charges at speed 34 for **45 contact damage**, then ends in a **shockwave slam (12-stud radius, 34 damage)** | 10s |
+| **The Doctor** | **Syringe Rush** | red lane, ~15 long, 0.6s | darts at speed 30 for **28 contact damage** (in addition to his blind and summons) | 13s |
+
+- Charge lanes are sized to reach the target's distance at wind-up (at least 12 studs, up to the max length shown), so the red lane always shows exactly where the dash will go.
+- Charges stop early if the boss hits a building or the bunker wall.
+- Each charge can hit a player only once.
+- A boss is stationary and vulnerable during wind-up and recovery — that's the time to unload.
+
 ## The fort
 
 - Three wooden walls, **1,000 shared HP**, repaired at the **REPAIR WALL** pad (60 coins).
@@ -289,6 +315,29 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 - **Zombies keep spawning and fighting at night** — darkness is atmosphere, not a pause.
 - The HUD top-centre shows `DAY 1 - 4:32` / `NIGHT 1 - 5:59` and counts down.
 - The day number goes up after every night.
+
+### Blood Moon nights (every second night)
+
+**Night 2, 4, 6, ... are Blood Moons** — the sky and fog turn blood-red and the whole night is harder and richer:
+
+- **2× zombies:** the ambient horde target is **doubled** (up to the 350 safety cap), every building's horde target is **doubled** (normal buildings up to 20, hospital up to 28), and new ambient zombies spawn twice as fast. Buildings already full from the day get topped up to the doubled target when you get close.
+- **More dangerous spawn mix:** 30% Stalkers, 14% sprinters, 10% spitters, 10% bloaters, 36% regular.
+- **2× coins:** every kill pays double while the Blood Moon is up — bosses included.
+- **Blood-red look:** dark red ambient light, red fog, and a red colour tint over the screen; the fog is slightly longer than a normal night (150 studs) so you can see the red haze.
+- The HUD shows `BLOOD MOON - 5:59` in red, and the server announces `BLOOD MOON RISES - DOUBLE ZOMBIES AND DOUBLE COINS!`.
+- When day returns, lighting, fog and coin payouts go back to normal and excess ambient zombies are trimmed back to the normal target.
+
+## Supply drops
+
+Starting **90 seconds** into a server, and then every **2.5 minutes**, a supply drop falls somewhere in the town:
+
+- A tall **gold beam** shoots into the sky from a random outdoor spot (never inside a building, the fort or the lake, and at least 45 studs from players). The server announces `SUPPLY DROP INBOUND - FOLLOW THE GOLD BEAM`.
+- The crate takes **2.4 seconds** to fall. When it lands, the server announces the landing and each player gets a private message like `SUPPLY DROP ~180 STUDS NORTH-EAST`.
+- Walk up and **click the crate** to open it (first player to click gets the loot):
+  - **45%:** **120–240 coins**
+  - **55%:** a **free gun** — weighted toward SMGs, Magnums, Shotguns, Battle Rifles, Flamethrowers, Snipers and Miniguns, with rarer Grenade Launchers, Railguns and RPGs.
+- The drop disappears **90 seconds** after landing if nobody opens it (`THE SUPPLY DROP EXPIRED`).
+- Only **one supply drop** is active at a time.
 
 ## Loot guide
 
@@ -382,7 +431,7 @@ The **TEAM** panel sits on the top-right of the screen.
 | Cash stash | 45–100, once per player |
 | Start | 100 |
 
-Coins are for **fort defenses, personal upgrades and lobby skin spins** — never for guns.
+Coins are for **fort defenses, personal upgrades and lobby skin spins** — never for guns. **During a Blood Moon every kill pays double**, including bosses and The Doctor.
 
 Lobby **SKIN SPIN** costs **500 coins**. The **SKIN LOCKER** is free.
 
@@ -442,6 +491,9 @@ Two live top-5 boards sit on the left side of the screen:
 21. **Team up.** The player who sends the request is the leader; the member follows them into their server automatically.
 22. **Take the BUNKER ELEVATOR inside Mercy Hospital.** It drops you into B7 Research Bunker to fight **The Doctor** — bring a Minigun, Shotgun or Railgun.
 23. **When The Doctor blinds you, keep moving.** The white flash lasts ~2.8 seconds and covers the HUD — back away from where he was and keep firing until it fades.
+24. **Respect red floor shapes.** A red circle or lane under a boss is a wind-up, not decoration — step out of it before it fills.
+25. **Blood Moons are paydays.** Every second night doubles zombies *and* coin payouts — bring your best gun or stay near the fort.
+26. **Chase the gold beam.** A supply drop lands every ~2.5 minutes with 120–240 coins or a free high-tier gun; it expires 90 seconds after landing.
 
 ## Tuning the game
 
@@ -460,6 +512,11 @@ Content and numbers live at the top of
 - `BUNKER` — bunker bounds, Doctor spawn point, respawn delay, blind/summon timings and max minions.
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
 - `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
+- `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.
+- `BLOOD_NIGHT_LIGHTING` / `startDayNight()` — night lighting and which nights are Blood Moons (`State.dayNumber % 2 == 0`).
+- `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
+- `SUPPLY_*` constants, `SUPPLY_GUNS`, `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
+- `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig.
 
 Change a number, rebuild, press Play.
 
@@ -490,6 +547,8 @@ rojo serve
 ## Roadmap
 
 - [x] B7 Research Bunker under Mercy Hospital with **The Doctor** (blinding flash + mutant summons)
+- [x] Zombie + boss walk/attack animations and boss special moves (slam + telegraphed charge dashes)
+- [x] Blood Moon nights (double zombies + double coins + red sky) and gold-beam supply drops
 - [ ] Sound: gunshots, zombie groans, mutant roars, boss stomps, RPG boom
 - [ ] Save boss kill counts and carried guns between sessions
 - [ ] More mutants: armored juggernaut, hive mother

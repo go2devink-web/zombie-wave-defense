@@ -789,3 +789,55 @@ Added two live top-5 leaderboards and a native survival stat.
   blind overlay lasts ~2.8s and fades, mutants spawn up to 4, the Doctor's bar
   is only visible in the bunker, killing him clears the room and pays out,
   and leaving resets the fight.
+
+## 2026-12-16 - Animations, boss slam/charge moves, Blood Moon, supply drops (v25)
+
+- Procedural animations (all zombies, mutants, bosses, The Doctor):
+  - `buildZombieModel` now returns an `anim` list of limb entries (legs/arms
+    with hip/shoulder pivots); `animateZombie()` swings limbs in diagonal pairs
+    while moving, relaxes to rest when idle, adds an attack swing for 0.32s on
+    melee/spit hits, and applies special poses during boss moves.
+  - Animations run every Heartbeat after PivotTo movement; charge moves advance
+    the walk phase quickly.
+- Boss special moves with ground telegraphs:
+  - **Abomination**: Ground Slam - 0.9s red circle (15 radius), 35 damage,
+    9s cooldown.
+  - **Sprint Reaper**: Charge Dash - 0.75s red lane, speed 38 for 0.6s, 32
+    contact damage, 7.5s cooldown.
+  - **Mutant Colossus**: Stampede Charge - 0.85s lane, speed 34 for 0.8s,
+    45 contact damage, ends in a 12-radius slam for 34, 10s cooldown.
+  - **The Doctor**: Syringe Rush - 0.6s lane, speed 30 for 0.5s, 28 contact
+    damage, 13s cooldown (in addition to blind + summons).
+  - Telegraph parts, glow PointLights, slam shockwave rings and charge moves
+    are cleaned up on recovery, death and bunker reset.
+  - Charges stop at buildings/bunker bounds; each charge hits a player once.
+- Blood Moon:
+  - Every second night (Night 2, 4, 6...) is a Blood Moon: `State.bloodMoon`
+    is true, lighting uses `BLOOD_NIGHT_LIGHTING` (dark red), Atmosphere and a
+    Lighting `ColorCorrectionEffect` tint the screen red; HUD shows
+    `BLOOD MOON - m:ss` in red.
+  - Ambient target x2 (cap 350) with doubled spawn group; building horde
+    targets x2 (up to 2x population) with a one-time top-up per building per
+    night; blood moon spawn mix shifts to 30% stalker, 14% sprinter, 10%
+    spitter, 10% bloater; all kill coins x2.
+- Supply drops:
+  - `updateSupplyDrops()` runs in Heartbeat: first drop at 90s, then every
+    150s, one active drop at a time, 90s lifetime after landing.
+  - Crate falls from 75 studs over 2.4s at a random outdoor point with a
+    240-stud gold beacon beam, glowing crate model, billboard and ClickDetector.
+  - On landing: popEffect, server announce, and per-player distance/direction
+    hint (`SUPPLY DROP ~180 STUDS NORTH-EAST`).
+  - Opening gives either 120-240 coins (45%) or a free gun from a weighted
+    19-entry list (55%) via `acquireWeapon`.
+- Refactored new helper sections into `do ... end` scopes with a few exposed
+  locals because the script hit Luau's 200 top-level local register limit.
+- README and worklog updated.
+
+**Verification**
+
+- Server and client compile; analyzer clean; place rebuilt (318.8 KB),
+  XML validated.
+- Needs a playtest: zombie limb animation visually lines up on all rigs
+  (normal, crawler, runner, boss3 3 arms/4 legs, Doctor), boss telegraphs and
+  charge/slam hits, Blood Moon on Night 2 (red sky, double zombies, double
+  coins, HUD label), and a supply drop landing, hint, opening and expiry.

@@ -625,6 +625,10 @@ local State = {
 	dayNumber = 1,
 	phaseEndsAt = 0,
 	atmosphere = nil,
+	colorCorrection = nil,
+	bloodMoon = false,
+	supplyDrop = nil,
+	nextSupplyAt = nil,
 	totalKills = 0,
 	nextBossMilestone = 1,
 	nextEndlessBoss = 700,
@@ -1234,13 +1238,19 @@ local function updateHUD()
 			local remaining = math.max(0, math.ceil((State.phaseEndsAt or 0) - os.clock()))
 			local minutes = math.floor(remaining / 60)
 			local seconds = remaining % 60
-			hud.wave.Text = string.format(
-				"%s %d  -  %d:%02d",
-				State.phase == "night" and "NIGHT" or "DAY",
-				State.dayNumber or 1,
-				minutes,
-				seconds
-			)
+			if State.bloodMoon then
+				hud.wave.Text = string.format("BLOOD MOON  -  %d:%02d", minutes, seconds)
+				hud.wave.TextColor3 = Color3.fromRGB(255, 110, 96)
+			else
+				hud.wave.Text = string.format(
+					"%s %d  -  %d:%02d",
+					State.phase == "night" and "NIGHT" or "DAY",
+					State.dayNumber or 1,
+					minutes,
+					seconds
+				)
+				hud.wave.TextColor3 = Color3.fromRGB(255, 236, 200)
+			end
 
 			local nextMilestone = BOSS_MILESTONES[State.nextBossMilestone]
 			local nextBossKills = nextMilestone and nextMilestone.kills or State.nextEndlessBoss
@@ -1677,8 +1687,42 @@ local function buildZombieModel(variant)
 	model.Name = ZOMBIE_MODEL_NAMES[variant] or "Zombie"
 	local parts = {}
 	local colors = {}
+	local anim = {}
+
+	local function registerLimb(name, part, size, offset)
+		local kind = nil
+		if name:sub(1, 3) == "Leg" then
+			kind = "leg"
+		elseif name:sub(1, 3) == "Arm" then
+			kind = "arm"
+		end
+		if not kind then
+			return
+		end
+		local side = offset.X >= 0 and 1 or -1
+		local phase
+		if kind == "leg" then
+			phase = side > 0 and math.pi or 0
+			if name:sub(4, 4) == "B" then
+				phase += math.pi
+			end
+		else
+			phase = side > 0 and 0 or math.pi
+		end
+		local pivot = offset + Vector3.new(0, size.Y * 0.5, 0)
+		table.insert(anim, {
+			part = part,
+			pivot = pivot,
+			link = offset - pivot,
+			phase = phase,
+			swing = kind == "leg" and 0.55 or 0.42,
+			kind = kind,
+			side = side,
+		})
+	end
 
 	local function add(name, size, offset, color, material, opts)
+		local isBodyPart = opts == nil
 		opts = opts or {}
 		local part = newPart({
 			Name = name,
@@ -1694,6 +1738,9 @@ local function buildZombieModel(variant)
 		}, model)
 		table.insert(parts, part)
 		colors[part] = color
+		if isBodyPart then
+			registerLimb(name, part, size, offset)
+		end
 		return part
 	end
 
@@ -2232,7 +2279,7 @@ local function buildZombieModel(variant)
 	end
 
 	model.PrimaryPart = torso
-	return model, torso, parts, colors
+	return model, torso, parts, colors, anim
 end
 
 local function flashZombie(zombie)
@@ -2386,6 +2433,7 @@ end
 local spawnZombieAt
 local bloaterBurst
 local onDoctorKilled
+local cleanupBossSpecial
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -2393,6 +2441,9 @@ local function killZombie(zombie, player)
 	end
 	zombie.dead = true
 	State.totalKills += 1
+	if zombie.special and cleanupBossSpecial then
+		cleanupBossSpecial(zombie)
+	end
 	local position = zombie.model:GetPivot().Position
 	State.zombieByModel[zombie.model] = nil
 	popEffect(position)
@@ -2406,6 +2457,9 @@ local function killZombie(zombie, player)
 		local stats = getStats(player)
 		if stats then
 			local reward = zombie.coinValue or CONFIG.coinsPerKill
+			if State.bloodMoon then
+				reward *= 2
+			end
 			stats.Coins.Value += reward
 			stats.Kills.Value += 1
 			coinPopup(position, reward)
@@ -2525,19 +2579,29 @@ spawnZombieAt = function(position, kind, building, variant)
 		coinValue = CONFIG.coinsPerKill
 	end
 
-	local model, torso, parts, colors = buildZombieModel(variant)
-	local baseY
+	local model, torso, parts, colors, anim = buildZombieModel(variant)
+	local pivotHeight
 	if bossInfo then
-		baseY = bossInfo.baseY
+		pivotHeight = bossInfo.baseY
 	elseif variant == "crawler" then
-		baseY = interior and 0.7 or 0.4
+		pivotHeight = interior and 0.7 or 0.4
 	elseif variant == "bloater" then
-		baseY = interior and 3.1 or 2.8
+		pivotHeight = interior and 3.1 or 2.8
 	else
-		baseY = interior and 2.9 or 2.6
+		pivotHeight = interior and 2.9 or 2.6
 	end
+	local baseY = pivotHeight
 	if kind == "bunker" then
 		baseY += BUNKER.floorY
+	end
+	local floorY = baseY - pivotHeight
+	local animScale = 1
+	if bossInfo then
+		animScale = variant == "doctor" and 0.75 or 0.55
+	elseif variant == "crawler" then
+		animScale = 1.15
+	elseif variant == "brute" then
+		animScale = 0.75
 	end
 	model.Parent = workspace
 	model:PivotTo(CFrame.new(position.X, baseY, position.Z))
@@ -2547,6 +2611,14 @@ spawnZombieAt = function(position, kind, building, variant)
 		torso = torso,
 		parts = parts,
 		colors = colors,
+		anim = anim,
+		animScale = animScale,
+		walkPhase = math.random() * 6.28,
+		walkBlend = 0,
+		attackAt = -10,
+		floorY = floorY,
+		special = nil,
+		nextAbility = nil,
 		hp = maxHP,
 		maxHP = maxHP,
 		speed = speed,
@@ -2607,6 +2679,18 @@ end
 
 local function randomCommonVariant(isNight)
 	local roll = math.random()
+	if State.bloodMoon then
+		if roll < 0.30 then
+			return "stalker"
+		elseif roll < 0.44 then
+			return "sprinter"
+		elseif roll < 0.54 then
+			return "spitter"
+		elseif roll < 0.64 then
+			return "bloater"
+		end
+		return "normal"
+	end
 	if isNight then
 		if roll < 0.22 then
 			return "stalker"
@@ -2778,7 +2862,11 @@ end
 ----------------------------------------------------------------
 -- BUNKER + THE DOCTOR
 ----------------------------------------------------------------
-local function isInBunker(position)
+local isInBunker
+local updateDoctorAbilities
+local updateBunkerEncounter
+do
+	isInBunker = function(position)
 	return position.Y < -40
 		and math.abs(position.X - BUNKER.cx) <= BUNKER.halfX + 2
 		and math.abs(position.Z - BUNKER.cz) <= BUNKER.halfZ + 2
@@ -2875,7 +2963,7 @@ local function blindBunkerPlayers(doctor)
 	end
 end
 
-local function updateDoctorAbilities(doctor, now)
+updateDoctorAbilities = function(doctor, now)
 	if not doctor.bunkerInit then
 		doctor.bunkerInit = true
 		doctor.nextBlind = now + BUNKER.firstBlind
@@ -2934,6 +3022,9 @@ local function stopBunkerEncounter(cooldown)
 	for index = #State.zombies, 1, -1 do
 		local zombie = State.zombies[index]
 		if not zombie.dead and zombie.kind == "bunker" then
+			if zombie.special and cleanupBossSpecial then
+				cleanupBossSpecial(zombie)
+			end
 			zombie.dead = true
 			State.zombieByModel[zombie.model] = nil
 			zombie.model:Destroy()
@@ -2942,7 +3033,7 @@ local function stopBunkerEncounter(cooldown)
 	end
 end
 
-local function updateBunkerEncounter(now)
+updateBunkerEncounter = function(now)
 	local bunker = State.bunker
 	local playersIn = getBunkerPlayers()
 	local count = #playersIn
@@ -2980,6 +3071,367 @@ onDoctorKilled = function(doctor, killer)
 	if killer and killer.Parent then
 		notify(killer, "BUNKER CLEARED - THE DOCTOR DROPPED " .. (doctor.coinValue or 1000) .. " COINS")
 	end
+end
+end
+
+----------------------------------------------------------------
+-- ZOMBIE ANIMATION + BOSS SPECIAL MOVES
+----------------------------------------------------------------
+local animateZombie
+local updateBossSpecial
+do
+	cleanupBossSpecial = function(zombie)
+	local special = zombie.special
+	if not special then
+		return
+	end
+	if special.telegraph then
+		special.telegraph:Destroy()
+	end
+	if special.light then
+		special.light:Destroy()
+	end
+	zombie.special = nil
+end
+
+animateZombie = function(zombie, now, delta, moving)
+	local anim = zombie.anim
+	if not anim or #anim == 0 then
+		return
+	end
+
+	local special = zombie.special
+	local blend = zombie.walkBlend or 0
+	blend += ((moving and 1 or 0) - blend) * math.min(1, delta * 9)
+	zombie.walkBlend = blend
+
+	local phase = zombie.walkPhase or 0
+	if moving then
+		phase += delta * (5 + (zombie.speed or 6) * 0.75)
+	else
+		phase += delta * 1.4
+	end
+	zombie.walkPhase = phase
+
+	local scale = zombie.animScale or 1
+	local attackAge = now - (zombie.attackAt or -10)
+	local attackSwing = 0
+	if attackAge >= 0 and attackAge < 0.32 then
+		attackSwing = math.sin((attackAge / 0.32) * math.pi) * 1.25
+	end
+
+	local armOverride = nil
+	local legOverride = nil
+	if special then
+		if special.kind == "slam" then
+			if special.phase == "windup" then
+				local windup = math.max(0.05, (special.windupEnds or now) - (special.startedAt or now))
+				local t = math.clamp((now - (special.startedAt or now)) / windup, 0, 1)
+				armOverride = 0.35 + 2.1 * t + math.sin(now * 38) * 0.05 * t
+				legOverride = -0.14 * t
+			else
+				armOverride = 0.25
+				legOverride = 0.1
+			end
+		elseif special.kind == "charge" then
+			if special.phase == "windup" then
+				local windup = math.max(0.05, (special.windupEnds or now) - (special.startedAt or now))
+				local t = math.clamp((now - (special.startedAt or now)) / windup, 0, 1)
+				armOverride = -0.55 - 0.25 * t + math.sin(now * 42) * 0.05 * t
+				legOverride = 0.22 * t
+			elseif special.phase == "active" then
+				armOverride = 1.15
+				legOverride = math.sin(now * 26 + phase) * 0.85
+			else
+				armOverride = 0.2
+				legOverride = 0.08
+			end
+		end
+	end
+
+	local pivotCF = zombie.model:GetPivot()
+	for _, limb in ipairs(anim) do
+		local angle
+		if limb.kind == "arm" and armOverride then
+			angle = armOverride * scale + math.sin(now * 2.2 + limb.phase) * 0.02
+		elseif limb.kind == "leg" and legOverride then
+			angle = legOverride * scale
+		else
+			angle = math.sin(phase + limb.phase) * limb.swing * blend * scale
+			if limb.kind == "arm" and attackSwing > 0 then
+				angle += attackSwing * 0.9
+			end
+		end
+		limb.part.CFrame = pivotCF * CFrame.new(limb.pivot) * CFrame.Angles(angle, 0, 0) * CFrame.new(limb.link)
+	end
+end
+
+local BOSS_CHARGES = {
+	boss2 = { windup = 0.75, speed = 38, duration = 0.6, damage = 32, radius = 4.6, cooldown = 7.5, width = 5, endSlam = false },
+	boss3 = { windup = 0.85, speed = 34, duration = 0.8, damage = 45, radius = 5.4, cooldown = 10, width = 6, endSlam = true, slamRadius = 12, slamDamage = 34 },
+	doctor = { windup = 0.6, speed = 30, duration = 0.5, damage = 28, radius = 4.4, cooldown = 13, width = 4.6, endSlam = false },
+}
+
+local BOSS_SLAMS = {
+	boss1 = { windup = 0.9, radius = 15, damage = 35, cooldown = 9 },
+}
+
+local function slamShockwave(x, floorY, z, radius, color)
+	popEffect(Vector3.new(x, floorY + 1.2, z))
+	local ring = newPart({
+		Name = "BossShockwave",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.18, 3, 3),
+		CFrame = CFrame.new(x, floorY + 0.16, z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		Material = Enum.Material.Neon,
+		Transparency = 0.2,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	local light = Instance.new("PointLight")
+	light.Brightness = 5
+	light.Range = radius + 12
+	light.Color = color
+	light.Parent = ring
+	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+		Size = Vector3.new(0.18, radius * 2.2, radius * 2.2),
+		Transparency = 1,
+	}):Play()
+	task.delay(0.5, function()
+		ring:Destroy()
+	end)
+end
+
+local function performBossSlam(zombie, radius, damage)
+	local position = zombie.model:GetPivot().Position
+	local floorY = zombie.floorY or 0
+	zombie.attackAt = os.clock()
+	local color = zombie.variant == "boss3" and Color3.fromRGB(220, 110, 255) or Color3.fromRGB(255, 110, 60)
+	slamShockwave(position.X, floorY, position.Z, radius, color)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and humanoid.Health > 0 and root then
+			local sameFloor = math.abs(root.Position.Y - (floorY + 3)) < 7.5
+			local dx = root.Position.X - position.X
+			local dz = root.Position.Z - position.Z
+			if sameFloor and math.sqrt(dx * dx + dz * dz) <= radius + 1 then
+				humanoid:TakeDamage(damage)
+			end
+		end
+	end
+end
+
+local function startBossSlam(zombie, now, info)
+	local position = zombie.model:GetPivot().Position
+	local floorY = zombie.floorY or 0
+	local telegraph = newPart({
+		Name = "BossSlamTelegraph",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.16, info.radius * 2, info.radius * 2),
+		CFrame = CFrame.new(position.X, floorY + 0.12, position.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 70, 46),
+		Material = Enum.Material.Neon,
+		Transparency = 0.62,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	local light = Instance.new("PointLight")
+	light.Brightness = 5
+	light.Range = 22
+	light.Color = Color3.fromRGB(255, 90, 60)
+	light.Parent = zombie.torso
+	zombie.special = {
+		kind = "slam",
+		phase = "windup",
+		startedAt = now,
+		windupEnds = now + info.windup,
+		recoverEnds = nil,
+		radius = info.radius,
+		damage = info.damage,
+		cooldown = info.cooldown,
+		telegraph = telegraph,
+		light = light,
+	}
+	TweenService:Create(telegraph, TweenInfo.new(info.windup, Enum.EasingStyle.Linear), { Transparency = 0.32 }):Play()
+end
+
+local function startBossCharge(zombie, now, info, dir, targetDistance)
+	local position = zombie.model:GetPivot().Position
+	local floorY = zombie.floorY or 0
+	local maxLength = info.speed * info.duration
+	local length = math.clamp((targetDistance or 16) + 4, 12, maxLength)
+	local duration = length / info.speed
+	local center = Vector3.new(position.X + dir.X * length * 0.5, floorY + 0.12, position.Z + dir.Z * length * 0.5)
+	local telegraph = newPart({
+		Name = "BossChargeTelegraph",
+		Size = Vector3.new(info.width, 0.14, length),
+		CFrame = CFrame.lookAt(center, center + dir),
+		Color = Color3.fromRGB(255, 60, 44),
+		Material = Enum.Material.Neon,
+		Transparency = 0.66,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	local light = Instance.new("PointLight")
+	light.Brightness = 5
+	light.Range = 22
+	light.Color = Color3.fromRGB(255, 80, 50)
+	light.Parent = zombie.torso
+	zombie.model:PivotTo(CFrame.lookAt(
+		Vector3.new(position.X, zombie.baseY, position.Z),
+		Vector3.new(position.X, zombie.baseY, position.Z) + dir
+	))
+	zombie.special = {
+		kind = "charge",
+		phase = "windup",
+		startedAt = now,
+		windupEnds = now + info.windup,
+		recoverEnds = nil,
+		dir = dir,
+		speed = info.speed,
+		duration = duration,
+		damage = info.damage,
+		radius = info.radius,
+		cooldown = info.cooldown,
+		endSlam = info.endSlam,
+		slamRadius = info.slamRadius,
+		slamDamage = info.slamDamage,
+		telegraph = telegraph,
+		light = light,
+		hit = {},
+	}
+	TweenService:Create(telegraph, TweenInfo.new(info.windup, Enum.EasingStyle.Linear), { Transparency = 0.36 }):Play()
+end
+
+updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
+	local special = zombie.special
+	if special then
+		if special.kind == "slam" then
+			if special.phase == "windup" then
+				if now >= special.windupEnds then
+					if special.telegraph then
+						special.telegraph:Destroy()
+						special.telegraph = nil
+					end
+					performBossSlam(zombie, special.radius, special.damage)
+					special.phase = "recover"
+					special.recoverEnds = now + 0.55
+				end
+			elseif special.phase == "recover" and now >= special.recoverEnds then
+				cleanupBossSpecial(zombie)
+				zombie.nextAbility = now + special.cooldown
+				return false
+			end
+			return true
+		elseif special.kind == "charge" then
+			if special.phase == "windup" then
+				if now >= special.windupEnds then
+					if special.telegraph then
+						special.telegraph:Destroy()
+						special.telegraph = nil
+					end
+					special.phase = "active"
+					special.activeEnds = now + special.duration
+				end
+				return true
+			elseif special.phase == "active" then
+				local position = zombie.model:GetPivot().Position
+				local dir = special.dir
+				local step = special.speed * math.min(delta, 0.08)
+				local newX = position.X + dir.X * step
+				local newZ = position.Z + dir.Z * step
+				local blocked = false
+				if zombie.kind == "bunker" then
+					local clampedX = math.clamp(newX, BUNKER.minX - 1.5, BUNKER.maxX + 1.5)
+					local clampedZ = math.clamp(newZ, BUNKER.minZ - 1.5, BUNKER.maxZ + 1.5)
+					if clampedX ~= newX or clampedZ ~= newZ then
+						blocked = true
+					end
+					newX, newZ = clampedX, clampedZ
+				elseif math.abs(newX) > 460 or math.abs(newZ) > 460
+					or insideBuilding(Vector3.new(newX, 0, newZ)) then
+					blocked = true
+					newX, newZ = position.X, position.Z
+				end
+				zombie.model:PivotTo(CFrame.lookAt(
+					Vector3.new(newX, zombie.baseY, newZ),
+					Vector3.new(newX, zombie.baseY, newZ) + dir
+				))
+				local groundRef = (zombie.floorY or 0) + 3
+				for _, player in ipairs(Players:GetPlayers()) do
+					if not special.hit[player] then
+						local character = player.Character
+						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if humanoid and humanoid.Health > 0 and root then
+							local dx = root.Position.X - newX
+							local dz = root.Position.Z - newZ
+							if math.abs(root.Position.Y - groundRef) < 7.5
+								and math.sqrt(dx * dx + dz * dz) <= special.radius then
+								special.hit[player] = true
+								humanoid:TakeDamage(special.damage)
+							end
+						end
+					end
+				end
+				if now >= special.activeEnds or blocked then
+					if special.endSlam and special.slamRadius then
+						performBossSlam(zombie, special.slamRadius, special.slamDamage or 30)
+					end
+					special.phase = "recover"
+					special.recoverEnds = now + (special.endSlam and 0.65 or 0.5)
+				end
+				return true
+			elseif special.phase == "recover" then
+				if now >= special.recoverEnds then
+					cleanupBossSpecial(zombie)
+					zombie.nextAbility = now + special.cooldown
+					return false
+				end
+				return true
+			end
+		end
+		return true
+	end
+
+	if not zombie.nextAbility then
+		zombie.nextAbility = now + 4
+		return false
+	end
+	if now < zombie.nextAbility then
+		return false
+	end
+	local slamInfo = BOSS_SLAMS[zombie.variant]
+	if slamInfo then
+		if targetPlayer and targetDistance and targetDistance < slamInfo.radius + 4 then
+			startBossSlam(zombie, now, slamInfo)
+			return true
+		end
+		return false
+	end
+	local chargeInfo = BOSS_CHARGES[zombie.variant]
+	if chargeInfo and targetPlayer and targetDistance
+		and targetDistance >= 6
+		and targetDistance <= chargeInfo.speed * chargeInfo.duration + 8
+		and targetPlayer.Character then
+		local root = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local position = zombie.model:GetPivot().Position
+			local flat = Vector3.new(root.Position.X - position.X, 0, root.Position.Z - position.Z)
+			if flat.Magnitude > 0.5 then
+				startBossCharge(zombie, now, chargeInfo, flat.Unit, flat.Magnitude)
+				return true
+			end
+		end
+	end
+	return false
+end
 end
 
 local function createPoisonPool(position)
@@ -3522,6 +3974,254 @@ acquireWeapon = function(player, weaponId)
 	State.weapon[player] = best
 	equipWeapon(player, best)
 	notify(player, "NOW CARRYING " .. WEAPON_BY_ID[best].name)
+end
+
+----------------------------------------------------------------
+-- SUPPLY DROPS
+----------------------------------------------------------------
+local updateSupplyDrops
+do
+	local SUPPLY_FIRST_DELAY = 90
+	local SUPPLY_INTERVAL = 150
+	local SUPPLY_LIFETIME = 90
+	local SUPPLY_LAND_TIME = 2.4
+	local SUPPLY_GUNS = {
+		"smg", "smg", "magnum", "magnum",
+		"shotgun", "shotgun", "shotgun",
+		"rifle", "rifle", "rifle",
+		"flamethrower", "flamethrower",
+		"sniper", "sniper",
+		"minigun", "minigun",
+		"grenadelauncher",
+		"railgun",
+		"rpg",
+	}
+
+	local function directionWord(dx, dz)
+		local angle = math.deg(math.atan2(dz, dx))
+		if angle >= -22.5 and angle < 22.5 then
+			return "EAST"
+		elseif angle >= 22.5 and angle < 67.5 then
+			return "NORTH-EAST"
+		elseif angle >= 67.5 and angle < 112.5 then
+			return "NORTH"
+		elseif angle >= 112.5 and angle < 157.5 then
+			return "NORTH-WEST"
+		elseif angle >= 157.5 or angle < -157.5 then
+			return "WEST"
+		elseif angle >= -157.5 and angle < -112.5 then
+			return "SOUTH-WEST"
+		elseif angle >= -112.5 and angle < -67.5 then
+			return "SOUTH"
+		end
+		return "SOUTH-EAST"
+	end
+
+	local function removeSupplyDrop(drop, expired)
+		if not drop then
+			return
+		end
+		if drop.model then
+			drop.model:Destroy()
+		end
+		if drop.beam then
+			drop.beam:Destroy()
+		end
+		if State.supplyDrop == drop then
+			State.supplyDrop = nil
+		end
+		if expired then
+			announce("THE SUPPLY DROP EXPIRED")
+		end
+	end
+
+	local openSupplyDrop
+
+	local function spawnSupplyDrop(now)
+		local target = randomOutdoorPoint()
+		local position = Vector3.new(target.X, 0, target.Z)
+
+		local model = Instance.new("Model")
+		model.Name = "SupplyDrop"
+		local startY = 75
+		local body = newPart({
+			Name = "SupplyCrate",
+			Size = Vector3.new(5, 4, 5),
+			CFrame = CFrame.new(position.X, startY, position.Z),
+			Color = Color3.fromRGB(224, 176, 64),
+			Material = Enum.Material.DiamondPlate,
+			CanCollide = true,
+			CanQuery = true,
+		}, model)
+		model.PrimaryPart = body
+		model.Parent = workspace
+
+		for _, offset in ipairs({ -1.4, 1.4 }) do
+			newPart({
+				Name = "CrateBand",
+				Size = Vector3.new(5.2, 4.2, 0.5),
+				CFrame = body.CFrame * CFrame.new(0, 0, offset),
+				Color = Color3.fromRGB(40, 44, 52),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				CanQuery = false,
+			}, model)
+		end
+		newPart({
+			Name = "CrateLatch",
+			Size = Vector3.new(1.4, 0.8, 0.3),
+			CFrame = body.CFrame * CFrame.new(0, 1.4, -2.55),
+			Color = Color3.fromRGB(90, 230, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+		}, model)
+		newPart({
+			Name = "CrateGlow",
+			Size = Vector3.new(5.08, 0.3, 5.08),
+			CFrame = body.CFrame * CFrame.new(0, 0.5, 0),
+			Color = Color3.fromRGB(255, 214, 96),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+		}, model)
+
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "SupplySign"
+		billboard.Size = UDim2.fromOffset(230, 62)
+		billboard.StudsOffset = Vector3.new(0, 3.8, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 500
+		billboard.Parent = body
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 0.55)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(255, 220, 110)
+		label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		label.TextStrokeTransparency = 0.2
+		label.Text = "SUPPLY DROP"
+		label.Parent = billboard
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 20
+		limit.Parent = label
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, 0, 0.4, 0)
+		sub.Position = UDim2.fromScale(0, 0.58)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.GothamBold
+		sub.TextScaled = true
+		sub.TextColor3 = Color3.fromRGB(255, 255, 255)
+		sub.Text = "CLICK TO OPEN"
+		sub.Parent = billboard
+		local subLimit = Instance.new("UITextSizeConstraint")
+		subLimit.MaxTextSize = 13
+		subLimit.Parent = sub
+
+		local beam = newPart({
+			Name = "SupplyBeam",
+			Size = Vector3.new(2.2, 240, 2.2),
+			CFrame = CFrame.new(position.X, 120, position.Z),
+			Color = Color3.fromRGB(255, 208, 80),
+			Material = Enum.Material.Neon,
+			Transparency = 0.55,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+
+		local drop = {
+			model = model,
+			body = body,
+			beam = beam,
+			position = position,
+			spawnAt = now,
+			startY = startY,
+			endY = 2.05,
+			landed = false,
+			opened = false,
+			expiresAt = now + SUPPLY_LAND_TIME + SUPPLY_LIFETIME,
+		}
+		State.supplyDrop = drop
+
+		local click = Instance.new("ClickDetector")
+		click.MaxActivationDistance = 16
+		click.Parent = body
+		click.MouseClick:Connect(function(player)
+			openSupplyDrop(player, drop)
+		end)
+	end
+
+	openSupplyDrop = function(player, drop)
+		if not drop or drop.opened or not drop.landed then
+			return
+		end
+		drop.opened = true
+		local stats = getStats(player)
+		if not stats then
+			drop.opened = false
+			return
+		end
+		local textPosition = drop.position + Vector3.new(0, 5.5, 0)
+		local roll = math.random()
+		if roll < 0.45 then
+			local amount = math.random(120, 240)
+			stats.Coins.Value += amount
+			floatingText(textPosition, "+" .. amount .. " COINS", GOLD)
+			announce(player.Name .. " OPENED A SUPPLY DROP: " .. amount .. " COINS")
+			notify(player, "SUPPLY DROP: +" .. amount .. " COINS")
+		else
+			local weaponId = SUPPLY_GUNS[math.random(#SUPPLY_GUNS)]
+			local weapon = WEAPON_BY_ID[weaponId]
+			acquireWeapon(player, weaponId)
+			floatingText(textPosition, weapon.name, Color3.fromRGB(255, 220, 110))
+			announce(player.Name .. " OPENED A SUPPLY DROP: " .. weapon.name)
+		end
+		popEffect(drop.position + Vector3.new(0, 2, 0))
+		removeSupplyDrop(drop, false)
+	end
+
+	updateSupplyDrops = function(now)
+		if not State.nextSupplyAt then
+			State.nextSupplyAt = now + SUPPLY_FIRST_DELAY
+		end
+		local drop = State.supplyDrop
+		if drop then
+			if drop.beam then
+				drop.beam.Transparency = 0.5 + math.sin(now * 3.2) * 0.12
+			end
+			if not drop.landed then
+				local t = math.clamp((now - drop.spawnAt) / SUPPLY_LAND_TIME, 0, 1)
+				local y = drop.startY + (drop.endY - drop.startY) * (t * t)
+				drop.model:PivotTo(CFrame.new(drop.position.X, y, drop.position.Z))
+				if t >= 1 then
+					drop.landed = true
+					popEffect(Vector3.new(drop.position.X, 1.5, drop.position.Z))
+					announce("SUPPLY DROP LANDED - FOLLOW THE GOLD BEAM")
+					for _, player in ipairs(Players:GetPlayers()) do
+						local character = player.Character
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if root then
+							local dx = drop.position.X - root.Position.X
+							local dz = drop.position.Z - root.Position.Z
+							local dist = math.floor(math.sqrt(dx * dx + dz * dz))
+							showMessage(player, "SUPPLY DROP ~" .. dist .. " STUDS " .. directionWord(dx, dz), 4)
+						end
+					end
+				end
+			end
+			if State.supplyDrop == drop and now >= drop.expiresAt then
+				removeSupplyDrop(drop, true)
+			end
+			return
+		end
+		if now >= State.nextSupplyAt then
+			spawnSupplyDrop(now)
+			State.nextSupplyAt = now + SUPPLY_INTERVAL
+			announce("SUPPLY DROP INBOUND - FOLLOW THE GOLD BEAM")
+		end
+	end
 end
 
 local function explode(player, position, damageMultiplier, weapon)
@@ -5738,7 +6438,9 @@ end
 ----------------------------------------------------------------
 -- BUNKER ELEVATORS + BUILD
 ----------------------------------------------------------------
-local function teleportPlayerTo(player, position, lookAt, forceFieldSeconds)
+local buildBunker
+do
+	local function teleportPlayerTo(player, position, lookAt, forceFieldSeconds)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or humanoid.Health <= 0 then
@@ -5774,7 +6476,7 @@ local function exitBunker(player)
 	notify(player, "BACK IN MERCY HOSPITAL")
 end
 
-local function buildBunker()
+	buildBunker = function()
 	local cx, cz = BUNKER.cx, BUNKER.cz
 	local floorY = BUNKER.floorY
 	local halfX, halfZ = BUNKER.halfX, BUNKER.halfZ
@@ -5956,6 +6658,7 @@ local function buildBunker()
 		end
 	end
 end
+end
 
 ----------------------------------------------------------------
 -- MAP
@@ -5985,6 +6688,14 @@ local function buildWorld()
 	atmosphere.Haze = 1.4
 	atmosphere.Parent = Lighting
 	State.atmosphere = atmosphere
+
+	local colorCorrection = Instance.new("ColorCorrectionEffect")
+	colorCorrection.Name = "BloodMoonTint"
+	colorCorrection.TintColor = Color3.fromRGB(255, 255, 255)
+	colorCorrection.Saturation = 0
+	colorCorrection.Contrast = 0
+	colorCorrection.Parent = Lighting
+	State.colorCorrection = colorCorrection
 
 	-- 1000 x 1000 world
 	newPart({
@@ -6972,13 +7683,21 @@ end
 
 local function currentAmbientTarget()
 	local steps = math.floor(maxSurvivalSeconds() / CONFIG.ambientGrowthInterval)
-	return math.min(CONFIG.hordeSafetyLimit, CONFIG.ambientStart + steps * CONFIG.ambientGrowthAmount)
+	local target = CONFIG.ambientStart + steps * CONFIG.ambientGrowthAmount
+	if State.bloodMoon then
+		target *= 2
+	end
+	return math.min(CONFIG.hordeSafetyLimit, target)
 end
 
 local function interiorTargetFor(building)
 	local maxTarget = building.population or CONFIG.interiorPerBuilding
 	local steps = math.floor(maxSurvivalSeconds() / CONFIG.interiorGrowthInterval)
-	return math.min(maxTarget, CONFIG.interiorStart + steps)
+	local target = math.min(maxTarget, CONFIG.interiorStart + steps)
+	if State.bloodMoon then
+		target = math.min(maxTarget * 2, target * 2)
+	end
+	return target
 end
 
 local function trimAmbientToTarget(target)
@@ -7031,7 +7750,8 @@ local function startSurvival()
 
 			if alive + pendingAmbient < target then
 				local missing = target - alive - pendingAmbient
-				for _ = 1, math.min(CONFIG.ambientSpawnGroup, missing) do
+				local group = State.bloodMoon and CONFIG.ambientSpawnGroup * 2 or CONFIG.ambientSpawnGroup
+				for _ = 1, math.min(group, missing) do
 					spawnAmbientZombie()
 				end
 			elseif alive > target then
@@ -7066,12 +7786,21 @@ local function startSurvival()
 						end
 					end
 					State.hordePopulated[building] = false
-				elseif nearest <= CONFIG.interiorActivateRange and not State.hordePopulated[building] then
+				elseif nearest <= CONFIG.interiorActivateRange then
 					local target = interiorTargetFor(building)
-					local want = target - alive
-					if want > 0 then
-						local spawned = spawnInteriorBatch(building, want)
-						if spawned > 0 then
+					local needFill = not State.hordePopulated[building]
+						or (State.bloodMoon and alive < target and building.bloodFillDay ~= State.dayNumber)
+					if needFill then
+						local want = target - alive
+						if want > 0 then
+							local spawned = spawnInteriorBatch(building, want)
+							if spawned > 0 then
+								State.hordePopulated[building] = true
+								if State.bloodMoon then
+									building.bloodFillDay = State.dayNumber
+								end
+							end
+						else
 							State.hordePopulated[building] = true
 						end
 					end
@@ -7897,7 +8626,17 @@ local NIGHT_LIGHTING = {
 	FogEnd = 130,
 }
 
-local function tweenLighting(settings, isNight)
+local BLOOD_NIGHT_LIGHTING = {
+	ClockTime = 0,
+	Brightness = 0.3,
+	Ambient = Color3.fromRGB(32, 8, 10),
+	OutdoorAmbient = Color3.fromRGB(58, 14, 16),
+	FogColor = Color3.fromRGB(28, 5, 7),
+	FogStart = 20,
+	FogEnd = 150,
+}
+
+local function tweenLighting(settings, isNight, isBlood)
 	for property, value in pairs(settings) do
 		TweenService:Create(Lighting, TweenInfo.new(8, Enum.EasingStyle.Sine), { [property] = value }):Play()
 	end
@@ -7905,6 +8644,15 @@ local function tweenLighting(settings, isNight)
 		TweenService:Create(State.atmosphere, TweenInfo.new(8, Enum.EasingStyle.Sine), {
 			Density = isNight and 0.45 or 0.28,
 			Haze = isNight and 2.2 or 1.4,
+			Color = isBlood and Color3.fromRGB(120, 32, 32) or Color3.fromRGB(70, 80, 100),
+			Decay = isBlood and Color3.fromRGB(60, 14, 16) or Color3.fromRGB(30, 36, 52),
+		}):Play()
+	end
+	if State.colorCorrection then
+		TweenService:Create(State.colorCorrection, TweenInfo.new(8, Enum.EasingStyle.Sine), {
+			TintColor = isBlood and Color3.fromRGB(255, 118, 108) or Color3.fromRGB(255, 255, 255),
+			Saturation = isBlood and 0.18 or 0,
+			Contrast = isBlood and 0.1 or 0,
 		}):Play()
 	end
 end
@@ -7915,9 +8663,17 @@ local function startDayNight()
 	local function applyPhase(phase)
 		State.phase = phase
 		local isNight = phase == "night"
+		State.bloodMoon = isNight and (State.dayNumber % 2 == 0)
+		local isBlood = State.bloodMoon
 		State.phaseEndsAt = os.clock() + (isNight and NIGHT_LENGTH or DAY_LENGTH)
-		tweenLighting(isNight and NIGHT_LIGHTING or DAY_LIGHTING, isNight)
+		local settings = DAY_LIGHTING
 		if isNight then
+			settings = isBlood and BLOOD_NIGHT_LIGHTING or NIGHT_LIGHTING
+		end
+		tweenLighting(settings, isNight, isBlood)
+		if isNight and isBlood then
+			announce("BLOOD MOON RISES - DOUBLE ZOMBIES AND DOUBLE COINS!")
+		elseif isNight then
 			announce("NIGHT " .. State.dayNumber .. " - 6 MINUTES OF DARKNESS")
 		else
 			announce("DAY " .. State.dayNumber .. " - 5 MINUTES OF LIGHT")
@@ -8088,6 +8844,7 @@ RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
 
 	updateBunkerEncounter(now)
+	updateSupplyDrops(now)
 
 	if State.spinDisplay then
 		local display = State.spinDisplay
@@ -8195,6 +8952,12 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 		end
 
+		if updateBossSpecial(zombie, now, delta, targetPlayer, targetDistance) then
+			local special = zombie.special
+			animateZombie(zombie, now, delta, special ~= nil and special.phase == "active")
+			continue
+		end
+
 		local targetPoint = nil
 		local targetKind = nil
 		local targetWire = nil
@@ -8245,6 +9008,7 @@ RunService.Heartbeat:Connect(function(delta)
 			and targetDistance < CONFIG.spitterRange
 			and now - (zombie.lastSpit or 0) > CONFIG.spitterCooldown then
 			zombie.lastSpit = now
+			zombie.attackAt = now
 			firePoisonBall(zombie, targetPlayer)
 		end
 
@@ -8254,6 +9018,7 @@ RunService.Heartbeat:Connect(function(delta)
 
 		local flat = Vector3.new(targetPoint.X - position.X, 0, targetPoint.Z - position.Z)
 		local distance = flat.Magnitude
+		local moved = false
 
 		if targetKind == "wire" and targetWire and not targetWire.dead and distance < 3.5 then
 			if now - zombie.lastAttack > 1.2 then
@@ -8279,6 +9044,7 @@ RunService.Heartbeat:Connect(function(delta)
 						and root.Position.Z > b.minZ - 1 and root.Position.Z < b.maxZ + 1
 				end
 				if canHit and targetHumanoid and targetHumanoid.Health > 0 then
+					zombie.attackAt = now
 					targetHumanoid:TakeDamage(zombie.damage)
 				end
 			end
@@ -8305,6 +9071,7 @@ RunService.Heartbeat:Connect(function(delta)
 					Vector3.new(newX, zombie.baseY + bob, newZ),
 					Vector3.new(newX, zombie.baseY + bob, newZ) + direction
 				))
+				moved = true
 			elseif inBunker then
 				local newX = math.clamp(position.X + direction.X * step, BUNKER.minX - 1.5, BUNKER.maxX + 1.5)
 				local newZ = math.clamp(position.Z + direction.Z * step, BUNKER.minZ - 1.5, BUNKER.maxZ + 1.5)
@@ -8313,6 +9080,7 @@ RunService.Heartbeat:Connect(function(delta)
 					Vector3.new(newX, zombie.baseY + bob, newZ),
 					Vector3.new(newX, zombie.baseY + bob, newZ) + direction
 				))
+				moved = true
 			else
 				local newPosition = nil
 				local moveDirection = direction
@@ -8332,9 +9100,11 @@ RunService.Heartbeat:Connect(function(delta)
 						Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z),
 						Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z) + moveDirection
 					))
+					moved = true
 				end
 			end
 		end
+		animateZombie(zombie, now, delta, moved)
 	end
 end)
 ]]></ProtectedString>
