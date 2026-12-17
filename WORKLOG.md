@@ -1345,3 +1345,81 @@ dying is not.
 
 - Playtest the death/resume flow end to end.
 - Sewers, ambient music packs and balance tweaks from playtesting.
+
+## 2026-12-17 — Polish pass: sprint, PERMANENT DAMAGE, special enemy bars, red crosshair, how-to-play board (v35)
+
+### Sprint (Shift / mobile RUN button)
+
+- `CONFIG.sprintMultiplier = 1.35`; `State.sprinting = {}` tracks who is
+  holding sprint. `applyPermanentStats()` now computes `baseSpeed = 16 +
+  permSpeed*2` and multiplies it by 1.35 while `State.sprinting[player]`
+  is set, so sprint survives respawns and stacks with permanent speed.
+- New `Sprint` RemoteEvent (created inside `task.spawn(function(ev) ...
+  end, Instance.new("RemoteEvent"))` so it adds no top-level locals to the
+  main chunk): the server validates a boolean, stores the flag, and sets
+  `humanoid.WalkSpeed` to sprint/base immediately when alive.
+- `State.sprinting[player]` is cleared in the Died handler and in
+  PlayerRemoving.
+- Client: `Shift` (LeftShift / RightShift) InputBegan/InputEnded sends
+  `Sprint` true/false; touch devices get a green **RUN** button
+  (96x96, left of FIRE) that does the same while held.
+- HUD hint line changed to "SHIFT SPRINT  -  Q SWAP GUN  -  HOLD CLICK TO
+  FIRE"; the mobile hint reads "HOLD FIRE TO SHOOT  -  TAP SWAP  -  HOLD
+  RUN TO SPRINT".
+
+### PERMANENT DAMAGE lobby upgrade
+
+- CONFIG: `permDamageCost = 700`, `permDamagePerLevel = 0.10` (10% per
+  level), `maxPermDamage = 5` (+50% at max).
+- `State.permDamage = {}`; `shoot()` adds `(State.permDamage[player] or
+  0) * CONFIG.permDamagePerLevel` to the damage multiplier, so rockets
+  and explosions inherit the bonus too.
+- `buyPermDamage` is a local function inside `buildLobby()` (not a new
+  top-level local), with a new red pad at (x+24, y+0.3, z+26) — the
+  front-right corner beside RETURN TO TOWN.
+- Saved in `savePlayer()` as `permDamage`, restored and clamped in
+  `loadPlayer()`, cleaned up in `PlayerRemoving`.
+
+### Special enemy health bars
+
+- `spawnZombieAt()` now tags every zombie model with
+  `SetAttribute("Zombie", true)` (used by the client crosshair) and builds
+  a 136x34 `SpecialHealthBar` BillboardGui on the torsos of Juggernauts
+  (blue bar, "ARMORED JUGGERNAUT", offset 3.75 studs) and Hive Mothers
+  (green bar, "HIVE MOTHER", offset 3.25), AlwaysOnTop, MaxDistance 80.
+- `damageZombie()` updates `zombie.specialFill.Size` from hp/maxHP.
+
+### Red target crosshair (client)
+
+- New RenderStepped loop raycasts from the screen centre and checks the
+  hit part's model for the `Zombie` attribute; the HUD `Crosshair` dot
+  turns red (255, 84, 64) and grows from 5x5 to 7x7 while over a zombie.
+
+### Fort how-to-play notice board
+
+- Two wooden posts at (12, 2.5, -76) and (28, 2.5, -76) plus a `makeSign`
+  board at (20, 5.6, -76): "HOW TO PLAY / LOOT GUNS IN TOWN - Q SWAPS -
+  SHIFT SPRINTS / DIE = NEW RUN WITH ONLY THE PISTOL / LEAVE ALIVE = YOUR
+  RUN RESUMES WHEN YOU REJOIN".
+
+### Docs
+
+- README: intro, new "Controls at a glance" table, permanent upgrades
+  table (PERMANENT DAMAGE row + note), Juggernaut/Hive Mother bar notes,
+  saved-progress bullet, tips 36 and 39-41, tuning bullets (CONFIG +
+  polish hooks), project layout, roadmap, known limits.
+
+**Verification**
+
+- Server + client compile cleanly with `luau-compile`; place rebuilt
+  (423.5 KB) and XML validated by the build script.
+- Not playtested in Studio. Worth checking: Shift sprint on PC and RUN on
+  touch (and that dying resets speed), PERMANENT DAMAGE pad position and
+  cost, special health bars above Juggernaut/Hive Mother heads, red
+  crosshair over zombies vs scenery, notice board posts not blocking the
+  path to the pads.
+
+**Next**
+
+- Playtest the polish pass and the earlier run rules, then set up Robux
+  purchases (Developer Products + Game Passes) once the place is published.
