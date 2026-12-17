@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health, damage and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **live run** — where you are, your HP, your guns and your survival timer — **resumes when you leave and rejoin**, dying starts a fresh run with **only the pistol**, **boss kills save forever**, and phones get on-screen **FIRE / SWAP / RUN** buttons. Hold **Shift** to sprint, aim at a zombie and your crosshair turns red, and the Juggernaut and Hive Mother show overhead health bars. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health, damage and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **live run** — where you are, your HP, your guns and your survival timer — **resumes when you leave and rejoin**, dying starts a fresh run with **only the pistol**, **boss kills save forever**, and phones get on-screen **FIRE / SWAP / RUN** buttons. Hold **Shift** to sprint, **right-click to aim down sights** (zoom + tighter spread), aim at a zombie and your crosshair turns red, and the Juggernaut and Hive Mother show overhead health bars. Between runs there's an **XP level system** with milestone skins, a **daily login reward**, **kill-streak bonuses**, and **3 daily bounties** to claim at the fort. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -30,11 +30,13 @@ Nothing else to install. No models or assets to import.
 |---|---|---|
 | Look around | Move the mouse | Drag the screen |
 | Shoot | Hold left click | Hold **FIRE** |
+| Aim down sights (zoom + tighter spread) | Hold right click | Hold **AIM** |
 | Swap carried gun | **Q** | Tap **SWAP** |
 | Sprint (**+35% speed**) | Hold **Shift** | Hold **RUN** |
 | Loot / eat / buy / take a gun | Click it | Tap it |
 
-- **Crosshair:** the centre dot turns **red and slightly bigger** when it is over a zombie — if it isn't red, your shots are hitting scenery.
+- **Crosshair:** the centre dot turns **red and slightly bigger** when it is over a zombie — if it isn't red, your shots are hitting scenery. While aiming, the dot is replaced by a white scope reticle.
+- **Aiming (ADS):** hold right click (or **AIM** on touch) to smoothly zoom the camera toward your gun's scope FOV — Sniper 26°, Railgun 30°, Crossbow 34°, rifles ~40–44°, pistol/SMG ~52° — cut spread by **55%** and slow your walk to **55%**. Aiming overrides sprint while held, and the zoom does not apply in the third-person lobby.
 - **Sprint** works while shooting and stacks on top of your permanent speed upgrades. Death clears it; hold Shift again after respawning.
 - The HUD line at the bottom of the screen repeats the controls, and the **HOW TO PLAY** notice board beside the fort spawn lists the golden rules.
 
@@ -60,6 +62,22 @@ The game is **first person everywhere except the death lobby**:
 6. **Watch the kill counter.** At 100 / 300 / 500 server kills, a boss walks to the fort gate. The Mutant Colossus does not repeat after 500 — the next boss is the **Zombie Mech** at 1,000 kills (then every +1,000).
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
+
+## Levels, daily rewards, kill streaks and bounties
+
+- **XP and levels:** every kill gives XP (bigger zombies and bosses give a lot more — a regular zombie is 6 XP, a Brute 18, a Juggernaut 51, a Hive Mother 54, and bosses 300–3,000). The top-centre line shows `LEVEL n` and your XP numbers; filling it levels you up, pays bonus coins (`60 + 20 × new level`) and announces `LEVEL n!`. Level and XP are **saved forever**.
+- **Milestone skins:** every **5 levels** (5, 10, 15, …) grants a random gun skin you don't own yet from the 8 spin skins — or +300 coins if you already own them all.
+- **Daily login reward:** the first time you join each day you automatically get coins and a streak day: **Day 1: 100 → Day 2: 150 → Day 3: 200 → Day 4: 300 → Day 5: 400 → Day 6: 500 → Day 7+: 750 coins**. Miss a day and the streak restarts at Day 1. The day rolls over at UTC midnight.
+- **Kill-streak bonuses (per life):** killing **10 / 25 / 50 / 100** zombies without dying pays **+50 / +120 / +250 / +500** bonus coins with a toast (`KILLING SPREE!`, `RAMPAGE!`, `UNSTOPPABLE!`, `LEGENDARY!`). Dying resets the count.
+- **Daily bounties:** three contracts reset every day and are tracked per player:
+
+| Bounty | Goal | Reward |
+|---|---|---|
+| **ZOMBIE HUNTER** | Kill 40 zombies | +300 coins, +80 XP |
+| **MUTANT CULL** | Kill 4 special mutants (Brutes, Juggernauts, Hive Mothers, bosses, The Doctor, the Mech) | +400 coins, +100 XP |
+| **SURVIVOR** | Survive 4:00 in a single run | +350 coins, +90 XP |
+
+  Click the gold **DAILY BOUNTIES** pad at the fort (left side of the spawn path, opposite the notice board) to claim every finished bounty at once; if none are done yet it tells you your progress. A toast appears the moment each bounty is completed. Bounty progress and claims are **saved**.
 
 ## The town map (1000 × 1000, 27 buildings)
 
@@ -572,6 +590,8 @@ Saved with Roblox DataStore:
 - **Owned skins + your selected skin** (includes the exclusive MECH CORE from the Zombie Mech)
 - **Flashlight**
 - **Permanent speed, health, damage and gun-slot levels**
+- **Level and XP** (plus any milestone skins, which are saved with owned skins)
+- **Daily login streak** (last claimed day + streak length) and **daily bounty progress + claims**
 - **Team link (leader, member and team code)**
 
 **Dying ends the run.** When you die you go to the lobby with only the **pistol** — every other gun you were carrying is gone, and your survival streak resets. Clicking **RETURN TO TOWN** starts a new run with just the pistol. Coins, skins, boss kills and permanent upgrades are kept. Leaving the game while alive does *not* end the run; rejoining resumes it.
@@ -644,13 +664,18 @@ Four live top-5 boards sit on the left side of the screen:
 39. **Hold Shift to sprint.** You move 35% faster while it's held and you can still shoot — it's the fastest way across town, and the difference between clearing a boss slam circle and not. On mobile, hold **RUN**.
 40. **Buy PERMANENT DAMAGE in the lobby.** 700 coins a level, up to 5 levels: +10% damage each on every gun, rocket and explosion, forever — and it stacks with the fort's in-run DAMAGE pad.
 41. **Red dot = zombie.** If your crosshair stays small and white, you're aiming at a wall, a table or the sky — adjust until it turns red before you pull the trigger.
+42. **Hold right click to aim.** Aiming zooms your camera (Sniper and Railgun zoom the most), tightens spread by 55% and slows your walk — perfect for long hallways and boss weak spots. On mobile, hold **AIM**.
+43. **Every kill feeds your Level.** Level-ups pay coins, and every 5th level gives a free random skin you don't own yet.
+44. **Come back every day.** The login streak climbs from 100 coins on Day 1 to 750 on Day 7+, and three daily bounties (kill 40, kill 4 specials, survive 4 minutes) are worth another 1,050 coins plus XP.
+45. **Chain kills without dying.** 10 kills in one life already pays +50 coins, 25 pays +120, 50 pays +250 and 100 pays +500.
+46. **Check the gold DAILY BOUNTIES pad** left of the spawn path after a good run — it claims all finished bounties and otherwise tells you exactly how close you are.
 
 ## Tuning the game
 
 Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
-- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker/juggernaut/hive-mother stats (HP, speed, damage, armor, brood size and summon cooldown), coins, wire, turrets, rocket, food respawn. Movement and permanent-upgrade tuning: `sprintMultiplier` (1.35), `permDamageCost` (700), `permDamagePerLevel` (0.10) and `maxPermDamage` (5).
+- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker/juggernaut/hive-mother stats (HP, speed, damage, armor, brood size and summon cooldown), coins, wire, turrets, rocket, food respawn. Movement and permanent-upgrade tuning: `sprintMultiplier` (1.35), `permDamageCost` (700), `permDamagePerLevel` (0.10) and `maxPermDamage` (5). Aim and retention tuning lives here too: `aimSpeedMultiplier` (0.55), `aimSpreadMultiplier` (0.45), `xpLevelBase` (80), `xpLevelStep` (40), `dailyRewards` (7-day table), `streakBonuses` (kill-streak tiers), `bountySpecialVariants` and the `bounty*` targets / rewards / XP numbers.
 - `WEAPONS` — all **21 guns**: stats, materials, colours, tracer/rocket fields and the `parts` list used to build each gun model (guns are found, not bought). New entries: `viper`, `carbine`, `autoshotgun`, `crossbow`, `frostcannon`, `lmg`, `tesla`, `plasma`, `rocketpod`, `doomsday`.
 - `WEAPON_RANKS` — auto-equip / drop order for all 21 guns.
 - `SFX` — all sound-effect IDs (26 verified public Roblox audio assets under `IDS`), `playAt` positional playback, `GUN_SOUNDS` (per-gun sound, volume, pitch, throttle interval, max distance, lifetime) and the `SFX.gun` / `SFX.explosion` / `SFX.slam` / `SFX.bossRoar` / `SFX.zombieGrowl` / `SFX.coin` / `SFX.levelUp` / `SFX.turret` / `SFX.poisonFire` / `SFX.atPlayer` helpers. Hooks live in `shoot()`, `explode()`, `slamShockwave()`, `spawnBoss()`, `spawnMechBoss()`, `startBunkerEncounter()`, the Mech horde/poison moves, turret firing, loot/supply pickups, purchases and upgrades, and the ambient zombie growl loop near the bottom of the script.
@@ -659,8 +684,9 @@ Content and numbers live at the top of
 - `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot. The two new fixed landmarks are local helpers inside it: `placeSchool()` (north-west, `-245, 240`) and `placePoliceHQ()` (south-east, `245, -235`).
 - `buildBuilding()` — wall/floor material styles, foundation, door frames, windows, shutters, porch lamps, roofs and chimneys.
 - `spawnZombieAt()` — normal/brute/runner/bloater/stalker/juggernaut/hive-mother stats and coin values, plus per-variant fields like `armor` (Juggernaut) and `brood` / `nextSummon` (Hive Mother). The Hive Mother's brood loop lives in the zombie heartbeat section, and the Juggernaut's 55% damage multiplier is applied in `damageZombie()`.
-- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `permDamage`, `loadout`, `weapon`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS boards; `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.
-- Polish hooks: `State.sprinting` + the `Sprint` RemoteEvent (created inside a `task.spawn` function so it adds no top-level locals) apply `CONFIG.sprintMultiplier` in the RemoteEvent handler and in `applyPermanentStats()`; `shoot()` adds `(State.permDamage[player] or 0) * CONFIG.permDamagePerLevel` to the damage multiplier; `spawnZombieAt()` tags every zombie model with the `Zombie` attribute and builds the 136x34 `SpecialHealthBar` BillboardGui on Juggernaut/Hive Mother torsos (its fill is updated in `damageZombie()`); `buildWorld()` places the HOW TO PLAY notice board posts + sign at (20, 5.6, -76); `Client.client.luau` reads `Zombie` for the red crosshair, sends `Sprint` on Shift / RUN, and builds the mobile FIRE / SWAP / RUN buttons.
+- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `permDamage`, `level`, `xp`, `dailyDay`, `dailyStreak`, `bountyDay`, `bountyKills`, `bountySpecials`, `bountyBest`, `bountyClaimed`, `loadout`, `weapon`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS boards; `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.
+- Polish hooks: `State.updateSpeed(player)` centralises walk speed (aim 0.55×, sprint 1.35×) and is called by the `Sprint` and `Aim` RemoteEvents (both created inside `task.spawn` functions so they add no top-level locals) and by `applyPermanentStats()`; `equipWeapon()` writes the `EquippedWeapon` player attribute the client uses to pick the ADS zoom FOV; `shoot()` multiplies `weapon.spread` by `CONFIG.aimSpreadMultiplier` while aiming and adds `(State.permDamage[player] or 0) * CONFIG.permDamagePerLevel` to the damage multiplier; `spawnZombieAt()` tags every zombie model with the `Zombie` attribute and builds the 136x34 `SpecialHealthBar` BillboardGui on Juggernaut/Hive Mother torsos (its fill is updated in `damageZombie()`); `buildWorld()` places the HOW TO PLAY notice board posts + sign at (20, 5.6, -76); `Client.client.luau` reads `Zombie` for the red crosshair, sends `Sprint` on Shift / RUN and `Aim` on right click / AIM, lerps `Camera.FieldOfView` toward per-gun `AIM_FOV` while aiming, shows the `AimReticle` scope overlay, and builds the mobile FIRE / SWAP / RUN / AIM buttons.
+- Retention systems live in a block of `State.*` functions just before `killZombie()`: `State.xpNeed` / `State.addXP` / `State.grantMilestoneSkin`, `State.claimDaily` (called at the end of `loadPlayer()`), and `State.bountyReset` / `State.noteSurvival` / `State.claimBounties`. `killZombie()` calls the XP, kill-streak and bounty hooks; `updateLeaderboards()` calls `State.noteSurvival(player, survived)` every second; the Died handler resets `State.lifeKills` / `State.streakTier` and clears `State.aiming`; the gold DAILY BOUNTIES pad sits at (-20, 0.3, -76) and the HUD `Info` line shows `LEVEL n` and XP.
 - `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops (includes `doctor`).
 - `BUNKER` — bunker bounds, Doctor spawn point, respawn delay, blind/summon timings and max minions.
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
@@ -684,7 +710,7 @@ ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
 src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops, hospital
-src/StarterPlayer/StarterPlayerScripts/Client.client.luau  aiming, firing, Shift sprint, red target crosshair, mobile FIRE/SWAP/RUN buttons
+src/StarterPlayer/StarterPlayerScripts/Client.client.luau  firing, Shift sprint, right-click ADS zoom + scope reticle, red target crosshair, mobile FIRE/SWAP/RUN/AIM buttons
 ```
 
 ### Rebuild the place file
@@ -718,6 +744,8 @@ rojo serve
 - [x] Dying starts a fresh run with only the pistol (coins, skins, boss kills and permanent upgrades stay)
 - [x] Top-middle TIME SURVIVED timer bar and a TIME SURVIVED leaderboard (current run)
 - [x] Polish pass: Shift sprint (and mobile RUN button), red crosshair over zombies, overhead health bars on the Juggernaut and Hive Mother, PERMANENT DAMAGE lobby upgrade, HOW TO PLAY notice board
+- [x] Aim down sights: right click / mobile AIM button, per-gun zoom FOV, 55% tighter spread, scope reticle overlay
+- [x] Retention: XP + levels with milestone skins, daily login reward streak, per-life kill-streak bonuses, 3 daily bounties + gold bounty board pad
 - [ ] Custom audio packs and ambient background tracks
 - [ ] Sewers (the last of the "more town" ideas)
 - [ ] Custom uploaded textures and meshes (currently built-in materials + parts)
@@ -725,7 +753,8 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins, boss kills, flashlight, permanent speed/health/damage/gun-slot levels, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol. Session-only: in-run damage/fire/health upgrades and fort defenses.
+- Saved: coins, best survival, owned skins, boss kills, flashlight, permanent speed/health/damage/gun-slot levels, level + XP, daily login streak, daily bounty progress/claims, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol. Session-only: in-run damage/fire/health upgrades, per-life kill-streak progress and fort defenses.
+- Daily rewards and bounties roll over at UTC midnight (`math.floor(os.time() / 86400)`); the login reward is claimed automatically on the first join of each day.
 - The random part of the town is rebuilt every server, so resuming a run in a random building drops you on that spot in the new layout; fixed landmarks, the fort and the bunker are always in the same place.
 - Touch buttons appear on phones/tablets (detected when the client starts). If a Bluetooth keyboard is connected at join they stay hidden and the old tap-to-shoot input is used instead.
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.

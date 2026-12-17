@@ -1423,3 +1423,113 @@ dying is not.
 
 - Playtest the polish pass and the earlier run rules, then set up Robux
   purchases (Developer Products + Game Passes) once the place is published.
+
+## 2026-12-17 — ADS aiming, XP/levels + milestone skins, daily rewards, kill-streak bonuses, daily bounties (v36)
+
+### Aim down sights (right click / mobile AIM)
+
+- CONFIG: `aimSpeedMultiplier = 0.55`, `aimSpreadMultiplier = 0.45`.
+- `State.aiming = {}`; new `Aim` RemoteEvent (inside `task.spawn` so no
+  top-level locals) stores the flag and calls `State.updateSpeed(player)`.
+- `State.updateSpeed(player)` centralises walk speed: base
+  `16 + permSpeed*2`, ×0.55 while aiming (wins over sprint), ×1.35 while
+  sprinting. Called from the Sprint/Aim remotes and `applyPermanentStats()`.
+- `shoot()`: `local spread = weapon.spread`; ×0.45 while aiming.
+- `equipWeapon()` writes `player:SetAttribute("EquippedWeapon", weapon.id)`
+  so the client can pick the right zoom per gun.
+- Died handler clears `State.aiming`; PlayerRemoving cleans it up.
+- Client: Right mouse (`MouseButton2`) InputBegan/InputEnded sends `Aim`
+  (ignored in the third-person lobby); CharacterAdded resets aim + sprint.
+  New `AimReticle` ScreenGui (4 white bars + red dot around centre, shown
+  only while aiming, hidden in lobby); `updateAimCamera()` lerps
+  `Camera.FieldOfView` from 70 toward per-gun `AIM_FOV` (sniper 26,
+  railgun 30, crossbow 34, rifle 40, carbine/plasma 42, lmg/magnum/tesla 44,
+  rocket launchers 42-46, pistol/smg 52, etc.); the HUD crosshair dot is
+  hidden while the scope reticle is up. Touch devices get a new amber
+  **AIM** hold button (84x84) above RUN; touch hint now
+  "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM". Server hint:
+  "SHIFT SPRINT - RIGHT CLICK AIM - Q SWAP GUN - HOLD CLICK TO FIRE".
+
+### XP, levels and milestone skins (saved)
+
+- CONFIG: `xpLevelBase = 80`, `xpLevelStep = 40`; need(level) =
+  `80 + (level-1)*40`. State: `level`, `xp`.
+- `State.addXP(player, amount)` adds XP, loops level-ups, pays
+  `60 + 20 * newLevel` coins per level, notifies `LEVEL n! +X COINS`, plays
+  `SFX.atPlayer(..., "levelUp")`, and at every 5th level calls
+  `State.grantMilestoneSkin(player)`.
+- `State.grantMilestoneSkin(player)` unlocks + equips a random unowned
+  non-exclusive spin skin (or +300 coins if all 8 are owned).
+- `killZombie()` pays XP per kill: `max(4, floor(coinValue * 0.6))` —
+  regular 6, brute 18, sprinter 7, stalker 13, juggernaut 51, hive mother
+  54, bosses 300-3,000.
+- Saved as `level`, `xp` in `savePlayer()`; restored + clamped in
+  `loadPlayer()`; defaults level 1 / xp 0 in `setupPlayer()`; cleaned up in
+  PlayerRemoving. `updateHUD()` Info line now reads
+  `ZOMBIES: n - LEVEL x - XP a/b`.
+
+### Daily login reward (saved)
+
+- CONFIG: `dailyRewards = {100, 150, 200, 300, 400, 500, 750}`.
+- State: `dailyDay`, `dailyStreak`. `State.claimDaily(player)` runs at the
+  end of `loadPlayer()`: skips if already claimed today
+  (`floor(os.time()/86400)`), increments the streak when yesterday was
+  claimed or resets to 1, pays the table value (capped at 750), shows
+  `DAILY REWARD - DAY n STREAK: +X COINS`, plays a coin sound and saves.
+- Saved as `dailyDay`, `dailyStreak`; restored in loadPlayer; cleaned up.
+
+### Kill-streak bonuses (per life)
+
+- CONFIG: `streakBonuses` = 10 kills → +50 (`KILLING SPREE`), 25 → +120
+  (`RAMPAGE`), 50 → +250 (`UNSTOPPABLE`), 100 → +500 (`LEGENDARY`).
+- State: `lifeKills`, `streakTier`. `killZombie()` counts kills and pays
+  the next tier's bonus once each life with a toast + level-up sound.
+  Died handler clears both fields so every new life starts at zero.
+
+### Daily bounties (saved) + gold DAILY BOUNTIES pad
+
+- CONFIG: `bountyKills=40` (+300 coins/+80 XP), `bountySpecials=4`
+  (+400/+100), `bountySurvive=240` (+350/+90),
+  `bountySpecialVariants` = brute, juggernaut, hivemother, boss1, boss2,
+  boss3, doctor, mech.
+- State: `bountyDay`, `bountyKillCount`, `bountySpecialCount`,
+  `bountyBestRun`, `bountyClaimMask` (bitmask 1 kills / 2 specials /
+  4 survive). `State.bountyReset` resets everything when the UTC day
+  changes. `State.noteSurvival` tracks the best run of the day and toasts
+  when 4:00 is crossed (called every second from `updateLeaderboards()`
+  and from the Died handler). `killZombie()` bumps kills/specials and
+  toasts when each target is reached.
+- `State.claimBounties(player)` is the click handler for a new gold pad at
+  (-20, 0.3, -76) ("DAILY BOUNTIES / CLICK TO CLAIM / 3 daily bounties -
+  resets daily", created with
+  `task.spawn(function(pad) ... end, makePad(...))` so no main-chunk local
+  is added). It pays every finished, unclaimed bounty in one toast
+  (+ coins + XP), saves, or prints current progress
+  `BOUNTIES: KILLS a/40 - SPECIALS b/4 - SURVIVE m:ss/4:00`.
+- Saved as `bountyDay`, `bountyKills`, `bountySpecials`, `bountyBest`,
+  `bountyClaimed`; restored in loadPlayer; cleaned up in PlayerRemoving.
+
+### Docs
+
+- README: intro, Controls table (+Aim row + ADS / crosshair / sprint
+  bullets), new "Levels, daily rewards, kill streaks and bounties" section
+  with the bounty table, saved-progress bullets, tips 42-46, tuning
+  (CONFIG + save fields + polish hooks + retention systems), project
+  layout, roadmap, known limits.
+
+**Verification**
+
+- Server + client compile cleanly with `luau-compile`; place rebuilt
+  (438.8 KB) and XML validated by the build script.
+- Not playtested in Studio. Worth checking: right-click ADS zoom per gun
+  (sniper 26° vs pistol 52°), scope reticle on/off and crosshair restore,
+  mobile AIM button placement, aim walk speed vs sprint, level-up coins /
+  HUD LEVEL line / level-5 milestone skin, daily reward message on first
+  join (and none on a second join same day), kill-streak toasts on a 10+
+  kill run, bounty progress toast + pad placement near the notice board.
+
+**Next**
+
+- Playtest ADS and the retention systems end to end.
+- Then Robux purchases (Developer Products + Game Passes) once the place
+  is published, plus sewers / ambient music if wanted.
