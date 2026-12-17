@@ -1533,3 +1533,36 @@ dying is not.
 - Playtest ADS and the retention systems end to end.
 - Then Robux purchases (Developer Products + Game Passes) once the place
   is published, plus sewers / ambient music if wanted.
+
+## 2026-12-17 — Permanent lobby upgrades now start around 200 coins and get pricier each level (v36b)
+
+- Checked the code: all four lobby pads charged a flat price every time
+  (Speed 500, Health 500, Slots 1500, Damage 700). Replaced those flat
+  costs with per-level price tables in CONFIG:
+  - `permSpeedCosts = { 200, 350, 550, 800, 1100 }`
+  - `permHealthCosts = { 200, 350, 550, 800, 1100 }`
+  - `permSlotCosts = { 300, 750, 1500 }`
+  - `permDamageCosts = { 200, 350, 550, 800, 1100 }`
+  (the old `PERM_SPEED_COST` / `PERM_HEALTH_COST` / `PERM_SLOT_COST`
+  top-level locals and `CONFIG.permDamageCost` were removed).
+- `buyPermSpeed`, `buyPermHealth`, `buyPermSlots` and `buyPermDamage`
+  (inside `buildLobby`) now look up `CONFIG.*Costs[level + 1]`, charge
+  that amount through `tryCharge` (which still shows `NEED x COINS` when
+  short), and the toast tells the player the next price
+  (`... - NEXT 350 COINS`) or `... MAXED!` on the final level.
+- `buyPermSpeed` now calls `State.updateSpeed(player)` instead of writing a
+  flat `16 + level*2` WalkSpeed, so buying speed mid-sprint or mid-aim
+  keeps the sprint/aim multipliers correct.
+- Lobby pad billboards now read `200+ COINS` (slots `300+ COINS`) with
+  "costs rise" in the blurb; the starting 200 coins + 100-coin Day-1 daily
+  reward means a new player can afford a first upgrade right away.
+- README updated: lobby upgrade table with price ladders + note, tip 14,
+  CONFIG tuning line.
+
+**Verification**
+
+- Server compiles cleanly with `luau-compile`; place rebuilt (439.9 KB)
+  and XML validated by the build script.
+- Not playtested in Studio. Worth checking: first click on each lobby pad
+  costs 200 (slots 300), the next-level toast shows the next price, being
+  short shows `NEED x COINS`, and Speed still works while sprinting/aiming.

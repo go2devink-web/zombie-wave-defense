@@ -396,13 +396,14 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 
 ### Permanent upgrades (saved forever)
 
-| Lobby pad | Cost | Effect | Max |
-|---|---|---|---|
-| **PERMANENT SPEED** | 500 | +2 walk speed per level | 5 levels (16 → 26) |
-| **PERMANENT HEALTH** | 500 | +25 max HP per level | 5 levels (100 → 225) |
-| **EXTRA GUN SLOT** | 1500 | +1 carried gun per purchase | 3 purchases (2 → 5 slots) |
-| **PERMANENT DAMAGE** | 700 | +10% damage with every gun, rocket and explosion per level | 5 levels (+50%) |
+| Lobby pad | Cost (each level) | Effect | Max |
+|---|---|---|
+| **PERMANENT SPEED** | 200 → 350 → 550 → 800 → 1100 | +2 walk speed per level | 5 levels (16 → 26) |
+| **PERMANENT HEALTH** | 200 → 350 → 550 → 800 → 1100 | +25 max HP per level | 5 levels (100 → 225) |
+| **EXTRA GUN SLOT** | 300 → 750 → 1500 | +1 carried gun per purchase | 3 purchases (2 → 5 slots) |
+| **PERMANENT DAMAGE** | 200 → 350 → 550 → 800 → 1100 | +10% damage with every gun, rocket and explosion per level | 5 levels (+50%) |
 
+- **Prices climb with every level.** Each lobby pad shows its starting price (`200+ COINS`, or `300+` for gun slots) and "costs rise" in the blurb; clicking tells you the next price (`PERMANENT SPEED LEVEL 2 - NEXT 350 COINS`), and if you're short the toast says exactly how many coins you need (`NEED 350 COINS`). The final level announces `... MAXED!`.
 - Permanent levels are saved with your coins and apply on every spawn.
 - Buy them with coins in the lobby — this is what makes coins matter long-term.
 - **PERMANENT DAMAGE** sits in the front-right corner of the lobby beside the RETURN TO TOWN pad, and adds to your in-run DAMAGE pad bonus.
@@ -636,7 +637,7 @@ Four live top-5 boards sit on the left side of the screen:
 11. **Night brings Stalkers.** 22% of night spawns are fast 13.2-speed hunters; stay near lights and doorways.
 12. **Plan around night.** It's 6 minutes of near-black fog — do long loot runs during the 5-minute day.
 13. **Use the Sniper and Railgun lines.** Both pierce — line zombies up in a doorway or along a street.
-14. **Buy permanent upgrades in the lobby.** Speed, health and extra gun slots save forever.
+14. **Buy permanent upgrades in the lobby.** Speed, health, damage and extra gun slots save forever — every track starts at just 200–300 coins and gets pricier per level, so grab the cheap early levels first.
 15. **Watch the kill counter.** At 100 / 300 / 500 kills a boss walks to the fort gate - fight it in the open, never in a corner.
 16. **Hide in a building from ambient zombies** — but clear the residents first.
 17. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
@@ -675,7 +676,7 @@ Four live top-5 boards sit on the left side of the screen:
 Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
-- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker/juggernaut/hive-mother stats (HP, speed, damage, armor, brood size and summon cooldown), coins, wire, turrets, rocket, food respawn. Movement and permanent-upgrade tuning: `sprintMultiplier` (1.35), `permDamageCost` (700), `permDamagePerLevel` (0.10) and `maxPermDamage` (5). Aim and retention tuning lives here too: `aimSpeedMultiplier` (0.55), `aimSpreadMultiplier` (0.45), `xpLevelBase` (80), `xpLevelStep` (40), `dailyRewards` (7-day table), `streakBonuses` (kill-streak tiers), `bountySpecialVariants` and the `bounty*` targets / rewards / XP numbers.
+- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker/juggernaut/hive-mother stats (HP, speed, damage, armor, brood size and summon cooldown), coins, wire, turrets, rocket, food respawn. Movement and permanent-upgrade tuning: `sprintMultiplier` (1.35); permanent lobby price tables `permSpeedCosts` / `permHealthCosts` / `permDamageCosts` (200 → 350 → 550 → 800 → 1100) and `permSlotCosts` (300 → 750 → 1500); `permDamagePerLevel` (0.10) and `maxPermDamage` (5). Aim and retention tuning lives here too: `aimSpeedMultiplier` (0.55), `aimSpreadMultiplier` (0.45), `xpLevelBase` (80), `xpLevelStep` (40), `dailyRewards` (7-day table), `streakBonuses` (kill-streak tiers), `bountySpecialVariants` and the `bounty*` targets / rewards / XP numbers.
 - `WEAPONS` — all **21 guns**: stats, materials, colours, tracer/rocket fields and the `parts` list used to build each gun model (guns are found, not bought). New entries: `viper`, `carbine`, `autoshotgun`, `crossbow`, `frostcannon`, `lmg`, `tesla`, `plasma`, `rocketpod`, `doomsday`.
 - `WEAPON_RANKS` — auto-equip / drop order for all 21 guns.
 - `SFX` — all sound-effect IDs (26 verified public Roblox audio assets under `IDS`), `playAt` positional playback, `GUN_SOUNDS` (per-gun sound, volume, pitch, throttle interval, max distance, lifetime) and the `SFX.gun` / `SFX.explosion` / `SFX.slam` / `SFX.bossRoar` / `SFX.zombieGrowl` / `SFX.coin` / `SFX.levelUp` / `SFX.turret` / `SFX.poisonFire` / `SFX.atPlayer` helpers. Hooks live in `shoot()`, `explode()`, `slamShockwave()`, `spawnBoss()`, `spawnMechBoss()`, `startBunkerEncounter()`, the Mech horde/poison moves, turret firing, loot/supply pickups, purchases and upgrades, and the ambient zombie growl loop near the bottom of the script.
