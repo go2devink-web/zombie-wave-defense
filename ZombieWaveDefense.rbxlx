@@ -1027,6 +1027,7 @@ local State = {
 	skin = {},
 	ownedSkins = {},
 	bossKills = {},
+	resume = {},
 
 	loadout = {},
 	weapon = {},
@@ -1445,6 +1446,56 @@ local function makeHUD(player)
 	boss.TextColor3 = Color3.fromRGB(255, 156, 96)
 	boss.Text = "KILLS 0"
 
+	-- Top-middle survival timer bar: "TIME SURVIVED m:ss" with a fill that
+	-- sweeps once per minute. Hidden while you are in the lobby.
+	local timerBar = Instance.new("Frame")
+	timerBar.Name = "SurvivalTimerBar"
+	timerBar.AnchorPoint = Vector2.new(0.5, 0)
+	timerBar.Position = UDim2.fromScale(0.5, 0.152)
+	timerBar.Size = UDim2.new(0.34, 0, 0.036, 0)
+	timerBar.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+	timerBar.BackgroundTransparency = 0.25
+	timerBar.BorderSizePixel = 0
+	timerBar.Parent = gui
+
+	local timerCorner = Instance.new("UICorner")
+	timerCorner.CornerRadius = UDim.new(0, 8)
+	timerCorner.Parent = timerBar
+
+	local timerStroke = Instance.new("UIStroke")
+	timerStroke.Color = Color3.fromRGB(255, 214, 110)
+	timerStroke.Thickness = 1.5
+	timerStroke.Transparency = 0.45
+	timerStroke.Parent = timerBar
+
+	local timerFill = Instance.new("Frame")
+	timerFill.Name = "Fill"
+	timerFill.Size = UDim2.fromScale(0, 1)
+	timerFill.BackgroundColor3 = Color3.fromRGB(255, 196, 80)
+	timerFill.BackgroundTransparency = 0.15
+	timerFill.BorderSizePixel = 0
+	timerFill.Parent = timerBar
+
+	local timerFillCorner = Instance.new("UICorner")
+	timerFillCorner.CornerRadius = UDim.new(0, 8)
+	timerFillCorner.Parent = timerFill
+
+	local timerLabel = Instance.new("TextLabel")
+	timerLabel.Name = "Label"
+	timerLabel.Size = UDim2.fromScale(1, 1)
+	timerLabel.BackgroundTransparency = 1
+	timerLabel.Font = Enum.Font.GothamBlack
+	timerLabel.TextScaled = true
+	timerLabel.TextColor3 = Color3.fromRGB(255, 246, 220)
+	timerLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	timerLabel.TextStrokeTransparency = 0.3
+	timerLabel.Text = "TIME SURVIVED  0:00"
+	timerLabel.Parent = timerBar
+
+	local timerLimit = Instance.new("UITextSizeConstraint")
+	timerLimit.MaxTextSize = 16
+	timerLimit.Parent = timerLabel
+
 	local wall = makeHUDLabel(
 		gui, "Wall",
 		UDim2.fromScale(0.015, 0.015), UDim2.new(0.32, 0, 0.05, 0),
@@ -1543,14 +1594,14 @@ local function makeHUD(player)
 	local board = Instance.new("Frame")
 	board.Name = "Leaderboards"
 	board.Position = UDim2.fromScale(0.015, 0.2)
-	board.Size = UDim2.fromScale(0.24, 0.53)
+	board.Size = UDim2.fromScale(0.24, 0.66)
 	board.BackgroundTransparency = 1
 	board.Parent = gui
 
 	local function makeBoardPanel(topScale, title, accent)
 		local panel = Instance.new("Frame")
 		panel.Position = UDim2.fromScale(0, topScale)
-		panel.Size = UDim2.fromScale(1, 0.32)
+		panel.Size = UDim2.fromScale(1, 0.238)
 		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
 		panel.BackgroundTransparency = 0.38
 		panel.BorderSizePixel = 0
@@ -1599,8 +1650,9 @@ local function makeHUD(player)
 	end
 
 	local coinsBoard = makeBoardPanel(0, "MOST COINS", GOLD)
-	local timeBoard = makeBoardPanel(0.34, "LONGEST SURVIVAL", GREEN)
-	local bossBoard = makeBoardPanel(0.68, "BOSS KILLS", Color3.fromRGB(255, 150, 110))
+	local timeBoard = makeBoardPanel(0.254, "LONGEST SURVIVAL", GREEN)
+	local survivedBoard = makeBoardPanel(0.508, "TIME SURVIVED", Color3.fromRGB(125, 200, 255))
+	local bossBoard = makeBoardPanel(0.762, "BOSS KILLS", Color3.fromRGB(255, 150, 110))
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -1725,7 +1777,7 @@ local function makeHUD(player)
 	local mechBar = Instance.new("Frame")
 	mechBar.Name = "MechBossBar"
 	mechBar.AnchorPoint = Vector2.new(0.5, 0)
-	mechBar.Position = UDim2.fromScale(0.5, 0.158)
+	mechBar.Position = UDim2.fromScale(0.5, 0.2)
 	mechBar.Size = UDim2.new(0.42, 0, 0.078, 0)
 	mechBar.BackgroundColor3 = Color3.fromRGB(18, 12, 12)
 	mechBar.BackgroundTransparency = 0.22
@@ -1834,6 +1886,9 @@ local function makeHUD(player)
 		wave = wave,
 		info = info,
 		boss = boss,
+		timerBar = timerBar,
+		timerFill = timerFill,
+		timerLabel = timerLabel,
 		wall = wall,
 		hp = hp,
 		wire = wire,
@@ -1843,6 +1898,7 @@ local function makeHUD(player)
 		stowed = stowedLabel,
 		coinsBoard = coinsBoard,
 		timeBoard = timeBoard,
+		survivedBoard = survivedBoard,
 		bossBoard = bossBoard,
 		message = message,
 		messageToken = 0,
@@ -1942,12 +1998,16 @@ local function updateHUD()
 			end
 			if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
 				hud.info.Text = "IN THE LOBBY - SPIN OR RETURN"
+				hud.timerBar.Visible = false
 			else
 				local startedAt = State.survivalStart[player]
 				local seconds = startedAt and math.max(0, os.clock() - startedAt) or 0
 				local minutes = math.floor(seconds / 60)
 				local secs = math.floor(seconds % 60)
-				hud.info.Text = string.format("SURVIVED %d:%02d  -  ZOMBIES: %d", minutes, secs, alive)
+				hud.info.Text = string.format("ZOMBIES: %d", alive)
+				hud.timerBar.Visible = true
+				hud.timerFill.Size = UDim2.fromScale(math.clamp((seconds % 60) / 60, 0, 1), 1)
+				hud.timerLabel.Text = string.format("TIME SURVIVED  %d:%02d", minutes, secs)
 			end
 
 			if State.wallAlive then
@@ -2032,8 +2092,10 @@ local function updateLeaderboards()
 		local coins = stats and stats.Coins.Value or 0
 		local best = State.bestSurvival[player] or 0
 		local startedAt = State.survivalStart[player]
+		local survived = 0
 		if startedAt then
-			best = math.max(best, os.clock() - startedAt)
+			survived = math.max(0, os.clock() - startedAt)
+			best = math.max(best, survived)
 			State.bestSurvival[player] = best
 		end
 
@@ -2052,16 +2114,19 @@ local function updateLeaderboards()
 			name = player.DisplayName,
 			coins = coins,
 			best = best,
+			survived = survived,
 			bossKills = bossKills,
 		})
 	end
 
 	local coinSorted = {}
 	local timeSorted = {}
+	local survivedSorted = {}
 	local bossSorted = {}
 	for _, entry in ipairs(entries) do
 		table.insert(coinSorted, entry)
 		table.insert(timeSorted, entry)
+		table.insert(survivedSorted, entry)
 		table.insert(bossSorted, entry)
 	end
 
@@ -2076,6 +2141,12 @@ local function updateLeaderboards()
 			return a.coins > b.coins
 		end
 		return a.best > b.best
+	end)
+	table.sort(survivedSorted, function(a, b)
+		if a.survived == b.survived then
+			return a.coins > b.coins
+		end
+		return a.survived > b.survived
 	end)
 	table.sort(bossSorted, function(a, b)
 		if a.bossKills == b.bossKills then
@@ -2110,6 +2181,19 @@ local function updateLeaderboards()
 		timeLines[1] = "No survivors yet"
 	end
 
+	local survivedLines = {}
+	for index = 1, math.min(5, #survivedSorted) do
+		local entry = survivedSorted[index]
+		local name = entry.name
+		if #name > 13 then
+			name = string.sub(name, 1, 12) .. "..."
+		end
+		survivedLines[#survivedLines + 1] = string.format("%d. %s  %s", index, name, formatDuration(entry.survived))
+	end
+	if #survivedLines == 0 then
+		survivedLines[1] = "No one in town yet"
+	end
+
 	local bossLines = {}
 	for index = 1, math.min(5, #bossSorted) do
 		local entry = bossSorted[index]
@@ -2125,12 +2209,14 @@ local function updateLeaderboards()
 
 	local coinText = table.concat(coinLines, "\n")
 	local timeText = table.concat(timeLines, "\n")
+	local survivedText = table.concat(survivedLines, "\n")
 	local bossText = table.concat(bossLines, "\n")
 	for _, player in ipairs(Players:GetPlayers()) do
 		local hud = State.hud[player]
 		if hud and hud.coinsBoard then
 			hud.coinsBoard.Text = coinText
 			hud.timeBoard.Text = timeText
+			hud.survivedBoard.Text = survivedText
 			hud.bossBoard.Text = bossText
 		end
 	end
@@ -8256,6 +8342,7 @@ local function returnToTown(player)
 		basePosition + Vector3.new(0, 3, 10)
 	))
 	humanoid.Health = humanoid.MaxHealth
+	equipWeapon(player, State.weapon[player] or "pistol")
 
 	local forceField = Instance.new("ForceField")
 	forceField.Parent = character
@@ -9673,6 +9760,42 @@ local function applyPermanentStats(player, humanoid)
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 end
 
+State.applyResume = function(player)
+	local pending = State.resume[player]
+	if not pending then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 then
+		-- Character is not ready yet; keep the save for the next spawn.
+		return
+	end
+	if playerInLobby(player) then
+		-- A lobby respawn is not a town run; drop any pending resume.
+		State.resume[player] = nil
+		return
+	end
+	State.resume[player] = nil
+
+	-- Put the player back where they left, with the same HP and the survival
+	-- timer continuing from where it stopped.
+	character:PivotTo(CFrame.new(pending.position))
+	humanoid.MaxHealth = pending.maxHp
+	humanoid.Health = math.clamp(pending.hp, 1, pending.maxHp)
+	State.survivalStart[player] = os.clock() - pending.survived
+
+	local forceField = Instance.new("ForceField")
+	forceField.Parent = character
+	task.delay(1.5, function()
+		if forceField.Parent then
+			forceField:Destroy()
+		end
+	end)
+
+	showMessage(player, string.format("RUN RESUMED - %s SURVIVED", formatDuration(pending.survived)), 3)
+end
+
 local function onCharacterAdded(player, character)
 	applyCameraFor(player)
 	clearBlind(player)
@@ -9687,8 +9810,16 @@ local function onCharacterAdded(player, character)
 				)
 			end
 			State.survivalStart[player] = nil
+			-- Dying ends the run: the next run always starts with only the pistol.
+			State.loadout[player] = { "pistol" }
+			State.weapon[player] = "pistol"
 			if State.lobbySpawn then
 				player.RespawnLocation = State.lobbySpawn
+			end
+			if savePlayer then
+				task.spawn(function()
+					savePlayer(player)
+				end)
 			end
 		end)
 	end
@@ -9713,6 +9844,8 @@ local function onCharacterAdded(player, character)
 	elseif not State.survivalStart[player] then
 		State.survivalStart[player] = os.clock()
 	end
+
+	State.applyResume(player)
 end
 
 local function setupPlayer(player)
@@ -10299,6 +10432,26 @@ savePlayer = function(player)
 		bossKills[variant] = count
 	end
 
+	-- Save the live run only while the player is alive in town/bunker (not
+	-- in the lobby): position, HP and how long the streak has lasted.
+	local resume = nil
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid and humanoid.Health > 0 and root and not playerInLobby(player) then
+		local position = root.Position
+		resume = {
+			x = position.X,
+			y = position.Y,
+			z = position.Z,
+			hp = humanoid.Health,
+			maxHp = humanoid.MaxHealth,
+			survived = State.survivalStart[player]
+				and math.max(0, os.clock() - State.survivalStart[player])
+				or 0,
+		}
+	end
+
 	local data = {
 		coins = stats.Coins.Value,
 		bestSurvival = State.bestSurvival[player] or 0,
@@ -10311,6 +10464,7 @@ savePlayer = function(player)
 		loadout = loadout,
 		weapon = State.weapon[player] or "pistol",
 		bossKills = bossKills,
+		resume = resume,
 		teamCode = State.teamCode[player] or nil,
 	}
 
@@ -10429,6 +10583,26 @@ local function loadPlayer(player)
 			end
 		end
 
+		if type(data.resume) == "table" then
+			local saved = data.resume
+			if type(saved.x) == "number" and type(saved.y) == "number" and type(saved.z) == "number"
+				and type(saved.hp) == "number" and type(saved.maxHp) == "number"
+				and math.abs(saved.x) <= 500 and math.abs(saved.z) <= 500
+				and saved.y >= -80 and saved.y <= 140
+				and saved.hp > 0 and saved.maxHp >= 100 then
+				local maxHp = math.clamp(saved.maxHp, 100, 100000)
+				local survived = type(saved.survived) == "number"
+					and math.clamp(saved.survived, 0, 1000000)
+					or 0
+				State.resume[player] = {
+					position = Vector3.new(saved.x, saved.y, saved.z),
+					hp = math.clamp(saved.hp, 1, maxHp),
+					maxHp = maxHp,
+					survived = survived,
+				}
+			end
+		end
+
 		if player.Character then
 			local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
@@ -10444,6 +10618,7 @@ local function loadPlayer(player)
 				equipWeapon(player, State.weapon[player])
 			end
 		end
+		State.applyResume(player)
 
 		if type(data.teamCode) == "string" then
 			State.teamCode[player] = data.teamCode
@@ -10994,6 +11169,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.loaded[player] = nil
 	State.loading[player] = nil
 	State.bossKills[player] = nil
+	State.resume[player] = nil
 	State.permSpeed[player] = nil
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil
