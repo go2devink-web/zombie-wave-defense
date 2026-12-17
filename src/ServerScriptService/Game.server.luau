@@ -9353,6 +9353,75 @@ local function buildWorld()
 	end
 
 	----------------------------------------------------------------
+	-- INFECTED HIGH SCHOOL (north-west, food jackpot)
+	----------------------------------------------------------------
+	local function placeSchool(cx, cz)
+		buildBuilding(cx, cz, 46, 28, 11, Color3.fromRGB(150, 132, 94), Color3.fromRGB(58, 50, 44), {
+			population = 16,
+			wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
+			floorColor = Color3.fromRGB(118, 100, 78), roofMaterial = Enum.Material.Slate,
+			trimColor = Color3.fromRGB(70, 86, 110), trimMaterial = Enum.Material.Concrete,
+			foundationColor = Color3.fromRGB(96, 94, 90), foundationMaterial = Enum.Material.Concrete,
+			windowColor = Color3.fromRGB(120, 150, 190), roofUnit = true,
+		})
+		addAwning(cx, cz, 28, 11, Color3.fromRGB(60, 90, 150))
+		makeSign("INFECTED HIGH SCHOOL", Vector3.new(cx, 14.5, cz - 14), 24)
+		-- cafeteria: two long tables packed with food
+		makeTable(cx - 11, cz - 5, 18, 4, 2.2)
+		makeFoodOnTable("burger", cx - 17, cz - 5, 2.2)
+		makeFoodOnTable("burger", cx - 13, cz - 5, 2.2)
+		makeFoodOnTable("soda", cx - 9, cz - 5, 2.2)
+		makeFoodOnTable("soda", cx - 5, cz - 5, 2.2)
+		makeTable(cx + 11, cz - 5, 18, 4, 2.2)
+		makeFoodOnTable("beans", cx + 4, cz - 5, 2.2)
+		makeFoodOnTable("burger", cx + 8, cz - 5, 2.2)
+		makeFoodOnTable("soda", cx + 12, cz - 5, 2.2)
+		makeFoodOnTable("beans", cx + 16, cz - 5, 2.2)
+		-- nurse's office: medkits
+		makeTable(cx - 14, cz + 7, 7, 3, 1.8)
+		makeFoodOnTable("medkit", cx - 16, cz + 7, 1.8)
+		makeFoodOnTable("medkit", cx - 12, cz + 7, 1.8)
+		-- principal's office: cash + flashlight
+		makeTable(cx + 13, cz + 7, 8, 3, 2.2)
+		makeCashStash(Vector3.new(cx + 15, 2.1, cz + 7), 95, "school_cash")
+		makeFlashlightPickup(Vector3.new(cx + 11, 2.225, cz + 7))
+		makeLamp(Vector3.new(cx - 11, 8.2, cz), 1.5, 30)
+		makeLamp(Vector3.new(cx + 11, 8.2, cz), 1.5, 30)
+	end
+	placeSchool(-245, 240)
+
+	----------------------------------------------------------------
+	-- POLICE HQ (south-east, armory)
+	----------------------------------------------------------------
+	local function placePoliceHQ(cx, cz)
+		buildBuilding(cx, cz, 44, 28, 11, Color3.fromRGB(66, 84, 122), Color3.fromRGB(34, 40, 52), {
+			population = 14,
+			wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Pavement,
+			floorColor = Color3.fromRGB(122, 126, 134), roofMaterial = Enum.Material.Slate,
+			trimColor = Color3.fromRGB(30, 36, 50), trimMaterial = Enum.Material.Metal,
+			foundationColor = Color3.fromRGB(84, 86, 92), foundationMaterial = Enum.Material.Concrete,
+			windowColor = Color3.fromRGB(96, 140, 190), roofUnit = true,
+		})
+		addAwning(cx, cz, 28, 11, Color3.fromRGB(40, 58, 96))
+		makeSign("POLICE HQ", Vector3.new(cx, 14.5, cz - 14), 20)
+		-- evidence lockup: four gun racks
+		makeGunRack("viper", Vector3.new(cx - 19, 0, cz - 7))
+		makeGunRack("carbine", Vector3.new(cx - 19, 0, cz - 1))
+		makeGunRack("autoshotgun", Vector3.new(cx - 19, 0, cz + 5))
+		makeGunRack("lmg", Vector3.new(cx + 19, 0, cz - 4))
+		-- confiscated cash + medkits on the front desk
+		makeTable(cx + 8, cz + 8, 12, 3, 2.4)
+		makeCashStash(Vector3.new(cx + 10, 2.3, cz + 8), 130, "policehq_cash")
+		makeFoodOnTable("medkit", cx + 4, cz + 8, 2.4)
+		makeFoodOnTable("medkit", cx + 6, cz + 8, 2.4)
+		makeTable(cx - 12, cz + 8, 6, 3, 1.8)
+		makeFlashlightPickup(Vector3.new(cx - 12, 1.825, cz + 8))
+		makeLamp(Vector3.new(cx - 11, 8.4, cz), 1.6, 30)
+		makeLamp(Vector3.new(cx + 11, 8.4, cz), 1.6, 30)
+	end
+	placePoliceHQ(245, -235)
+
+	----------------------------------------------------------------
 	-- RANDOM TOWN: 15 extra buildings placed fresh every server
 	----------------------------------------------------------------
 	local blockers = {
@@ -9455,7 +9524,7 @@ local function buildWorld()
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("TOWN CHANGES EVERY SERVER - FOLLOW THE GLOWING SIGNS\nHOSPITAL SOUTH - CHECKPOINT FAR NORTH", Vector3.new(18, 5.6, -20), 16)
+	makeSign("TOWN CHANGES EVERY SERVER - FOLLOW THE GLOWING SIGNS\nSCHOOL NORTH-WEST - POLICE HQ + HOSPITAL SOUTH - CHECKPOINT NORTH", Vector3.new(18, 5.6, -20), 16)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
