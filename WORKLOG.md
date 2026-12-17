@@ -1566,3 +1566,57 @@ dying is not.
 - Not playtested in Studio. Worth checking: first click on each lobby pad
   costs 200 (slots 300), the next-level toast shows the next price, being
   short shows `NEED x COINS`, and Speed still works while sprinting/aiming.
+
+## 2026-12-17 — Overcast grey wasteland day sky, no sun (v37)
+
+The default (day) sky was the stock bright-blue sunny Roblox sky (Brightness 3,
+fog 200-1000, blue Atmosphere, sun + moon + stars visible). Reworked the day
+lighting into an abandoned grey wasteland:
+
+- `buildWorld()` lighting setup: `ClockTime = 13`, `Brightness = 1.6`,
+  `Ambient = (100,102,104)`, `OutdoorAmbient = (124,126,128)`,
+  `FogColor = (150,152,150)`, `FogStart = 70`, `FogEnd = 560`.
+- New `WastelandSky` Sky under Lighting (in a pcall):
+  `CelestialBodiesShown = false`, `StarCount = 0` — hides the sun, moon and
+  stars so there is no visible sun disc at all.
+- New `WastelandClouds` Clouds under `workspace.Terrain` (in a pcall, stored
+  as `State.clouds`): `Cover = 1`, `Density = 0.95`,
+  `Color = (104,108,112)`, `Speed = 2`, `Enabled = true` — a full grey
+  overcast cloud deck.
+- Atmosphere init: `Density = 0.5`, `Offset = 0.2`,
+  `Color = (126,130,130)`, `Decay = (62,66,66)`, `Glare = 0.05`,
+  `Haze = 2.8`.
+- ColorCorrection init: `TintColor = (236,236,236)`, `Saturation = -0.22`,
+  `Contrast = 0.04` (desaturated, slightly moody grey day).
+- `DAY_LIGHTING` table updated to the same values so the day/night cycle
+  tweens to them and keeps them.
+- `MECH_FOG_BY_PHASE.day.FogColor` changed to `(136,140,140)` to match the
+  grey day.
+- `tweenLighting()`:
+  - Atmosphere: day Density 0.5 / Haze 2.8 / Glare 0.05 / Color (126,130,130) /
+    Decay (62,66,66); night + blood keep their dark / red values; mech fog
+    still bumps Density to 0.58 and Haze to 3.4.
+  - Clouds: tween `Color`/`Cover`/`Density` — day (104,108,112), night
+    (12,14,20) near-black, Blood Moon (72,20,22) dark red.
+  - ColorCorrection: day Tint (236,236,236) / Saturation -0.22 / Contrast
+    0.04; night white / 0 / 0; Blood Moon unchanged (red tint 255,118,108,
+    Sat 0.18, Contrast 0.1).
+- Night and Blood Moon day/night lengths, fog distances and lighting stay as
+  before — only the sky/clouds/atmosphere colours are tweened between phases.
+- README updated: Day/night cycle bullets (day description, Blood Moon cloud
+  deck), tuning bullet for DAY_LIGHTING / WastelandSky / WastelandClouds,
+  intro line.
+
+**Verification**
+
+- Server compiles cleanly with `luau-compile`; place rebuilt (441.0 KB) and
+  XML validated by the build script.
+- Not playtested in Studio. Worth checking: day sky is fully cloudy grey with
+  no visible sun/moon/stars, scene looks dim/desaturated with dusty grey fog
+  at ~560 studs, night turns the clouds near-black (still dark), Blood Moon
+  turns clouds dark red, and the lobby still looks fine under the grey sky.
+
+**Next**
+
+- Playtest the new sky and tune Brightness / fog distance if it feels too dark
+  or too bright.
