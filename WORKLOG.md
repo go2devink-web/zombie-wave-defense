@@ -1168,3 +1168,103 @@ Added two live top-5 leaderboards and a native survival stat.
   Cannon and Minigun throttles), all 21 guns appear in racks/supply
   drops, auto-equip rank order feels right, ambient growls are not too
   frequent, and Doomsday Launcher's 22-stud blast is strong but fun.
+
+## 2026-12-17 — Saved guns + boss kills, two new mutants, two landmarks, mobile buttons (v33)
+
+### Saved progress (backwards compatible with old saves)
+
+- `savePlayer()` now also stores `loadout` (copy of the carried gun ids),
+  `weapon` (selected gun id) and `bossKills` (per-variant counts for
+  boss1, boss2, boss3, doctor and mech).
+- `loadPlayer()` validates saved guns against `WEAPON_BY_ID`, removes
+  duplicates, trims the list to `State.maxSlots` by dropping the lowest
+  `WEAPON_RANKS` entries (falls back to `{"pistol"}`), and restores the
+  selected gun (saved choice if still owned, else best carried). Boss
+  kills are validated against `BOSS_INFO` and clamped. Saves without the
+  new keys load exactly as before.
+- `killZombie()` bumps `State.bossKills[player][variant]` for the
+  credited player (top-damage player for the Mech, the killer for every
+  other boss) and saves that player right away. `State.bossKills` is
+  cleared in `PlayerRemoving`.
+- `savePlayer` was forward-declared with the other forward locals so
+  `killZombie()` can call it; the old `local savePlayer` line near the
+  team code was removed.
+
+### BOSS KILLS leaderboard
+
+- Leaderboard frame now holds three panels (MOST COINS, LONGEST
+  SURVIVAL, **BOSS KILLS**). `updateLeaderboards()` totals each player's
+  saved boss kills, sorts the third board by kills (ties: coins) and
+  writes `hud.bossBoard`.
+
+### New mutants
+
+- CONFIG: `juggernautHP=520` (+0..40), speed 4.4, damage 28, coins 85,
+  `juggernautArmor=0.55`, `juggernautStructureDamage=14`;
+  `hiveMotherHP=420` (+0..30), speed 5.2, damage 20, coins 90,
+  `hiveMotherSummonCooldown=9`, `hiveMotherBroodCount=2`,
+  `hiveMotherBroodCap=4`.
+- `buildZombieModel()`: new `juggernaut` (grey slate brute in bolted
+  plate, orange glow strips, spiked pauldrons, helmet; pivot 2.9
+  ambient / 3.2 interior, animScale 0.62) and `hivemother` (cloth torso,
+  glowing green sacs, glowing mouth and lime eyes; pivot 2.8 / 3.1,
+  animScale 0.8). `ZOMBIE_MODEL_NAMES`: ArmoredJuggernaut, HiveMother.
+- `spawnZombieAt()`: stats branches; `armor` for Juggernauts; `brood`
+  table and `nextSummon = 0` for Hive Mothers; Juggernaut structure
+  damage 14 vs walls and wire.
+- `damageZombie()`: multiplies incoming damage by `zombie.armor` and
+  shows a throttled (1.2s) blue `ARMOR` floating text.
+- Heartbeat zombie loop: a Hive Mother within 50 studs of a target
+  births 2 brood zombies (alternating crawler / runner) every 9s up to
+  4 alive (`popEffect` + growl, positions clamped to interior bounds or
+  kept outside walls, respects the 350 horde safety limit).
+- `killZombie()`: a Hive Mother always bursts into 2 crawlers on death
+  and is excluded from the 10% random crawler roll.
+- Spawn mix (`randomCommonVariant`): day 4% Juggernaut / 4% Hive Mother,
+  night 6% / 5%, Blood Moon 7% / 6% (other odds rebalanced to fit:
+  normal 60 / 47 / 37%). Hospital streets: within the 60% mutant-zone
+  roll, 12% Juggernaut and 10% Hive Mother.
+
+### New landmarks (local helpers inside `buildWorld()`)
+
+- `placeSchool(-245, 240)`: INFECTED HIGH SCHOOL — 46×28×11 brick
+  building, blue awning, population 16; two 18-stud cafeteria tables
+  with 3 burgers, 3 sodas and 2 canned food; nurse's table with 2
+  medkits; principal's table with a 95-coin stash + flashlight; 2 lamps.
+- `placePoliceHQ(245, -235)`: POLICE HQ — 44×28×11 blue-brick building,
+  dark blue awning, population 14; four free gun racks (Viper SMG,
+  Assault Carbine, Auto Shotgun, LMG); front desk with a 130-coin stash
+  + 2 medkits; side table with a flashlight; 2 lamps.
+- Both are defined inside `buildWorld()` rather than at top level: the
+  main chunk had hit Luau's 200-local register limit. They are built
+  before the random-town section, so they automatically join `blockers`
+  (random buildings and nature avoid them).
+- Gate map sign now reads: "SCHOOL NORTH-WEST - POLICE HQ + HOSPITAL
+  SOUTH - CHECKPOINT NORTH".
+
+### Mobile touch controls (`Client.client.luau`)
+
+- Detects touch devices (`TouchEnabled and not KeyboardEnabled`).
+- Builds `PlayerGui.MobileControls` (ScreenGui, IgnoreGuiInset,
+  DisplayOrder 20): round red **FIRE** button (132×132, bottom-right)
+  and blue **SWAP** button (92×92, above it). Holding FIRE shoots with
+  a pressed highlight; tapping SWAP fires the `SwapGun` remote. The HUD
+  hint changes to "HOLD FIRE TO SHOOT - TAP SWAP TO CHANGE GUN".
+- On touch devices the old tap-anywhere-to-fire service handler is
+  disabled so camera drags no longer shoot; mouse + keyboard keep the
+  old behaviour and Q still works everywhere.
+
+**Verification**
+
+- Server + client compile cleanly with `luau-compile`; place rebuilt
+  (410.3 KB) and XML validated by the build script.
+- Not playtested in Studio. Worth checking: saved loadout restores after
+  rejoin, boss kills increment and show on the board, Juggernaut armor
+  and HP feel, Hive Mother brood spacing in small interiors, School and
+  Police HQ horde size + loot placement, and mobile button placement
+  around Roblox's own jump button.
+
+**Next**
+
+- Playtest the new landmarks for horde size and loot balance.
+- Sewers, ambient music packs and any balance tweaks from playtesting.

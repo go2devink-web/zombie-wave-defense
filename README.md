@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak, and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **carried guns, selected gun and boss kills now save between sessions**, and phones get on-screen **FIRE / SWAP** buttons. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -38,7 +38,7 @@ The game is **first person everywhere except the death lobby**:
 
 ## The loop
 
-1. **Pick a building.** Every building has 4–10 zombies inside (14 at the hospital), scaled to how long you've survived.
+1. **Pick a building.** Every building has 4–10 zombies inside (14 at the hospital and Police HQ, 16 at the school), scaled to how long you've survived.
 2. **Clear the room.** Fight through the horde, use doorways, don't get surrounded.
 3. **Loot it.** Food, flashlights, cash stashes and free gun racks.
 4. **Spend coins at the fort.** Damage, fire rate, max health, barbed wire, turrets, wall repairs.
@@ -47,9 +47,9 @@ The game is **first person everywhere except the death lobby**:
 
 There is no wave counter and no "wave cleared" bonus. The town is simply infested.
 
-## The town map (1000 × 1000, 25 buildings)
+## The town map (1000 × 1000, 27 buildings)
 
-**Every server rolls a new town.** The ten landmarks below stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint and the mutant hospital. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The black market is never in the same place twice.
+**Every server rolls a new town.** The twelve landmarks below stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint, the mutant hospital, the Infected High School and Police HQ. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus every tree, bush and rock, are placed randomly at server start. The black market is never in the same place twice.
 
 | Landmark | Where | What's inside |
 |---|---|---|
@@ -63,6 +63,8 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Warehouse** | Northeast | free Minigun and Flamethrower racks, medkit, 80-coin stash |
 | **Military Checkpoint** | Far north | **free RPG, Plasma Rifle and Rocket Pod racks**, medkit, tents and sandbags |
 | **Mercy Hospital** | Far south | **14 mutants**, 5 medkits, flashlight, free SMG, 100 coins |
+| **Infected High School** | Far northwest corner | **16-zombie food jackpot**: 3 burgers, 3 sodas, 2 canned food, 2 medkits, flashlight, 95-coin stash |
+| **Police HQ** | Far southeast corner | **14-zombie armory**: free Viper SMG, Assault Carbine, Auto Shotgun and LMG racks, 2 medkits, flashlight, 130-coin stash |
 
 ### 5 random house types
 
@@ -173,12 +175,14 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 |---|---|---|---|---|---|
 | **Regular** | 34–48 inside / 48–66 outside | 7 inside / 8.5 outside | 9 / 12 | 10 | the standard shambler |
 | **Sprinter** | 38 | 6.5 walk, **11 sprint burst** | 9 | 12 | bursts for 1.8s every ~5s while chasing |
-| **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler, non-bloater corpse** |
+| **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler, non-bloater, non-Hive-Mother corpse** |
 | **Spitter** | 60 | 4.5 | 8 melee + poison | 15 | spits poison from up to 65 studs |
 | **Bloater** | 110–130 | 4.0 (slow) | 12 + **death burst** | 25 | swollen toxic belly; **bursts into poison when killed** |
 | **Stalker** | 36–44 | **13.2 (fastest common)** | 14 | 22 | dark hooded hunter; much more common **at night** |
+| **Armored Juggernaut** | 520–560 | 4.4 (slow) | 28 | 85 | takes only **55% of all damage**; smashes walls/wire for 14 |
+| **Hive Mother** | 420–450 | 5.2 | 20 | 90 | births 2 brood zombies every 9s (max 4); **bursts into 2 crawlers on death** |
 
-**Spawn mix:** during the day, normal buildings and outside spawns roll roughly **60% regular, 12% sprinter, 12% spitter, 10% bloater, 6% stalker**. At night the mix shifts to **50% regular, 10% sprinter, 8% spitter, 10% bloater and 22% stalker**. Crawlers are never placed directly — they come from deaths.
+**Spawn mix:** during the day, normal buildings and outside spawns roll roughly **60% regular, 10% sprinter, 9% spitter, 8% bloater, 5% stalker, 4% juggernaut, 4% hive mother**. At night the mix shifts to **47% regular, 9% sprinter, 7% spitter, 8% bloater, 18% stalker, 6% juggernaut, 5% hive mother**. Crawlers are never placed directly — they come from deaths.
 
 > The fastest common zombie is the **night Stalker (13.2 speed)**, just ahead of the hospital's 3-Leg Runner (12.8). The 100 and 300 kill bosses are faster, and the 500-kill boss is the fastest thing in the game.
 
@@ -191,7 +195,7 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 
 ### Crawlers
 
-- When **any non-crawler, non-bloater zombie dies**, there is a **10% chance** a crawler rises from the body.
+- When **any non-crawler, non-bloater, non-Hive-Mother zombie dies**, there is a **10% chance** a crawler rises from the body (a Hive Mother always bursts into 2 instead).
 - They are low to the ground, hard to spot, and can appear indoors or outdoors depending on where the zombie died.
 - 20 HP, speed 5.5, 5 damage, 5 coins — easy to finish if you see them.
 
@@ -208,6 +212,21 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 - **13.2 speed** — the fastest common zombie, just ahead of the hospital's 3-Leg Runner (12.8) — and they hit for 14.
 - They can appear in daylight (about 6%) but **swarm at night: 22% of normal spawns**.
 - 36–44 HP, **22 coins**. Back into a doorway or use a shotgun; don't try to outrun one in the open with a pistol.
+
+### Armored Juggernauts (walking tanks)
+
+- Hulking grey-blue zombie in bolted salvage plate with glowing orange strips, spiked pauldrons and a riveted helmet.
+- **Heavy armor:** it takes only **55%** of all incoming damage — guns, explosions, turrets and wire included. A blue `ARMOR` ping pops up when a hit is reduced.
+- **520–560 HP**, slow **4.4 speed**, **28 melee damage**, **85 coins**. It also bashes walls and wire for **14** per hit (regular zombies do 4–8).
+- Spawns at **4% by day, 6% at night, 7% in a Blood Moon** — and more often in the streets around Mercy Hospital. Because its armor cuts everything, sustained damage (LMG, Minigun, a turret line) or a Doomsday/Railgun works best.
+
+### Hive Mothers (brood summoners)
+
+- Bloated red-brown zombie with glowing green egg sacs across her back.
+- While chasing a player, every **9 seconds** she births **2 brood zombies** (a crawler and a runner, alternating) with a growl and a pop, up to **4 alive at once**.
+- When killed she **bursts into 2 crawlers** where she stood (this replaces the normal 10% crawler chance).
+- **420–450 HP**, 5.2 speed, **20 melee damage**, **90 coins**.
+- Spawns at **4% by day, 5% at night, 6% in a Blood Moon**, and more often near Mercy Hospital. Kill her first or the extra bodies pile up.
 
 ### Inside buildings
 
@@ -381,7 +400,7 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 **Night 2, 4, 6, ... are Blood Moons** — the sky and fog turn blood-red and the whole night is harder and richer:
 
 - **2× zombies:** the ambient horde target is **doubled** (up to the 350 safety cap), every building's horde target is **doubled** (normal buildings up to 20, hospital up to 28), and new ambient zombies spawn twice as fast. Buildings already full from the day get topped up to the doubled target when you get close.
-- **More dangerous spawn mix:** 30% Stalkers, 14% sprinters, 10% spitters, 10% bloaters, 36% regular.
+- **More dangerous spawn mix:** 24% Stalkers, 10% sprinters, 8% spitters, 8% bloaters, 7% Juggernauts, 6% Hive Mothers, 37% regular.
 - **2× coins:** every kill pays double while the Blood Moon is up — bosses included.
 - **Blood-red look:** dark red ambient light, red fog, and a red colour tint over the screen; the fog is slightly longer than a normal night (150 studs) so you can see the red haze.
 - The HUD shows `BLOOD MOON - 5:59` in red, and the server announces `BLOOD MOON RISES - DOUBLE ZOMBIES AND DOUBLE COINS!`.
@@ -413,10 +432,10 @@ Starting **90 seconds** into a server, and then every **2.5 minutes**, a supply 
 Food respawns after 45 seconds. You can't eat at full health.
 
 ### Flashlights
-Found in the abandoned houses, hardware store, clothing store, church and hospital. A flashlight gives you a **permanent headlamp** that survives respawns — the best quality-of-life find in the game.
+Found in the abandoned houses, hardware store, clothing store, church, hospital, Infected High School and Police HQ. A flashlight gives you a **permanent headlamp** that survives respawns — the best quality-of-life find in the game.
 
 ### Cash stashes
-Cash registers and money piles give **45–100 coins**, once per player per session.
+Cash registers and money piles give **45–130 coins**, once per player per session. The richest stashes are in the **Police HQ (130)**, **Mercy Hospital (100)** and the **Infected High School (95)**.
 
 ### Free guns
 Gun racks across town give a weapon **for free**:
@@ -424,6 +443,7 @@ Gun racks across town give a weapon **for free**:
 - **Warehouse:** Minigun, Flamethrower.
 - **Hardware Store:** Flamethrower, Frost Cannon.
 - **Police Station:** SMG, Battle Rifle, Assault Carbine, Auto Shotgun.
+- **Police HQ (fixed landmark):** Viper SMG, Assault Carbine, Auto Shotgun, LMG.
 - **Hunting Store:** Battle Rifle, Sniper, Shotgun, Crossbow.
 - **Military Surplus:** LMG, Minigun, Grenade Launcher, Shotgun.
 - **Military Checkpoint:** RPG, Plasma Rifle, Rocket Pod.
@@ -439,17 +459,17 @@ No gun is sold at the fort — the town is the only place to get guns.
 |---|---|---|---|---|
 | **Pistol** | 18 | 0.28s | starting gun | start |
 | **SMG** | 14 | 0.10s | fast spray | Gun Shop, Police, Pawn, Hospital |
-| **Viper SMG** | 11 | 0.064s | very fast suppressed SMG with green trims | Gun Shop, Police |
+| **Viper SMG** | 11 | 0.064s | very fast suppressed SMG with green trims | Gun Shop, Police, Police HQ |
 | **Magnum** | 58 | 0.40s | heavy, accurate hand cannon | Gun Shop, Pawn |
 | **Shotgun** | 8 × 16 | 0.75s | wide 8-pellet spread | Gun Shop, Hunting, Surplus, Pawn |
 | **Battle Rifle** | 46 | 0.26s | scoped all-rounder | Gun Shop, Police, Hunting |
-| **Assault Carbine** | 27 | 0.115s | fast, accurate rifle | Gun Shop, Police |
-| **Auto Shotgun** | 7 × 11 | 0.40s | rapid drum-fed 7-pellet shotgun | Gun Shop, Police |
+| **Assault Carbine** | 27 | 0.115s | fast, accurate rifle | Gun Shop, Police, Police HQ |
+| **Auto Shotgun** | 7 × 11 | 0.40s | rapid drum-fed 7-pellet shotgun | Gun Shop, Police, Police HQ |
 | **Flamethrower** | 4 × 7 | 0.06s | **38-stud flame cone**, melts crowds up close | Warehouse, Hardware Store |
 | **Frost Cannon** | 5 × 5 | 0.055s | **42-stud icy cone**, 5-pellet cyan spray | Hardware Store |
 | **Crossbow** | 230 | 1.0s | **pierces 3 zombies**, 380-stud range, green bolt | Hunting Store |
 | **Sniper** | 260 | 1.15s | **pierces 4 zombies**, 520-stud range, cyan shot | Gun Shop, Hunting Store |
-| **LMG** | 22 | 0.08s | belt-fed automatic rifle, brass tracers | Military Surplus |
+| **LMG** | 22 | 0.08s | belt-fed automatic rifle, brass tracers | Military Surplus, Police HQ |
 | **Minigun** | 19 | 0.055s | huge sustained fire | Warehouse, Surplus |
 | **Tesla Rifle** | 64 | 0.28s | **pierces 5 zombies**, electric cyan arc, 360 range | Black Market |
 | **Railgun** | 190 | 0.90s | **pierces 8 zombies**, thick cyan beam, 480 range | Black Market |
@@ -506,13 +526,15 @@ The **TEAM** panel sits on the top-right of the screen.
 | Spitter kill | +15 |
 | Bloater kill | +25 |
 | Stalker kill | +22 |
+| Armored Juggernaut kill | +85 |
+| Hive Mother kill | +90 |
 | 3-Leg Runner kill | +15 |
 | 4-Arm Brute kill | +30 |
 | **Zombie Mech** (super boss) | **+5,000** (10,000 in a Blood Moon) + exclusive **MECH CORE** skin to the **top-damage player**; every other player who dealt at least 1 damage gets **+1,000** (2,000 in a Blood Moon), no skin |
 | **The Doctor** (bunker boss) | **+1,000** (summoned mutants pay their normal 15 / 30 too) |
 | Turret kill | same reward to the turret builder |
 | Wire kill | same reward to the wire owner |
-| Cash stash | 45–100, once per player |
+| Cash stash | 45–130, once per player |
 | Start | 100 |
 
 Coins are for **fort defenses, personal upgrades and lobby skin spins** — never for guns. **During a Blood Moon every kill pays double**, including bosses and The Doctor.
@@ -525,27 +547,32 @@ Saved with Roblox DataStore:
 
 - **Coins balance**
 - **Best survival time**
+- **Carried guns (your whole loadout) + the gun you have selected** — guns you find stay with you between sessions
+- **Boss kills per boss** (Abomination, Sprint Reaper, Mutant Colossus, The Doctor, Zombie Mech) — shown on the **BOSS KILLS** board
 - **Owned skins + your selected skin** (includes the exclusive MECH CORE from the Zombie Mech)
 - **Flashlight**
 - **Permanent speed, health and gun-slot levels**
 - **Team link (leader, member and team code)**
 
-Not saved (session-only): carried guns/loadout, damage/fire/health upgrades, fort wire and turrets.
+Not saved (session-only): damage/fire/health upgrades, fort wire and turrets, and this life's survival streak.
 
-- Autosaves every 60 seconds and when you leave.
-- First-time players start with 100 coins; returning players keep their saved balance.
+- Autosaves every 60 seconds, when you leave, and **immediately after every boss kill**.
+- Your first session has 100 coins and the pistol; returning players get their saved coins, guns and boss kills back as soon as their save loads.
+- Saved guns are checked against your gun-slot limit on load: if a save holds more guns than your slots allow, the lowest-rank ones are dropped.
+- Old saves without guns or boss kills simply start those two from scratch (pistol, 0 boss kills) — nothing else is lost.
 - In Studio you must enable **Game Settings → Security → Enable Studio Access to API Services**, or saving is skipped. The game still runs normally without it.
 
 ## Leaderboards
 
-Two live top-5 boards sit on the left side of the screen:
+Three live top-5 boards sit on the left side of the screen:
 
 | Board | Ranks players by |
 |---|---|
 | **MOST COINS** | current coin balance |
 | **LONGEST SURVIVAL** | best uninterrupted survival streak this session |
+| **BOSS KILLS** | total bosses slain (saved across sessions) |
 
-- Both refresh every second.
+- All three refresh every second.
 - The normal Roblox player list also shows a **Best Survival** column next to Coins.
 - Best survival is your longest streak, so dying doesn't erase it — only being overtaken does.
 - Leaderboards show players currently in the server. Loaded coins and best survival appear for those players; offline players aren't listed.
@@ -584,21 +611,26 @@ Two live top-5 boards sit on the left side of the screen:
 30. **Below 25% HP the Mech stomps on its own.** It marches very slowly (3.2 speed) for 3 alternating footsteps. An orange 8-stud circle shows exactly where each foot will land — step out before it lands or take 15 damage. Keep moving; don't try to tank the steps.
 31. **New mid-tier toys:** the **Viper SMG** (super-fast tiny SMG), **Assault Carbine** (fast accurate rifle) and **Auto Shotgun** (drum-fed 7-pellet shotgun) are in the Gun Shop and Police Station; the **Crossbow** is in the Hunting Store; the **Frost Cannon** is in the Hardware Store; the **LMG** is in Military Surplus.
 32. **Go high-tier:** the Military Checkpoint now has the **Plasma Rifle** (pierces 3, violet beam) and **Rocket Pod** (rapid rockets); the Black Market has the **Tesla Rifle** (pierces 5), **Railgun** and **Doomsday Launcher** (22-stud, 320-damage blast). The Doomsday Launcher also rarely drops from supply crates.
+33. **Juggernauts are walking tanks.** They only take 55% of every hit, so don't waste one rocket per Juggernaut — sustained fire from an LMG, Minigun or turret line (or a Railgun/Doomsday) gets through their armor.
+34. **Kill Hive Mothers first.** Every 9 seconds she births 2 brood zombies (crawlers and runners, up to 4 alive), and on death she always bursts into 2 crawlers. Drop her from range before the room fills up.
+35. **The two fixed corners are the best loot runs.** The **Infected High School** (north-west) is the food jackpot — 3 burgers, 3 sodas, 2 canned food, 2 medkits, a flashlight and 95 coins — while **Police HQ** (south-east) has four free gun racks (Viper, Carbine, Auto Shotgun and LMG), medkits, a flashlight and 130 coins. Both are packed with zombies (16 and 14 at full size).
+36. **On a phone or tablet, use the FIRE and SWAP buttons.** Drag the screen to look around, hold **FIRE** to shoot, tap **SWAP** to change guns — tapping elsewhere no longer shoots by accident.
 
 ## Tuning the game
 
 Content and numbers live at the top of
 [`src/ServerScriptService/Game.server.luau`](src/ServerScriptService/Game.server.luau):
 
-- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker stats, coins, wire, turrets, rocket, food respawn.
+- `CONFIG` — ambient/interior zombie counts and stats, bloater/stalker/juggernaut/hive-mother stats (HP, speed, damage, armor, brood size and summon cooldown), coins, wire, turrets, rocket, food respawn.
 - `WEAPONS` — all **21 guns**: stats, materials, colours, tracer/rocket fields and the `parts` list used to build each gun model (guns are found, not bought). New entries: `viper`, `carbine`, `autoshotgun`, `crossbow`, `frostcannon`, `lmg`, `tesla`, `plasma`, `rocketpod`, `doomsday`.
 - `WEAPON_RANKS` — auto-equip / drop order for all 21 guns.
 - `SFX` — all sound-effect IDs (26 verified public Roblox audio assets under `IDS`), `playAt` positional playback, `GUN_SOUNDS` (per-gun sound, volume, pitch, throttle interval, max distance, lifetime) and the `SFX.gun` / `SFX.explosion` / `SFX.slam` / `SFX.bossRoar` / `SFX.zombieGrowl` / `SFX.coin` / `SFX.levelUp` / `SFX.turret` / `SFX.poisonFire` / `SFX.atPlayer` helpers. Hooks live in `shoot()`, `explode()`, `slamShockwave()`, `spawnBoss()`, `spawnMechBoss()`, `startBunkerEncounter()`, the Mech horde/poison moves, turret firing, loot/supply pickups, purchases and upgrades, and the ambient zombie growl loop near the bottom of the script.
 - `FOOD_DEFS` — food names and heal amounts.
 - `NEW_TOWN` / `FALLBACK_LOTS` — the 15 random buildings, their sizes and backup spots.
-- `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot.
+- `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot. The two new fixed landmarks are local helpers inside it: `placeSchool()` (north-west, `-245, 240`) and `placePoliceHQ()` (south-east, `245, -235`).
 - `buildBuilding()` — wall/floor material styles, foundation, door frames, windows, shutters, porch lamps, roofs and chimneys.
-- `spawnZombieAt()` — normal/brute/runner/bloater/stalker stats and coin values.
+- `spawnZombieAt()` — normal/brute/runner/bloater/stalker/juggernaut/hive-mother stats and coin values, plus per-variant fields like `armor` (Juggernaut) and `brood` / `nextSummon` (Hive Mother). The Hive Mother's brood loop lives in the zombie heartbeat section, and the Juggernaut's 55% damage multiplier is applied in `damageZombie()`.
+- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `loadout`, `weapon`, `bossKills` and teamCode. `bossKills` is incremented in `killZombie()`; `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / BOSS KILLS boards.
 - `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops (includes `doctor`).
 - `BUNKER` — bunker bounds, Doctor spawn point, respawn delay, blind/summon timings and max minions.
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
@@ -622,7 +654,7 @@ ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
 src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops, hospital
-src/StarterPlayer/StarterPlayerScripts/Client.client.luau  aiming + firing input
+src/StarterPlayer/StarterPlayerScripts/Client.client.luau  aiming, firing input, mobile FIRE/SWAP buttons
 ```
 
 ### Rebuild the place file
@@ -648,17 +680,19 @@ rojo serve
 - [x] Blood Moon nights (double zombies + double coins + red sky) and gold-beam supply drops
 - [x] 10 more guns (21 total): Viper SMG, Assault Carbine, Auto Shotgun, Crossbow, Frost Cannon, LMG, Tesla Rifle, Plasma Rifle, Rocket Pod and Doomsday Launcher
 - [x] Sound effects: per-gun shots, explosions, zombie growls, boss roars, slams, stomps, poison fire, coins and upgrade jingles
+- [x] Save carried guns, selected gun and boss kill counts between sessions (plus a live BOSS KILLS board)
+- [x] More mutants: Armored Juggernaut (55% damage taken, hits walls harder) and Hive Mother (births a brood every 9s, bursts into crawlers)
+- [x] More town: Infected High School (north-west food jackpot) and Police HQ (south-east armory)
+- [x] Mobile controls: on-screen FIRE (hold) and SWAP (tap) buttons on phones/tablets
 - [ ] Custom audio packs and ambient background tracks
-- [ ] Save boss kill counts and carried guns between sessions
-- [ ] More mutants: armored juggernaut, hive mother
-- [ ] More town: school, police HQ, sewers
-- [ ] Mobile fire button
+- [ ] Sewers (the last of the "more town" ideas)
 - [ ] Custom uploaded textures and meshes (currently built-in materials + parts)
 
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins, flashlight, and permanent speed/health/gun-slot levels. Session-only: carried guns, in-run upgrades, fort defenses and boss kill counts.
+- Saved: coins, best survival, owned skins, carried guns + selected gun, boss kills, flashlight, and permanent speed/health/gun-slot levels. Session-only: in-run upgrades, fort defenses and the current survival streak.
+- Touch buttons appear on phones/tablets (detected when the client starts). If a Bluetooth keyboard is connected at join they stay hidden and the old tap-to-shoot input is used instead.
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
 - Team follow across servers needs the **published game** (Roblox teleport). Studio can form teams but cannot move players between servers.
 - A 350-zombie technical safety ceiling protects the server in marathon sessions; normal play never reaches it.
