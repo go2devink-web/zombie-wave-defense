@@ -56,6 +56,32 @@ local CONFIG = {
 	permDamagePerLevel = 0.10,
 	maxPermDamage = 5,
 
+	aimSpeedMultiplier = 0.55,
+	aimSpreadMultiplier = 0.45,
+
+	xpLevelBase = 80,
+	xpLevelStep = 40,
+	dailyRewards = { 100, 150, 200, 300, 400, 500, 750 },
+	streakBonuses = {
+		{ kills = 10, coins = 50, name = "KILLING SPREE" },
+		{ kills = 25, coins = 120, name = "RAMPAGE" },
+		{ kills = 50, coins = 250, name = "UNSTOPPABLE" },
+		{ kills = 100, coins = 500, name = "LEGENDARY" },
+	},
+	bountySpecialVariants = {
+		brute = true, juggernaut = true, hivemother = true,
+		boss1 = true, boss2 = true, boss3 = true, doctor = true, mech = true,
+	},
+	bountyKills = 40,
+	bountyKillsReward = 300,
+	bountyKillsXP = 80,
+	bountySpecials = 4,
+	bountySpecialsReward = 400,
+	bountySpecialsXP = 100,
+	bountySurvive = 240,
+	bountySurviveReward = 350,
+	bountySurviveXP = 90,
+
 	hordeSafetyLimit = 350,
 	ambientStart = 8,
 	ambientGrowthInterval = 25,
@@ -1013,6 +1039,18 @@ local State = {
 	permDamage = {},
 	maxSlots = {},
 	sprinting = {},
+	aiming = {},
+	level = {},
+	xp = {},
+	dailyDay = {},
+	dailyStreak = {},
+	lifeKills = {},
+	streakTier = {},
+	bountyDay = {},
+	bountyKillCount = {},
+	bountySpecialCount = {},
+	bountyBestRun = {},
+	bountyClaimMask = {},
 	phase = "day",
 	dayNumber = 1,
 	phaseEndsAt = 0,
@@ -1596,7 +1634,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  Q SWAP GUN  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  HOLD CLICK TO FIRE"
 
 	local board = Instance.new("Frame")
 	board.Name = "Leaderboards"
@@ -2011,7 +2049,13 @@ local function updateHUD()
 				local seconds = startedAt and math.max(0, os.clock() - startedAt) or 0
 				local minutes = math.floor(seconds / 60)
 				local secs = math.floor(seconds % 60)
-				hud.info.Text = string.format("ZOMBIES: %d", alive)
+				hud.info.Text = string.format(
+					"ZOMBIES: %d  -  LEVEL %d  -  XP %d/%d",
+					alive,
+					State.level[player] or 1,
+					math.floor(State.xp[player] or 0),
+					State.xpNeed(State.level[player] or 1)
+				)
 				hud.timerBar.Visible = true
 				hud.timerFill.Size = UDim2.fromScale(math.clamp((seconds % 60) / 60, 0, 1), 1)
 				hud.timerLabel.Text = string.format("TIME SURVIVED  %d:%02d", minutes, secs)
@@ -2104,6 +2148,7 @@ local function updateLeaderboards()
 			survived = math.max(0, os.clock() - startedAt)
 			best = math.max(best, survived)
 			State.bestSurvival[player] = best
+			State.noteSurvival(player, survived)
 		end
 
 		local survivalStat = stats and stats:FindFirstChild("Best Survival")
@@ -3449,6 +3494,170 @@ local createPoisonPool
 local equipWeapon
 local savePlayer
 
+-- XP / LEVELS -------------------------------------------------
+State.xpNeed = function(level)
+	return CONFIG.xpLevelBase + (math.max(1, level) - 1) * CONFIG.xpLevelStep
+end
+
+State.grantMilestoneSkin = function(player)
+	State.ownedSkins[player] = State.ownedSkins[player] or {}
+	local unowned = {}
+	for _, skin in ipairs(SKINS) do
+		if not skin.exclusive and not State.ownedSkins[player][skin.id] then
+			table.insert(unowned, skin)
+		end
+	end
+	if #unowned == 0 then
+		local stats = getStats(player)
+		if stats and stats:FindFirstChild("Coins") then
+			stats.Coins.Value += 300
+		end
+		notify(player, "ALL SPIN SKINS OWNED - +300 COINS")
+		return
+	end
+	local skin = unowned[math.random(#unowned)]
+	State.ownedSkins[player][skin.id] = true
+	State.skin[player] = skin.id
+	equipWeapon(player, State.weapon[player] or "pistol")
+	notify(player, "LEVEL MILESTONE SKIN: " .. skin.name .. "!")
+	SFX.atPlayer(player, "levelUp")
+end
+
+State.addXP = function(player, amount)
+	if not player or not player.Parent or type(amount) ~= "number" or amount <= 0 then
+		return
+	end
+	local level = State.level[player] or 1
+	local xp = math.max(0, State.xp[player] or 0) + amount
+	while xp >= State.xpNeed(level) do
+		xp -= State.xpNeed(level)
+		level += 1
+		local reward = 60 + level * 20
+		local stats = getStats(player)
+		if stats and stats:FindFirstChild("Coins") then
+			stats.Coins.Value += reward
+		end
+		notify(player, "LEVEL " .. level .. "! +" .. reward .. " COINS")
+		SFX.atPlayer(player, "levelUp")
+		if level % 5 == 0 then
+			State.grantMilestoneSkin(player)
+		end
+	end
+	State.level[player] = level
+	State.xp[player] = xp
+end
+
+-- DAILY LOGIN REWARD ------------------------------------------
+State.claimDaily = function(player)
+	local day = math.floor(os.time() / 86400)
+	local last = State.dailyDay[player] or 0
+	if last == day then
+		return
+	end
+	local streak = State.dailyStreak[player] or 0
+	if last == day - 1 then
+		streak += 1
+	else
+		streak = 1
+	end
+	State.dailyDay[player] = day
+	State.dailyStreak[player] = streak
+	local rewards = CONFIG.dailyRewards
+	local reward = rewards[math.min(streak, #rewards)]
+	local stats = getStats(player)
+	if stats and stats:FindFirstChild("Coins") then
+		stats.Coins.Value += reward
+	end
+	showMessage(player, "DAILY REWARD - DAY " .. streak .. " STREAK: +" .. reward .. " COINS", 4)
+	SFX.atPlayer(player, "coin", 0.6)
+	if savePlayer then
+		savePlayer(player)
+	end
+end
+
+-- DAILY BOUNTIES ----------------------------------------------
+State.bountyReset = function(player)
+	local day = math.floor(os.time() / 86400)
+	if State.bountyDay[player] == day then
+		return
+	end
+	State.bountyDay[player] = day
+	State.bountyKillCount[player] = 0
+	State.bountySpecialCount[player] = 0
+	State.bountyBestRun[player] = 0
+	State.bountyClaimMask[player] = 0
+end
+
+State.noteSurvival = function(player, seconds)
+	State.bountyReset(player)
+	local before = State.bountyBestRun[player] or 0
+	if seconds > before then
+		State.bountyBestRun[player] = seconds
+		if seconds >= CONFIG.bountySurvive and before < CONFIG.bountySurvive
+			and math.floor((State.bountyClaimMask[player] or 0) / 4) % 2 == 0 then
+			notify(player, "BOUNTY COMPLETE: SURVIVOR - CLAIM AT THE BOUNTY BOARD")
+		end
+	end
+end
+
+State.claimBounties = function(player)
+	State.bountyReset(player)
+	local stats = getStats(player)
+	if not stats or not stats:FindFirstChild("Coins") then
+		return
+	end
+	local claimed = State.bountyClaimMask[player] or 0
+	local liveBest = State.bountyBestRun[player] or 0
+	local startedAt = State.survivalStart[player]
+	if startedAt then
+		liveBest = math.max(liveBest, math.max(0, os.clock() - startedAt))
+		State.bountyBestRun[player] = liveBest
+	end
+	local names = {}
+	local totalCoins = 0
+	local totalXP = 0
+	if math.floor(claimed / 1) % 2 == 0 and (State.bountyKillCount[player] or 0) >= CONFIG.bountyKills then
+		claimed += 1
+		table.insert(names, "ZOMBIE HUNTER")
+		totalCoins += CONFIG.bountyKillsReward
+		totalXP += CONFIG.bountyKillsXP
+	end
+	if math.floor(claimed / 2) % 2 == 0 and (State.bountySpecialCount[player] or 0) >= CONFIG.bountySpecials then
+		claimed += 2
+		table.insert(names, "MUTANT CULL")
+		totalCoins += CONFIG.bountySpecialsReward
+		totalXP += CONFIG.bountySpecialsXP
+	end
+	if math.floor(claimed / 4) % 2 == 0 and liveBest >= CONFIG.bountySurvive then
+		claimed += 4
+		table.insert(names, "SURVIVOR")
+		totalCoins += CONFIG.bountySurviveReward
+		totalXP += CONFIG.bountySurviveXP
+	end
+	State.bountyClaimMask[player] = claimed
+	if #names > 0 then
+		stats.Coins.Value += totalCoins
+		notify(player, "BOUNTY CLAIMED: " .. table.concat(names, ", ") .. "  +" .. totalCoins .. " COINS")
+		SFX.atPlayer(player, "levelUp")
+		State.addXP(player, totalXP)
+		if savePlayer then
+			task.spawn(function()
+				savePlayer(player)
+			end)
+		end
+	else
+		local killCount = math.min(State.bountyKillCount[player] or 0, CONFIG.bountyKills)
+		local specialCount = math.min(State.bountySpecialCount[player] or 0, CONFIG.bountySpecials)
+		notify(player, string.format(
+			"BOUNTIES: KILLS %d/%d - SPECIALS %d/%d - SURVIVE %s/%s",
+			killCount, CONFIG.bountyKills,
+			specialCount, CONFIG.bountySpecials,
+			formatDuration(math.min(liveBest, CONFIG.bountySurvive)),
+			formatDuration(CONFIG.bountySurvive)
+		))
+	end
+end
+
 local function killZombie(zombie, player)
 	if zombie.dead then
 		return
@@ -3494,6 +3703,38 @@ local function killZombie(zombie, player)
 			stats.Coins.Value += reward
 			stats.Kills.Value += 1
 			coinPopup(position, reward)
+
+			-- XP; every 5 levels also unlocks a milestone skin.
+			State.addXP(player, math.max(4, math.floor((zombie.coinValue or CONFIG.coinsPerKill) * 0.6)))
+
+			-- Kill-streak bonuses (this life only; dying resets the count).
+			State.lifeKills[player] = (State.lifeKills[player] or 0) + 1
+			local tier = State.streakTier[player] or 0
+			local nextBonus = CONFIG.streakBonuses[tier + 1]
+			if nextBonus and State.lifeKills[player] >= nextBonus.kills then
+				State.streakTier[player] = tier + 1
+				stats.Coins.Value += nextBonus.coins
+				notify(player, nextBonus.name .. "! " .. nextBonus.kills .. " KILLS - +" .. nextBonus.coins .. " COINS")
+				SFX.atPlayer(player, "levelUp")
+			end
+
+			-- Daily bounty progress.
+			State.bountyReset(player)
+			local beforeKills = State.bountyKillCount[player] or 0
+			State.bountyKillCount[player] = beforeKills + 1
+			local claimedMask = State.bountyClaimMask[player] or 0
+			if beforeKills < CONFIG.bountyKills and State.bountyKillCount[player] >= CONFIG.bountyKills
+				and claimedMask % 2 == 0 then
+				notify(player, "BOUNTY COMPLETE: ZOMBIE HUNTER - CLAIM AT THE BOUNTY BOARD")
+			end
+			if CONFIG.bountySpecialVariants[zombie.variant] then
+				local beforeSpecials = State.bountySpecialCount[player] or 0
+				State.bountySpecialCount[player] = beforeSpecials + 1
+				if beforeSpecials < CONFIG.bountySpecials and State.bountySpecialCount[player] >= CONFIG.bountySpecials
+					and math.floor(claimedMask / 2) % 2 == 0 then
+					notify(player, "BOUNTY COMPLETE: MUTANT CULL - CLAIM AT THE BOUNTY BOARD")
+				end
+			end
 		end
 	end
 
@@ -5881,6 +6122,7 @@ end
 
 equipWeapon = function(player, weaponId)
 	local weapon = WEAPON_BY_ID[weaponId] or WEAPON_BY_ID.pistol
+	player:SetAttribute("EquippedWeapon", weapon.id)
 	local character = player.Character
 	if not character then
 		return
@@ -6506,9 +6748,13 @@ local function shoot(player, aimPoint)
 
 	local range = weapon.range or CONFIG.gunRange
 	local pierce = math.max(1, weapon.pierce or 1)
+	local spread = weapon.spread
+	if State.aiming[player] and spread then
+		spread *= CONFIG.aimSpreadMultiplier
+	end
 
 	for pellet = 1, weapon.pellets do
-		local direction = spreadDirection(baseDirection, weapon.spread)
+		local direction = spreadDirection(baseDirection, spread)
 		local hitPosition = head.Position + direction * range
 
 		if pierce > 1 then
@@ -9846,6 +10092,22 @@ end
 ----------------------------------------------------------------
 -- PLAYERS
 ----------------------------------------------------------------
+State.updateSpeed = function(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local baseSpeed = 16 + (State.permSpeed[player] or 0) * 2
+	local speed = baseSpeed
+	if State.aiming[player] then
+		speed = baseSpeed * CONFIG.aimSpeedMultiplier
+	elseif State.sprinting[player] then
+		speed = baseSpeed * CONFIG.sprintMultiplier
+	end
+	humanoid.WalkSpeed = speed
+end
+
 local function applyPermanentStats(player, humanoid)
 	if not humanoid then
 		return
@@ -9854,8 +10116,7 @@ local function applyPermanentStats(player, humanoid)
 	local runHealth = (State.hpLevel[player] or 0) * 25
 	humanoid.MaxHealth = 100 + permanentHealth + runHealth
 	humanoid.Health = humanoid.MaxHealth
-	local baseSpeed = 16 + (State.permSpeed[player] or 0) * 2
-	humanoid.WalkSpeed = State.sprinting[player] and baseSpeed * CONFIG.sprintMultiplier or baseSpeed
+	State.updateSpeed(player)
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 end
 
@@ -9903,16 +10164,18 @@ local function onCharacterAdded(player, character)
 		applyPermanentStats(player, humanoid)
 		humanoid.Died:Connect(function()
 			if State.survivalStart[player] then
-				State.bestSurvival[player] = math.max(
-					State.bestSurvival[player] or 0,
-					os.clock() - State.survivalStart[player]
-				)
+				local endedStreak = os.clock() - State.survivalStart[player]
+				State.bestSurvival[player] = math.max(State.bestSurvival[player] or 0, endedStreak)
+				State.noteSurvival(player, endedStreak)
 			end
 			State.survivalStart[player] = nil
 			-- Dying ends the run: the next run always starts with only the pistol.
 			State.loadout[player] = { "pistol" }
 			State.weapon[player] = "pistol"
 			State.sprinting[player] = nil
+			State.aiming[player] = nil
+			State.lifeKills[player] = nil
+			State.streakTier[player] = nil
 			if State.lobbySpawn then
 				player.RespawnLocation = State.lobbySpawn
 			end
@@ -9969,6 +10232,8 @@ local function setupPlayer(player)
 
 	leaderstats.Parent = player
 	State.bestSurvival[player] = 0
+	State.level[player] = 1
+	State.xp[player] = 0
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
 	if State.baseSpawn then
@@ -10562,6 +10827,15 @@ savePlayer = function(player)
 		permHealth = State.permHealth[player] or 0,
 		permSlots = State.permSlots[player] or 0,
 		permDamage = State.permDamage[player] or 0,
+		level = State.level[player] or 1,
+		xp = math.floor(State.xp[player] or 0),
+		dailyDay = State.dailyDay[player] or 0,
+		dailyStreak = State.dailyStreak[player] or 0,
+		bountyDay = State.bountyDay[player] or 0,
+		bountyKills = State.bountyKillCount[player] or 0,
+		bountySpecials = State.bountySpecialCount[player] or 0,
+		bountyBest = math.floor(State.bountyBestRun[player] or 0),
+		bountyClaimed = State.bountyClaimMask[player] or 0,
 		loadout = loadout,
 		weapon = State.weapon[player] or "pistol",
 		bossKills = bossKills,
@@ -10642,6 +10916,30 @@ local function loadPlayer(player)
 			State.permDamage[player] = math.clamp(math.floor(data.permDamage), 0, CONFIG.maxPermDamage)
 		end
 		State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
+
+		if type(data.level) == "number" then
+			State.level[player] = math.clamp(math.floor(data.level), 1, 100000)
+		end
+		if type(data.xp) == "number" then
+			State.xp[player] = math.clamp(math.floor(data.xp), 0, 1000000000)
+		end
+		if type(data.dailyDay) == "number" then
+			State.dailyDay[player] = math.clamp(math.floor(data.dailyDay), 0, 100000000)
+		end
+		if type(data.dailyStreak) == "number" then
+			State.dailyStreak[player] = math.clamp(math.floor(data.dailyStreak), 0, 100000)
+		end
+		if type(data.bountyDay) == "number" then
+			State.bountyDay[player] = math.clamp(math.floor(data.bountyDay), 0, 100000000)
+			State.bountyKillCount[player] = type(data.bountyKills) == "number"
+				and math.clamp(math.floor(data.bountyKills), 0, 1000000) or 0
+			State.bountySpecialCount[player] = type(data.bountySpecials) == "number"
+				and math.clamp(math.floor(data.bountySpecials), 0, 1000000) or 0
+			State.bountyBestRun[player] = type(data.bountyBest) == "number"
+				and math.clamp(data.bountyBest, 0, 1000000) or 0
+			State.bountyClaimMask[player] = type(data.bountyClaimed) == "number"
+				and math.clamp(math.floor(data.bountyClaimed), 0, 7) or 0
+		end
 
 		if type(data.bossKills) == "table" then
 			local restoredKills = {}
@@ -10746,6 +11044,7 @@ local function loadPlayer(player)
 
 	State.loading[player] = nil
 	State.loaded[player] = true
+	State.claimDaily(player)
 	onTeamLoaded(player)
 end
 
@@ -11181,6 +11480,12 @@ lockerPad.title.Text = "GUN LOCKER"
 lockerPad.price.Text = "CLICK TO SWAP"
 lockerPad.blurb.Text = "Swap your carried guns"
 
+task.spawn(function(bountyPad)
+	bountyPad.title.Text = "DAILY BOUNTIES"
+	bountyPad.price.Text = "CLICK TO CLAIM"
+	bountyPad.blurb.Text = "3 daily bounties - resets daily"
+end, makePad(Vector3.new(-20, 0.3, -76), Color3.fromRGB(240, 190, 70), State.claimBounties))
+
 State.wireSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(190, 190, 200), buyWire)
 refreshWireSign()
 
@@ -11208,12 +11513,21 @@ task.spawn(function(sprintEvent)
 			return
 		end
 		State.sprinting[player] = wants or nil
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid and humanoid.Health > 0 then
-			local baseSpeed = 16 + (State.permSpeed[player] or 0) * 2
-			humanoid.WalkSpeed = wants and baseSpeed * CONFIG.sprintMultiplier or baseSpeed
+		State.updateSpeed(player)
+	end)
+end, Instance.new("RemoteEvent"))
+
+-- Aim remote: Right mouse / mobile AIM button. Slows walking while aiming
+-- (State.updateSpeed) and tightens spread in shoot().
+task.spawn(function(aimEvent)
+	aimEvent.Name = "Aim"
+	aimEvent.Parent = ReplicatedStorage
+	aimEvent.OnServerEvent:Connect(function(player, wants)
+		if typeof(wants) ~= "boolean" then
+			return
 		end
+		State.aiming[player] = wants or nil
+		State.updateSpeed(player)
 	end)
 end, Instance.new("RemoteEvent"))
 
@@ -11295,7 +11609,19 @@ Players.PlayerRemoving:Connect(function(player)
 	State.bossKills[player] = nil
 	State.resume[player] = nil
 	State.sprinting[player] = nil
+	State.aiming[player] = nil
 	State.permDamage[player] = nil
+	State.level[player] = nil
+	State.xp[player] = nil
+	State.dailyDay[player] = nil
+	State.dailyStreak[player] = nil
+	State.lifeKills[player] = nil
+	State.streakTier[player] = nil
+	State.bountyDay[player] = nil
+	State.bountyKillCount[player] = nil
+	State.bountySpecialCount[player] = nil
+	State.bountyBestRun[player] = nil
+	State.bountyClaimMask[player] = nil
 	State.permSpeed[player] = nil
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil
@@ -11685,7 +12011,9 @@ end)
 
 	The server owns damage and cooldowns. This script only works out the
 	world point under the crosshair and sends it over a RemoteEvent while
-	the mouse (or a touch) is held down.
+	the mouse (or a touch) is held down. It also owns the camera feel:
+	first person, a sniper-style zoom while aiming, and the red target
+	crosshair over zombies.
 ]]
 
 local Players = game:GetService("Players")
@@ -11697,9 +12025,10 @@ local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
+local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 
--- Phones and tablets get big on-screen FIRE / SWAP / RUN buttons instead of
--- tapping anywhere on the screen (which would fight with the camera).
+-- Phones and tablets get big on-screen FIRE / SWAP / RUN / AIM buttons instead
+-- of tapping anywhere on the screen (which would fight with the camera).
 local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 -- Camera: first person everywhere, except the death lobby where the server
@@ -11753,6 +12082,28 @@ local function setSprint(wants)
 	holdingSprint = wants
 	sprintEvent:FireServer(wants)
 end
+
+local aiming = false
+local function setAim(wants)
+	if aiming == wants then
+		return
+	end
+	aiming = wants
+	aimEvent:FireServer(wants)
+end
+
+-- Dying clears sprint / aim on the server; make sure the client agrees and
+-- the zoom snaps back on respawn.
+player.CharacterAdded:Connect(function()
+	if aiming then
+		aiming = false
+		aimEvent:FireServer(false)
+	end
+	if holdingSprint then
+		holdingSprint = false
+		sprintEvent:FireServer(false)
+	end
+end)
 
 local function toolEquipped()
 	local character = player.Character
@@ -11810,6 +12161,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		swapEvent:FireServer()
 		return
 	end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		if player:GetAttribute("LobbyThirdPerson") ~= true then
+			setAim(true)
+		end
+		return
+	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
 		holding = true
@@ -11820,6 +12177,10 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		setSprint(false)
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		setAim(false)
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -11860,7 +12221,8 @@ teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
 
--- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN to sprint.
+-- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
+-- to sprint, hold AIM to zoom in.
 local function makeRoundButton(gui, name, text, size, position, color)
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -11923,6 +12285,14 @@ if isTouchDevice then
 		UDim2.new(1, -188, 1, -58),
 		Color3.fromRGB(60, 150, 110)
 	)
+	local aimButton = makeRoundButton(
+		gui,
+		"AimButton",
+		"AIM",
+		UDim2.fromOffset(84, 84),
+		UDim2.new(1, -192, 1, -164),
+		Color3.fromRGB(205, 150, 50)
+	)
 
 	local function releaseFire()
 		holding = false
@@ -11964,18 +12334,116 @@ if isTouchDevice then
 	end)
 	runButton.MouseLeave:Connect(releaseRun)
 
+	local function releaseAim()
+		setAim(false)
+		aimButton.BackgroundTransparency = 0.28
+	end
+
+	aimButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if player:GetAttribute("LobbyThirdPerson") ~= true then
+				setAim(true)
+				aimButton.BackgroundTransparency = 0.08
+			end
+		end
+	end)
+	aimButton.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			releaseAim()
+		end
+	end)
+	aimButton.MouseLeave:Connect(releaseAim)
+
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE TO SHOOT  -  TAP SWAP  -  HOLD RUN TO SPRINT"
+		hint.Text = "HOLD FIRE  -  TAP SWAP  -  HOLD RUN  -  HOLD AIM"
 	end
 end
 
--- Crosshair turns red and slightly larger when aimed at a zombie.
--- Zombie models carry the "Zombie" attribute set by the server.
+-- Aim-down-sights: zoom the camera toward a per-gun field of view and show the
+-- scope reticle while Right mouse / AIM is held.
+local BASE_FOV = 70
+local AIM_FOV = {
+	pistol = 52,
+	smg = 52,
+	viper = 54,
+	magnum = 44,
+	shotgun = 54,
+	rifle = 40,
+	carbine = 42,
+	autoshotgun = 54,
+	flamethrower = 58,
+	frostcannon = 58,
+	crossbow = 34,
+	sniper = 26,
+	lmg = 44,
+	minigun = 54,
+	tesla = 44,
+	railgun = 30,
+	plasma = 42,
+	grenadelauncher = 46,
+	rpg = 44,
+	rocketpod = 46,
+	doomsday = 42,
+}
+
+local scopeGui = Instance.new("ScreenGui")
+scopeGui.Name = "AimReticle"
+scopeGui.ResetOnSpawn = false
+scopeGui.IgnoreGuiInset = true
+scopeGui.DisplayOrder = 16
+scopeGui.Enabled = false
+scopeGui.Parent = playerGui
+
+local scopeRoot = Instance.new("Frame")
+scopeRoot.Name = "ScopeRoot"
+scopeRoot.Size = UDim2.fromScale(1, 1)
+scopeRoot.BackgroundTransparency = 1
+scopeRoot.Parent = scopeGui
+
+local function makeReticleBar(size, offset)
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0.5)
+	bar.Size = size
+	bar.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	bar.BackgroundTransparency = 0.2
+	bar.BorderSizePixel = 0
+	bar.Parent = scopeRoot
+	return bar
+end
+makeReticleBar(UDim2.fromOffset(2, 14), Vector2.new(0, -36))
+makeReticleBar(UDim2.fromOffset(2, 14), Vector2.new(0, 36))
+makeReticleBar(UDim2.fromOffset(14, 2), Vector2.new(-36, 0))
+makeReticleBar(UDim2.fromOffset(14, 2), Vector2.new(36, 0))
+local scopeDot = makeReticleBar(UDim2.fromOffset(4, 4), Vector2.new(0, 0))
+scopeDot.BackgroundColor3 = Color3.fromRGB(255, 120, 90)
+
+local function updateAimCamera(delta)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local activeAim = aiming and player:GetAttribute("LobbyThirdPerson") ~= true
+	local targetFov = BASE_FOV
+	if activeAim then
+		targetFov = AIM_FOV[player:GetAttribute("EquippedWeapon") or "pistol"] or 50
+	end
+	if math.abs(camera.FieldOfView - targetFov) > 0.05 then
+		camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.min(1, delta * 12)
+	end
+	if scopeGui.Enabled ~= activeAim then
+		scopeGui.Enabled = activeAim
+	end
+end
+RunService.RenderStepped:Connect(updateAimCamera)
+
+-- Crosshair turns red and slightly larger when aimed at a zombie, and hides
+-- while the scope reticle is up. Zombie models carry the "Zombie" attribute.
 local crosshair = hud:WaitForChild("Crosshair")
 local function refreshCrosshair()
-	local camera = workspace.CurrentCamera
 	local character = player.Character
+	local camera = workspace.CurrentCamera
 	if not camera or not character then
 		return
 	end
@@ -11995,6 +12463,7 @@ local function refreshCrosshair()
 	end
 	crosshair.BackgroundColor3 = onZombie and Color3.fromRGB(255, 84, 64) or Color3.fromRGB(255, 255, 255)
 	crosshair.Size = onZombie and UDim2.fromOffset(7, 7) or UDim2.fromOffset(5, 5)
+	crosshair.BackgroundTransparency = scopeGui.Enabled and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
 ]]></ProtectedString>

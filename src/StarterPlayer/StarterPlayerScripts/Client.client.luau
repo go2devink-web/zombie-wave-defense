@@ -3,7 +3,9 @@
 
 	The server owns damage and cooldowns. This script only works out the
 	world point under the crosshair and sends it over a RemoteEvent while
-	the mouse (or a touch) is held down.
+	the mouse (or a touch) is held down. It also owns the camera feel:
+	first person, a sniper-style zoom while aiming, and the red target
+	crosshair over zombies.
 ]]
 
 local Players = game:GetService("Players")
@@ -15,9 +17,10 @@ local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
+local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 
--- Phones and tablets get big on-screen FIRE / SWAP / RUN buttons instead of
--- tapping anywhere on the screen (which would fight with the camera).
+-- Phones and tablets get big on-screen FIRE / SWAP / RUN / AIM buttons instead
+-- of tapping anywhere on the screen (which would fight with the camera).
 local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 -- Camera: first person everywhere, except the death lobby where the server
@@ -71,6 +74,28 @@ local function setSprint(wants)
 	holdingSprint = wants
 	sprintEvent:FireServer(wants)
 end
+
+local aiming = false
+local function setAim(wants)
+	if aiming == wants then
+		return
+	end
+	aiming = wants
+	aimEvent:FireServer(wants)
+end
+
+-- Dying clears sprint / aim on the server; make sure the client agrees and
+-- the zoom snaps back on respawn.
+player.CharacterAdded:Connect(function()
+	if aiming then
+		aiming = false
+		aimEvent:FireServer(false)
+	end
+	if holdingSprint then
+		holdingSprint = false
+		sprintEvent:FireServer(false)
+	end
+end)
 
 local function toolEquipped()
 	local character = player.Character
@@ -128,6 +153,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		swapEvent:FireServer()
 		return
 	end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		if player:GetAttribute("LobbyThirdPerson") ~= true then
+			setAim(true)
+		end
+		return
+	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
 		holding = true
@@ -138,6 +169,10 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		setSprint(false)
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		setAim(false)
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -178,7 +213,8 @@ teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
 
--- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN to sprint.
+-- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
+-- to sprint, hold AIM to zoom in.
 local function makeRoundButton(gui, name, text, size, position, color)
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -241,6 +277,14 @@ if isTouchDevice then
 		UDim2.new(1, -188, 1, -58),
 		Color3.fromRGB(60, 150, 110)
 	)
+	local aimButton = makeRoundButton(
+		gui,
+		"AimButton",
+		"AIM",
+		UDim2.fromOffset(84, 84),
+		UDim2.new(1, -192, 1, -164),
+		Color3.fromRGB(205, 150, 50)
+	)
 
 	local function releaseFire()
 		holding = false
@@ -282,18 +326,116 @@ if isTouchDevice then
 	end)
 	runButton.MouseLeave:Connect(releaseRun)
 
+	local function releaseAim()
+		setAim(false)
+		aimButton.BackgroundTransparency = 0.28
+	end
+
+	aimButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if player:GetAttribute("LobbyThirdPerson") ~= true then
+				setAim(true)
+				aimButton.BackgroundTransparency = 0.08
+			end
+		end
+	end)
+	aimButton.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			releaseAim()
+		end
+	end)
+	aimButton.MouseLeave:Connect(releaseAim)
+
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE TO SHOOT  -  TAP SWAP  -  HOLD RUN TO SPRINT"
+		hint.Text = "HOLD FIRE  -  TAP SWAP  -  HOLD RUN  -  HOLD AIM"
 	end
 end
 
--- Crosshair turns red and slightly larger when aimed at a zombie.
--- Zombie models carry the "Zombie" attribute set by the server.
+-- Aim-down-sights: zoom the camera toward a per-gun field of view and show the
+-- scope reticle while Right mouse / AIM is held.
+local BASE_FOV = 70
+local AIM_FOV = {
+	pistol = 52,
+	smg = 52,
+	viper = 54,
+	magnum = 44,
+	shotgun = 54,
+	rifle = 40,
+	carbine = 42,
+	autoshotgun = 54,
+	flamethrower = 58,
+	frostcannon = 58,
+	crossbow = 34,
+	sniper = 26,
+	lmg = 44,
+	minigun = 54,
+	tesla = 44,
+	railgun = 30,
+	plasma = 42,
+	grenadelauncher = 46,
+	rpg = 44,
+	rocketpod = 46,
+	doomsday = 42,
+}
+
+local scopeGui = Instance.new("ScreenGui")
+scopeGui.Name = "AimReticle"
+scopeGui.ResetOnSpawn = false
+scopeGui.IgnoreGuiInset = true
+scopeGui.DisplayOrder = 16
+scopeGui.Enabled = false
+scopeGui.Parent = playerGui
+
+local scopeRoot = Instance.new("Frame")
+scopeRoot.Name = "ScopeRoot"
+scopeRoot.Size = UDim2.fromScale(1, 1)
+scopeRoot.BackgroundTransparency = 1
+scopeRoot.Parent = scopeGui
+
+local function makeReticleBar(size, offset)
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0.5)
+	bar.Size = size
+	bar.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	bar.BackgroundTransparency = 0.2
+	bar.BorderSizePixel = 0
+	bar.Parent = scopeRoot
+	return bar
+end
+makeReticleBar(UDim2.fromOffset(2, 14), Vector2.new(0, -36))
+makeReticleBar(UDim2.fromOffset(2, 14), Vector2.new(0, 36))
+makeReticleBar(UDim2.fromOffset(14, 2), Vector2.new(-36, 0))
+makeReticleBar(UDim2.fromOffset(14, 2), Vector2.new(36, 0))
+local scopeDot = makeReticleBar(UDim2.fromOffset(4, 4), Vector2.new(0, 0))
+scopeDot.BackgroundColor3 = Color3.fromRGB(255, 120, 90)
+
+local function updateAimCamera(delta)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local activeAim = aiming and player:GetAttribute("LobbyThirdPerson") ~= true
+	local targetFov = BASE_FOV
+	if activeAim then
+		targetFov = AIM_FOV[player:GetAttribute("EquippedWeapon") or "pistol"] or 50
+	end
+	if math.abs(camera.FieldOfView - targetFov) > 0.05 then
+		camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.min(1, delta * 12)
+	end
+	if scopeGui.Enabled ~= activeAim then
+		scopeGui.Enabled = activeAim
+	end
+end
+RunService.RenderStepped:Connect(updateAimCamera)
+
+-- Crosshair turns red and slightly larger when aimed at a zombie, and hides
+-- while the scope reticle is up. Zombie models carry the "Zombie" attribute.
 local crosshair = hud:WaitForChild("Crosshair")
 local function refreshCrosshair()
-	local camera = workspace.CurrentCamera
 	local character = player.Character
+	local camera = workspace.CurrentCamera
 	if not camera or not character then
 		return
 	end
@@ -313,5 +455,6 @@ local function refreshCrosshair()
 	end
 	crosshair.BackgroundColor3 = onZombie and Color3.fromRGB(255, 84, 64) or Color3.fromRGB(255, 255, 255)
 	crosshair.Size = onZombie and UDim2.fromOffset(7, 7) or UDim2.fromOffset(5, 5)
+	crosshair.BackgroundTransparency = scopeGui.Enabled and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
