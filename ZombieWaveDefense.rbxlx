@@ -1011,6 +1011,7 @@ local State = {
 	spinPadPosition = nil,
 	skin = {},
 	ownedSkins = {},
+	bossKills = {},
 
 	loadout = {},
 	weapon = {},
@@ -1527,14 +1528,14 @@ local function makeHUD(player)
 	local board = Instance.new("Frame")
 	board.Name = "Leaderboards"
 	board.Position = UDim2.fromScale(0.015, 0.2)
-	board.Size = UDim2.fromScale(0.24, 0.38)
+	board.Size = UDim2.fromScale(0.24, 0.53)
 	board.BackgroundTransparency = 1
 	board.Parent = gui
 
 	local function makeBoardPanel(topScale, title, accent)
 		local panel = Instance.new("Frame")
 		panel.Position = UDim2.fromScale(0, topScale)
-		panel.Size = UDim2.fromScale(1, 0.49)
+		panel.Size = UDim2.fromScale(1, 0.32)
 		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
 		panel.BackgroundTransparency = 0.38
 		panel.BorderSizePixel = 0
@@ -1583,7 +1584,8 @@ local function makeHUD(player)
 	end
 
 	local coinsBoard = makeBoardPanel(0, "MOST COINS", GOLD)
-	local timeBoard = makeBoardPanel(0.51, "LONGEST SURVIVAL", GREEN)
+	local timeBoard = makeBoardPanel(0.34, "LONGEST SURVIVAL", GREEN)
+	local bossBoard = makeBoardPanel(0.68, "BOSS KILLS", Color3.fromRGB(255, 150, 110))
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -1826,6 +1828,7 @@ local function makeHUD(player)
 		stowed = stowedLabel,
 		coinsBoard = coinsBoard,
 		timeBoard = timeBoard,
+		bossBoard = bossBoard,
 		message = message,
 		messageToken = 0,
 		teamUi = {
@@ -2024,19 +2027,27 @@ local function updateLeaderboards()
 			survivalStat.Value = formatDuration(best)
 		end
 
+		local bossKills = 0
+		for _, count in pairs(State.bossKills[player] or {}) do
+			bossKills += count
+		end
+
 		table.insert(entries, {
 			player = player,
 			name = player.DisplayName,
 			coins = coins,
 			best = best,
+			bossKills = bossKills,
 		})
 	end
 
 	local coinSorted = {}
 	local timeSorted = {}
+	local bossSorted = {}
 	for _, entry in ipairs(entries) do
 		table.insert(coinSorted, entry)
 		table.insert(timeSorted, entry)
+		table.insert(bossSorted, entry)
 	end
 
 	table.sort(coinSorted, function(a, b)
@@ -2050,6 +2061,12 @@ local function updateLeaderboards()
 			return a.coins > b.coins
 		end
 		return a.best > b.best
+	end)
+	table.sort(bossSorted, function(a, b)
+		if a.bossKills == b.bossKills then
+			return a.coins > b.coins
+		end
+		return a.bossKills > b.bossKills
 	end)
 
 	local coinLines = {}
@@ -2078,13 +2095,28 @@ local function updateLeaderboards()
 		timeLines[1] = "No survivors yet"
 	end
 
+	local bossLines = {}
+	for index = 1, math.min(5, #bossSorted) do
+		local entry = bossSorted[index]
+		local name = entry.name
+		if #name > 13 then
+			name = string.sub(name, 1, 12) .. "..."
+		end
+		bossLines[#bossLines + 1] = string.format("%d. %s  %d", index, name, entry.bossKills)
+	end
+	if #bossLines == 0 then
+		bossLines[1] = "No boss slayers yet"
+	end
+
 	local coinText = table.concat(coinLines, "\n")
 	local timeText = table.concat(timeLines, "\n")
+	local bossText = table.concat(bossLines, "\n")
 	for _, player in ipairs(Players:GetPlayers()) do
 		local hud = State.hud[player]
 		if hud and hud.coinsBoard then
 			hud.coinsBoard.Text = coinText
 			hud.timeBoard.Text = timeText
+			hud.bossBoard.Text = bossText
 		end
 	end
 end
@@ -3216,6 +3248,7 @@ local onMechKilled
 local cleanupBossSpecial
 local createPoisonPool
 local equipWeapon
+local savePlayer
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -3235,6 +3268,23 @@ local function killZombie(zombie, player)
 		bloaterBurst(position)
 	end
 
+	if zombie.variant == "hivemother" and zombie.kind ~= "bunker" then
+		-- Bursting her sacs releases a pair of crawlers where she fell.
+		for index = 1, 2 do
+			local angle = index * math.pi + math.random() * 0.6
+			local burstPos = position + Vector3.new(math.cos(angle) * 2.4, 0, math.sin(angle) * 2.4)
+			if zombie.kind == "interior" and zombie.building then
+				local b = zombie.building
+				burstPos = Vector3.new(
+					math.clamp(burstPos.X, b.innerMinX + 1.2, b.innerMaxX - 1.2),
+					0,
+					math.clamp(burstPos.Z, b.innerMinZ + 1.2, b.innerMaxZ - 1.2)
+				)
+			end
+			spawnZombieAt(burstPos, zombie.kind, zombie.building, "crawler")
+		end
+	end
+
 	if player and player.Parent then
 		local stats = getStats(player)
 		if stats then
@@ -3245,6 +3295,20 @@ local function killZombie(zombie, player)
 			stats.Coins.Value += reward
 			stats.Kills.Value += 1
 			coinPopup(position, reward)
+		end
+	end
+
+	if zombie.isBoss and player and player.Parent and BOSS_INFO[zombie.variant] then
+		local kills = State.bossKills[player]
+		if not kills then
+			kills = {}
+			State.bossKills[player] = kills
+		end
+		kills[zombie.variant] = (kills[zombie.variant] or 0) + 1
+		if savePlayer then
+			task.spawn(function()
+				savePlayer(player)
+			end)
 		end
 	end
 
@@ -3266,7 +3330,7 @@ local function killZombie(zombie, player)
 		return
 	end
 
-	if zombie.variant ~= "crawler" and zombie.variant ~= "bloater"
+	if zombie.variant ~= "crawler" and zombie.variant ~= "bloater" and zombie.variant ~= "hivemother"
 		and math.random() < CONFIG.crawlerChance then
 		spawnZombieAt(position, zombie.kind, zombie.building, "crawler")
 	end
@@ -3281,6 +3345,15 @@ end
 local function damageZombie(zombie, amount, player)
 	if zombie.dead then
 		return
+	end
+	if zombie.armor and amount > 0 then
+		-- Armored Juggernauts shrug off part of every hit; show a rare plate ping.
+		amount *= zombie.armor
+		local now = os.clock()
+		if now - (zombie.lastArmorPing or -10) > 1.2 then
+			zombie.lastArmorPing = now
+			floatingText(zombie.model:GetPivot().Position, "ARMOR", Color3.fromRGB(176, 198, 230))
+		end
 	end
 	if zombie.damageBy and amount > 0 then
 		local dealt = math.min(amount, math.max(0, zombie.hp))
@@ -9773,8 +9846,6 @@ local function clearTeamLookups(player)
 	end
 end
 
-local savePlayer
-
 local function teleportToLeader(player, placeId, jobId)
 	if State.teamTeleporting[player] then
 		return
@@ -10001,6 +10072,16 @@ savePlayer = function(player)
 		table.insert(skins, skinId)
 	end
 
+	local loadout = {}
+	for _, weaponId in ipairs(State.loadout[player] or { "pistol" }) do
+		table.insert(loadout, weaponId)
+	end
+
+	local bossKills = {}
+	for variant, count in pairs(State.bossKills[player] or {}) do
+		bossKills[variant] = count
+	end
+
 	local data = {
 		coins = stats.Coins.Value,
 		bestSurvival = State.bestSurvival[player] or 0,
@@ -10010,6 +10091,9 @@ savePlayer = function(player)
 		permSpeed = State.permSpeed[player] or 0,
 		permHealth = State.permHealth[player] or 0,
 		permSlots = State.permSlots[player] or 0,
+		loadout = loadout,
+		weapon = State.weapon[player] or "pistol",
+		bossKills = bossKills,
 		teamCode = State.teamCode[player] or nil,
 	}
 
@@ -10083,6 +10167,50 @@ local function loadPlayer(player)
 			State.permSlots[player] = math.clamp(math.floor(data.permSlots), 0, MAX_PERM_SLOTS)
 		end
 		State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
+
+		if type(data.bossKills) == "table" then
+			local restoredKills = {}
+			for variant, count in pairs(data.bossKills) do
+				if type(variant) == "string" and BOSS_INFO[variant]
+					and type(count) == "number" and count > 0 then
+					restoredKills[variant] = math.clamp(math.floor(count), 0, 1000000)
+				end
+			end
+			State.bossKills[player] = restoredKills
+		end
+
+		if type(data.loadout) == "table" then
+			local restored = {}
+			local seen = {}
+			for _, weaponId in ipairs(data.loadout) do
+				if type(weaponId) == "string" and WEAPON_BY_ID[weaponId] and not seen[weaponId] then
+					seen[weaponId] = true
+					table.insert(restored, weaponId)
+				end
+			end
+			if #restored == 0 then
+				restored = { "pistol" }
+			end
+			local slotLimit = State.maxSlots[player] or 2
+			while #restored > slotLimit do
+				local worstIndex = 1
+				local worstRank = weaponRank(restored[1])
+				for index = 2, #restored do
+					local rank = weaponRank(restored[index])
+					if rank < worstRank then
+						worstIndex = index
+						worstRank = rank
+					end
+				end
+				table.remove(restored, worstIndex)
+			end
+			State.loadout[player] = restored
+			if type(data.weapon) == "string" and loadoutHas(restored, data.weapon) then
+				State.weapon[player] = data.weapon
+			else
+				State.weapon[player] = bestCarried(restored)
+			end
+		end
 
 		if player.Character then
 			local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
@@ -10648,6 +10776,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.bestSurvival[player] = nil
 	State.loaded[player] = nil
 	State.loading[player] = nil
+	State.bossKills[player] = nil
 	State.permSpeed[player] = nil
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil
