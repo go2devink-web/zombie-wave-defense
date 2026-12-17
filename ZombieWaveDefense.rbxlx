@@ -52,7 +52,11 @@ local CONFIG = {
 	coinsPerKill = 10,
 	sprintMultiplier = 1.35,
 
-	permDamageCost = 700,
+	-- Permanent lobby upgrades get more expensive with every level.
+	permSpeedCosts = { 200, 350, 550, 800, 1100 },
+	permHealthCosts = { 200, 350, 550, 800, 1100 },
+	permSlotCosts = { 300, 750, 1500 },
+	permDamageCosts = { 200, 350, 550, 800, 1100 },
 	permDamagePerLevel = 0.10,
 	maxPermDamage = 5,
 
@@ -981,9 +985,6 @@ for _, skin in ipairs(SKINS) do
 	SKIN_BY_ID[skin.id] = skin
 end
 
-local PERM_SPEED_COST = 500
-local PERM_HEALTH_COST = 500
-local PERM_SLOT_COST = 1500
 local MAX_PERM_SPEED = 5
 local MAX_PERM_HEALTH = 5
 local MAX_PERM_SLOTS = 3
@@ -8672,13 +8673,16 @@ local function buyPermSpeed(player)
 		notify(player, "SPEED IS MAXED")
 		return
 	end
-	if tryCharge(player, PERM_SPEED_COST) then
+	local cost = CONFIG.permSpeedCosts[level + 1] or CONFIG.permSpeedCosts[#CONFIG.permSpeedCosts]
+	if tryCharge(player, cost) then
 		State.permSpeed[player] = level + 1
-		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.WalkSpeed = 16 + (level + 1) * 2
+		State.updateSpeed(player)
+		local nextCost = CONFIG.permSpeedCosts[level + 2]
+		if nextCost then
+			notify(player, "PERMANENT SPEED LEVEL " .. (level + 1) .. " - NEXT " .. nextCost .. " COINS")
+		else
+			notify(player, "PERMANENT SPEED MAXED!")
 		end
-		notify(player, "PERMANENT SPEED LEVEL " .. (level + 1))
 		SFX.atPlayer(player, "levelUp")
 	end
 end
@@ -8689,14 +8693,20 @@ local function buyPermHealth(player)
 		notify(player, "HEALTH IS MAXED")
 		return
 	end
-	if tryCharge(player, PERM_HEALTH_COST) then
+	local cost = CONFIG.permHealthCosts[level + 1] or CONFIG.permHealthCosts[#CONFIG.permHealthCosts]
+	if tryCharge(player, cost) then
 		State.permHealth[player] = level + 1
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.MaxHealth += 25
 			humanoid.Health += 25
 		end
-		notify(player, "PERMANENT HEALTH LEVEL " .. (level + 1))
+		local nextCost = CONFIG.permHealthCosts[level + 2]
+		if nextCost then
+			notify(player, "PERMANENT HEALTH LEVEL " .. (level + 1) .. " - NEXT " .. nextCost .. " COINS")
+		else
+			notify(player, "PERMANENT HEALTH MAXED!")
+		end
 		SFX.atPlayer(player, "levelUp")
 	end
 end
@@ -8707,10 +8717,16 @@ local function buyPermSlots(player)
 		notify(player, "GUN SLOTS ARE MAXED")
 		return
 	end
-	if tryCharge(player, PERM_SLOT_COST) then
+	local cost = CONFIG.permSlotCosts[level + 1] or CONFIG.permSlotCosts[#CONFIG.permSlotCosts]
+	if tryCharge(player, cost) then
 		State.permSlots[player] = level + 1
 		State.maxSlots[player] = 2 + level + 1
-		notify(player, "GUN SLOTS: " .. State.maxSlots[player])
+		local nextCost = CONFIG.permSlotCosts[level + 2]
+		if nextCost then
+			notify(player, "GUN SLOTS: " .. State.maxSlots[player] .. " - NEXT " .. nextCost .. " COINS")
+		else
+			notify(player, "GUN SLOTS MAXED: " .. State.maxSlots[player])
+		end
 		SFX.atPlayer(player, "levelUp")
 	end
 end
@@ -8724,9 +8740,15 @@ local function buildLobby()
 			notify(clickPlayer, "DAMAGE IS MAXED")
 			return
 		end
-		if tryCharge(clickPlayer, CONFIG.permDamageCost) then
+		local cost = CONFIG.permDamageCosts[level + 1] or CONFIG.permDamageCosts[#CONFIG.permDamageCosts]
+		if tryCharge(clickPlayer, cost) then
 			State.permDamage[clickPlayer] = level + 1
-			notify(clickPlayer, "PERMANENT DAMAGE +" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "%  (LEVEL " .. (level + 1) .. ")")
+			local nextCost = CONFIG.permDamageCosts[level + 2]
+			if nextCost then
+				notify(clickPlayer, "PERMANENT DAMAGE +" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "% (LEVEL " .. (level + 1) .. ") - NEXT " .. nextCost .. " COINS")
+			else
+				notify(clickPlayer, "PERMANENT DAMAGE MAXED!")
+			end
 			SFX.atPlayer(clickPlayer, "levelUp")
 		end
 	end
@@ -8810,23 +8832,23 @@ local function buildLobby()
 
 	local speedPad = makePad(Vector3.new(x - 24, y + 0.3, z - 26), Color3.fromRGB(255, 170, 70), buyPermSpeed)
 	speedPad.title.Text = "PERMANENT SPEED"
-	speedPad.price.Text = PERM_SPEED_COST .. " COINS"
-	speedPad.blurb.Text = "+2 walk speed - max " .. MAX_PERM_SPEED .. " levels"
+	speedPad.price.Text = CONFIG.permSpeedCosts[1] .. "+ COINS"
+	speedPad.blurb.Text = "+2 walk speed - " .. MAX_PERM_SPEED .. " levels, costs rise"
 
 	local healthPad = makePad(Vector3.new(x, y + 0.3, z - 26), Color3.fromRGB(90, 200, 120), buyPermHealth)
 	healthPad.title.Text = "PERMANENT HEALTH"
-	healthPad.price.Text = PERM_HEALTH_COST .. " COINS"
-	healthPad.blurb.Text = "+25 max HP - max " .. MAX_PERM_HEALTH .. " levels"
+	healthPad.price.Text = CONFIG.permHealthCosts[1] .. "+ COINS"
+	healthPad.blurb.Text = "+25 max HP - " .. MAX_PERM_HEALTH .. " levels, costs rise"
 
 	local slotPad = makePad(Vector3.new(x + 24, y + 0.3, z - 26), Color3.fromRGB(120, 160, 255), buyPermSlots)
 	slotPad.title.Text = "EXTRA GUN SLOT"
-	slotPad.price.Text = PERM_SLOT_COST .. " COINS"
-	slotPad.blurb.Text = "+1 carried gun - max " .. (2 + MAX_PERM_SLOTS) .. " slots"
+	slotPad.price.Text = CONFIG.permSlotCosts[1] .. "+ COINS"
+	slotPad.blurb.Text = "+1 carried gun - " .. (2 + MAX_PERM_SLOTS) .. " slots, costs rise"
 
 	local damagePad = makePad(Vector3.new(x + 24, y + 0.3, z + 26), Color3.fromRGB(255, 110, 90), buyPermDamage)
 	damagePad.title.Text = "PERMANENT DAMAGE"
-	damagePad.price.Text = CONFIG.permDamageCost .. " COINS"
-	damagePad.blurb.Text = "+" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "% gun damage - max " .. CONFIG.maxPermDamage .. " levels"
+	damagePad.price.Text = CONFIG.permDamageCosts[1] .. "+ COINS"
+	damagePad.blurb.Text = "+" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "% gun damage - " .. CONFIG.maxPermDamage .. " levels, costs rise"
 
 	local display = Instance.new("Model")
 	display.Name = "SkinDisplay"
