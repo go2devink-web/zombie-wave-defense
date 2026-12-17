@@ -89,6 +89,21 @@ local CONFIG = {
 	stalkerDamage = 14,
 	stalkerCoins = 22,
 
+	juggernautHP = 520,
+	juggernautSpeed = 4.4,
+	juggernautDamage = 28,
+	juggernautCoins = 85,
+	juggernautArmor = 0.55,
+	juggernautStructureDamage = 14,
+
+	hiveMotherHP = 420,
+	hiveMotherSpeed = 5.2,
+	hiveMotherDamage = 20,
+	hiveMotherCoins = 90,
+	hiveMotherSummonCooldown = 9,
+	hiveMotherBroodCount = 2,
+	hiveMotherBroodCap = 4,
+
 	zombieWallDamage = 4,
 	zombieWireDamage = 8,
 	zombieAggroRange = 32,
@@ -2350,6 +2365,8 @@ local ZOMBIE_MODEL_NAMES = {
 	spitter = "SpitterZombie",
 	bloater = "BloaterZombie",
 	stalker = "StalkerZombie",
+	juggernaut = "ArmoredJuggernaut",
+	hivemother = "HiveMother",
 	boss1 = "AbominationBoss",
 	boss2 = "SprintReaperBoss",
 	boss3 = "MutantColossusBoss",
@@ -2694,6 +2711,95 @@ local function buildZombieModel(variant)
 		local eyeColor = Color3.fromRGB(255, 70, 190)
 		eye(-0.22, 1.42, -0.52, 0.16, 0.12, eyeColor)
 		eye(0.22, 1.42, -0.52, 0.16, 0.12, eyeColor)
+	elseif variant == "juggernaut" then
+		local skin = Color3.fromRGB(88, 92, 102)
+		local skinDark = Color3.fromRGB(62, 66, 76)
+		local armor = Color3.fromRGB(54, 60, 70)
+		local armorLight = Color3.fromRGB(104, 112, 126)
+		local glow = Color3.fromRGB(255, 140, 40)
+
+		torso = add("Torso", Vector3.new(2.6, 2.3, 1.4), Vector3.new(0, 0, 0), skin, Enum.Material.Slate)
+		add("Head", Vector3.new(1.35, 1.35, 1.35), Vector3.new(0, 1.95, 0), skinDark, Enum.Material.Slate)
+		add("ArmL", Vector3.new(0.8, 1.9, 0.8), Vector3.new(-1.75, 0.25, 0), skin, Enum.Material.Slate)
+		add("ArmR", Vector3.new(0.8, 1.9, 0.8), Vector3.new(1.75, 0.25, 0), skin, Enum.Material.Slate)
+		add("LegL", Vector3.new(0.95, 1.8, 0.95), Vector3.new(-0.7, -2.0, 0), skinDark, Enum.Material.Slate)
+		add("LegR", Vector3.new(0.95, 1.8, 0.95), Vector3.new(0.7, -2.0, 0), skinDark, Enum.Material.Slate)
+
+		detail("ChestPlate", Vector3.new(2.5, 1.7, 0.42), Vector3.new(0, 0.2, -0.78), armor, PLATE_MAT)
+		detail("ChestRidge", Vector3.new(0.28, 1.35, 0.2), Vector3.new(0, 0.2, -1.05), armorLight, Enum.Material.Metal)
+		detail("ChestGlowL", Vector3.new(0.55, 0.16, 0.14), Vector3.new(-0.72, 0.72, -1.02), glow, Enum.Material.Neon)
+		detail("ChestGlowR", Vector3.new(0.55, 0.16, 0.14), Vector3.new(0.72, 0.72, -1.02), glow, Enum.Material.Neon)
+		detail("BackPlate", Vector3.new(2.3, 1.6, 0.36), Vector3.new(0, 0.2, 0.82), armor, PLATE_MAT)
+		detail("PauldronL", Vector3.new(1.35, 0.8, 1.6), Vector3.new(-1.78, 1.3, 0), armor, SHELL_MAT)
+		detail("PauldronR", Vector3.new(1.35, 0.8, 1.6), Vector3.new(1.78, 1.3, 0), armor, SHELL_MAT)
+		detail("PauldronSpikeL", Vector3.new(0.32, 0.85, 0.32), Vector3.new(-2.05, 1.95, 0), BONE_COLOR, BONE_MAT)
+		detail("PauldronSpikeR", Vector3.new(0.32, 0.85, 0.32), Vector3.new(2.05, 1.95, 0), BONE_COLOR, BONE_MAT)
+		detail("PauldronGlowL", Vector3.new(0.12, 0.42, 0.5), Vector3.new(-2.48, 1.3, 0), glow, Enum.Material.Neon)
+		detail("PauldronGlowR", Vector3.new(0.12, 0.42, 0.5), Vector3.new(2.48, 1.3, 0), glow, Enum.Material.Neon)
+		detail("ForearmPlateL", Vector3.new(0.95, 0.9, 0.95), Vector3.new(-1.75, -0.45, 0), armor, SHELL_MAT)
+		detail("ForearmPlateR", Vector3.new(0.95, 0.9, 0.95), Vector3.new(1.75, -0.45, 0), armor, SHELL_MAT)
+		detail("FistL", Vector3.new(1.05, 0.75, 1.05), Vector3.new(-1.75, -1.15, -0.05), armorLight, PLATE_MAT)
+		detail("FistR", Vector3.new(1.05, 0.75, 1.05), Vector3.new(1.75, -1.15, -0.05), armorLight, PLATE_MAT)
+		detail("Belt", Vector3.new(2.7, 0.34, 1.48), Vector3.new(0, -0.95, 0), Color3.fromRGB(40, 36, 34), PANTS_MAT)
+		detail("Buckle", Vector3.new(0.55, 0.48, 0.16), Vector3.new(0, -0.95, -0.78), Color3.fromRGB(190, 160, 86), Enum.Material.Metal)
+		detail("Loincloth", Vector3.new(0.95, 0.9, 0.2), Vector3.new(0, -1.45, -0.62), Color3.fromRGB(70, 40, 40), CLOTH_MAT)
+		detail("KneeL", Vector3.new(1.02, 0.42, 0.42), Vector3.new(-0.7, -1.9, -0.42), armorLight, Enum.Material.Metal)
+		detail("KneeR", Vector3.new(1.02, 0.42, 0.42), Vector3.new(0.7, -1.9, -0.42), armorLight, Enum.Material.Metal)
+		detail("BootL", Vector3.new(1.08, 0.42, 1.25), Vector3.new(-0.7, -2.69, -0.12), Color3.fromRGB(32, 30, 30), PANTS_MAT)
+		detail("BootR", Vector3.new(1.08, 0.42, 1.25), Vector3.new(0.7, -2.69, -0.12), Color3.fromRGB(32, 30, 30), PANTS_MAT)
+		detail("Jaw", Vector3.new(1.05, 0.4, 0.4), Vector3.new(0, 1.58, -0.62), skinDark, Enum.Material.Slate)
+		detail("Mouth", Vector3.new(0.82, 0.26, 0.14), Vector3.new(0, 1.6, -0.84), Color3.fromRGB(44, 18, 18), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.18, 0.18, 0.12), Vector3.new(-0.28, 1.7, -0.9), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.18, 0.18, 0.12), Vector3.new(0.28, 1.7, -0.9), BONE_COLOR, BONE_MAT)
+		detail("TuskL", Vector3.new(0.2, 0.56, 0.2), Vector3.new(-0.52, 1.5, -0.74), BONE_COLOR, BONE_MAT)
+		detail("TuskR", Vector3.new(0.2, 0.56, 0.2), Vector3.new(0.52, 1.5, -0.74), BONE_COLOR, BONE_MAT)
+		detail("Helmet", Vector3.new(1.45, 0.42, 1.45), Vector3.new(0, 2.55, 0), armor, PLATE_MAT)
+		detail("HelmetRidge", Vector3.new(0.3, 0.3, 1.3), Vector3.new(0, 2.82, 0), armorLight, Enum.Material.Metal)
+
+		local eyeColor = Color3.fromRGB(255, 150, 50)
+		eye(-0.31, 2.02, -0.69, 0.22, 0.2, eyeColor)
+		eye(0.31, 2.02, -0.69, 0.22, 0.2, eyeColor)
+	elseif variant == "hivemother" then
+		local skin = Color3.fromRGB(146, 106, 110)
+		local skinDark = Color3.fromRGB(104, 72, 78)
+		local cloth = Color3.fromRGB(62, 46, 52)
+		local sacGreen = Color3.fromRGB(132, 226, 96)
+		local sacGlow = Color3.fromRGB(214, 255, 120)
+
+		torso = add("Torso", Vector3.new(2.4, 2.0, 1.8), Vector3.new(0, 0, 0), cloth, CLOTH_MAT)
+		add("Head", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.62, -0.22), skin, SKIN_MAT)
+		add("ArmL", Vector3.new(0.55, 1.8, 0.55), Vector3.new(-1.5, 0.0, 0), skin, SKIN_MAT)
+		add("ArmR", Vector3.new(0.55, 1.8, 0.55), Vector3.new(1.5, 0.0, 0), skin, SKIN_MAT)
+		add("LegL", Vector3.new(0.85, 1.5, 0.85), Vector3.new(-0.72, -2.05, 0), skinDark, SKIN_MAT)
+		add("LegR", Vector3.new(0.85, 1.5, 0.85), Vector3.new(0.72, -2.05, 0), skinDark, SKIN_MAT)
+
+		ball("SacMain", 1.75, Vector3.new(0, 0.2, 0.95), sacGreen, Enum.Material.Neon, { transparency = 0.24 })
+		ball("SacTop", 0.85, Vector3.new(-0.78, 0.95, 0.7), sacGlow, Enum.Material.Neon, { transparency = 0.1 })
+		ball("SacL", 0.8, Vector3.new(-1.22, -0.05, 0.45), sacGreen, Enum.Material.Neon, { transparency = 0.14 })
+		ball("SacR", 0.74, Vector3.new(1.25, 0.1, 0.5), sacGreen, Enum.Material.Neon, { transparency = 0.14 })
+		ball("SacLow", 0.72, Vector3.new(0.55, -0.72, 0.82), sacGreen, Enum.Material.Neon, { transparency = 0.14 })
+		ball("SacHip", 0.64, Vector3.new(-0.6, -0.78, 0.78), sacGlow, Enum.Material.Neon, { transparency = 0.12 })
+		detail("ChestPlate", Vector3.new(1.9, 0.95, 0.28), Vector3.new(0, 0.42, -0.86), Color3.fromRGB(74, 58, 62), SHELL_MAT)
+		detail("BellyTear", Vector3.new(0.95, 0.55, 0.16), Vector3.new(0, -0.42, -0.88), skinDark, SKIN_MAT)
+		detail("Belt", Vector3.new(2.46, 0.26, 1.98), Vector3.new(0, -0.9, 0), Color3.fromRGB(40, 30, 34), PANTS_MAT)
+		detail("Skirt", Vector3.new(1.5, 0.7, 0.24), Vector3.new(0, -1.35, -0.8), cloth, CLOTH_MAT)
+		detail("BoneSpike1", Vector3.new(0.22, 0.62, 0.22), Vector3.new(-1.0, 1.3, 0.2), BONE_COLOR, BONE_MAT)
+		detail("BoneSpike2", Vector3.new(0.2, 0.52, 0.2), Vector3.new(0.95, 1.26, 0.15), BONE_COLOR, BONE_MAT)
+		detail("BoneSpike3", Vector3.new(0.2, 0.46, 0.2), Vector3.new(0.1, 1.3, 0.45), BONE_COLOR, BONE_MAT)
+		detail("HandL", Vector3.new(0.68, 0.38, 0.68), Vector3.new(-1.5, -1.05, -0.04), skinDark, SKIN_MAT)
+		detail("HandR", Vector3.new(0.68, 0.38, 0.68), Vector3.new(1.5, -1.05, -0.04), skinDark, SKIN_MAT)
+		detail("ShoeL", Vector3.new(0.92, 0.36, 1.08), Vector3.new(-0.72, -2.62, -0.1), Color3.fromRGB(36, 28, 30), PANTS_MAT)
+		detail("ShoeR", Vector3.new(0.92, 0.36, 1.08), Vector3.new(0.72, -2.62, -0.1), Color3.fromRGB(36, 28, 30), PANTS_MAT)
+		detail("Neck", Vector3.new(0.85, 0.4, 0.85), Vector3.new(0, 1.12, -0.18), skinDark, SKIN_MAT)
+		detail("Hood", Vector3.new(1.2, 0.36, 0.9), Vector3.new(0, 2.12, 0.12), cloth, CLOTH_MAT)
+		detail("Jaw", Vector3.new(0.92, 0.32, 0.34), Vector3.new(0, 1.3, -0.62), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(0.72, 0.26, 0.14), Vector3.new(0, 1.33, -0.8), sacGlow, Enum.Material.Neon)
+		detail("ToothL", Vector3.new(0.14, 0.2, 0.1), Vector3.new(-0.24, 1.42, -0.84), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.14, 0.2, 0.1), Vector3.new(0.24, 1.42, -0.84), BONE_COLOR, BONE_MAT)
+
+		local eyeColor = Color3.fromRGB(190, 255, 90)
+		eye(-0.27, 1.74, -0.78, 0.2, 0.16, eyeColor)
+		eye(0.27, 1.74, -0.78, 0.2, 0.16, eyeColor)
 	elseif variant == "boss1" then
 		local skin = Color3.fromRGB(128, 42, 46)
 		local skinDark = Color3.fromRGB(96, 28, 32)
@@ -3436,6 +3542,16 @@ spawnZombieAt = function(position, kind, building, variant)
 		speed = CONFIG.stalkerSpeed
 		damage = CONFIG.stalkerDamage
 		coinValue = CONFIG.stalkerCoins
+	elseif variant == "juggernaut" then
+		maxHP = CONFIG.juggernautHP + math.random(0, 40)
+		speed = CONFIG.juggernautSpeed
+		damage = CONFIG.juggernautDamage
+		coinValue = CONFIG.juggernautCoins
+	elseif variant == "hivemother" then
+		maxHP = CONFIG.hiveMotherHP + math.random(0, 30)
+		speed = CONFIG.hiveMotherSpeed
+		damage = CONFIG.hiveMotherDamage
+		coinValue = CONFIG.hiveMotherCoins
 	else
 		maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
 			+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
@@ -3452,6 +3568,10 @@ spawnZombieAt = function(position, kind, building, variant)
 		pivotHeight = interior and 0.7 or 0.4
 	elseif variant == "bloater" then
 		pivotHeight = interior and 3.1 or 2.8
+	elseif variant == "juggernaut" then
+		pivotHeight = interior and 3.2 or 2.9
+	elseif variant == "hivemother" then
+		pivotHeight = interior and 3.1 or 2.8
 	else
 		pivotHeight = interior and 2.9 or 2.6
 	end
@@ -3467,6 +3587,10 @@ spawnZombieAt = function(position, kind, building, variant)
 		animScale = 1.15
 	elseif variant == "brute" then
 		animScale = 0.75
+	elseif variant == "juggernaut" then
+		animScale = 0.62
+	elseif variant == "hivemother" then
+		animScale = 0.8
 	end
 	model.Parent = workspace
 	model:PivotTo(CFrame.new(position.X, baseY, position.Z))
@@ -3495,7 +3619,12 @@ spawnZombieAt = function(position, kind, building, variant)
 		baseY = baseY,
 		isBoss = bossInfo ~= nil,
 		bossName = bossInfo and bossInfo.name or nil,
-		structureDamage = bossInfo and (variant == "mech" and 80 or 40) or nil,
+		structureDamage = bossInfo and (variant == "mech" and 80 or 40)
+			or (variant == "juggernaut" and CONFIG.juggernautStructureDamage)
+			or nil,
+		armor = variant == "juggernaut" and CONFIG.juggernautArmor or nil,
+		brood = variant == "hivemother" and {} or nil,
+		nextSummon = variant == "hivemother" and 0 or nil,
 		sprintSpeed = variant == "sprinter" and CONFIG.sprinterBurstSpeed or nil,
 		nextSprint = 0,
 		sprintUntil = 0,
@@ -3547,37 +3676,49 @@ end
 local function randomCommonVariant(isNight)
 	local roll = math.random()
 	if State.bloodMoon then
-		if roll < 0.30 then
+		if roll < 0.24 then
 			return "stalker"
-		elseif roll < 0.44 then
+		elseif roll < 0.34 then
 			return "sprinter"
-		elseif roll < 0.54 then
+		elseif roll < 0.42 then
 			return "spitter"
-		elseif roll < 0.64 then
+		elseif roll < 0.50 then
 			return "bloater"
+		elseif roll < 0.57 then
+			return "juggernaut"
+		elseif roll < 0.63 then
+			return "hivemother"
 		end
 		return "normal"
 	end
 	if isNight then
-		if roll < 0.22 then
+		if roll < 0.18 then
 			return "stalker"
-		elseif roll < 0.32 then
+		elseif roll < 0.27 then
 			return "sprinter"
-		elseif roll < 0.40 then
+		elseif roll < 0.34 then
 			return "spitter"
-		elseif roll < 0.50 then
+		elseif roll < 0.42 then
 			return "bloater"
+		elseif roll < 0.48 then
+			return "juggernaut"
+		elseif roll < 0.53 then
+			return "hivemother"
 		end
 		return "normal"
 	end
-	if roll < 0.12 then
+	if roll < 0.10 then
 		return "sprinter"
-	elseif roll < 0.24 then
+	elseif roll < 0.19 then
 		return "spitter"
-	elseif roll < 0.34 then
+	elseif roll < 0.27 then
 		return "bloater"
-	elseif roll < 0.40 then
+	elseif roll < 0.32 then
 		return "stalker"
+	elseif roll < 0.36 then
+		return "juggernaut"
+	elseif roll < 0.40 then
+		return "hivemother"
 	end
 	return "normal"
 end
@@ -3703,7 +3844,14 @@ local function spawnAmbientZombie()
 	if State.hospitalCenter then
 		local flat = Vector3.new(point.X - State.hospitalCenter.X, 0, point.Z - State.hospitalCenter.Z)
 		if flat.Magnitude < 110 and math.random() < 0.6 then
-			variant = math.random() < 0.45 and "brute" or "runner"
+			local mutantRoll = math.random()
+			if mutantRoll < 0.12 then
+				variant = "juggernaut"
+			elseif mutantRoll < 0.22 then
+				variant = "hivemother"
+			else
+				variant = math.random() < 0.45 and "brute" or "runner"
+			end
 		else
 			variant = randomCommonVariant(State.phase == "night")
 		end
@@ -10984,6 +11132,48 @@ RunService.Heartbeat:Connect(function(delta)
 			zombie.lastSpit = now
 			zombie.attackAt = now
 			firePoisonBall(zombie, targetPlayer)
+		end
+
+		if zombie.variant == "hivemother" and targetPlayer and targetDistance
+			and targetDistance < 50 and now >= (zombie.nextSummon or 0) then
+			zombie.nextSummon = now + CONFIG.hiveMotherSummonCooldown
+			zombie.attackAt = now
+			local brood = zombie.brood
+			if not brood then
+				brood = {}
+				zombie.brood = brood
+			end
+			for broodIndex = #brood, 1, -1 do
+				local minion = brood[broodIndex]
+				if not minion or minion.dead then
+					table.remove(brood, broodIndex)
+				end
+			end
+			local room = CONFIG.hiveMotherBroodCap - #brood
+			if room > 0 and countAliveZombies() < CONFIG.hordeSafetyLimit then
+				popEffect(position)
+				SFX.zombieGrowl(position)
+				local spawnCount = math.min(CONFIG.hiveMotherBroodCount, room)
+				for spawnIndex = 1, spawnCount do
+					local angle = (spawnIndex / spawnCount) * math.pi * 2 + math.random() * 0.9
+					local spawnPos = position + Vector3.new(math.cos(angle) * 3.2, 0, math.sin(angle) * 3.2)
+					if zombie.kind == "interior" and zombie.building then
+						local b = zombie.building
+						spawnPos = Vector3.new(
+							math.clamp(spawnPos.X, b.innerMinX + 1.2, b.innerMaxX - 1.2),
+							0,
+							math.clamp(spawnPos.Z, b.innerMinZ + 1.2, b.innerMaxZ - 1.2)
+						)
+					elseif insideBuilding(spawnPos) then
+						spawnPos = Vector3.new(position.X, 0, position.Z)
+					end
+					local minionVariant = spawnIndex % 2 == 0 and "runner" or "crawler"
+					local minion = spawnZombieAt(spawnPos, zombie.kind, zombie.building, minionVariant)
+					if minion then
+						table.insert(brood, minion)
+					end
+				end
+			end
 		end
 
 		if zombie.variant == "doctor" then
