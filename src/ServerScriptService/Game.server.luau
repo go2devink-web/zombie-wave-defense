@@ -1037,6 +1037,7 @@ local State = {
 	phaseEndsAt = 0,
 	atmosphere = nil,
 	colorCorrection = nil,
+	clouds = nil,
 	bloodMoon = false,
 	supplyDrop = nil,
 	nextSupplyAt = nil,
@@ -9101,30 +9102,52 @@ local function buildWorld()
 		end
 	end
 
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 3
-	Lighting.Ambient = Color3.fromRGB(110, 120, 140)
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 150, 170)
-	Lighting.FogColor = Color3.fromRGB(170, 190, 210)
-	Lighting.FogStart = 200
-	Lighting.FogEnd = 1000
+	-- Overcast, sunless grey wasteland day: dim diffuse light, heavy grey fog,
+	-- a thick cloud deck and no sun / moon / stars in the sky.
+	Lighting.ClockTime = 13
+	Lighting.Brightness = 1.6
+	Lighting.Ambient = Color3.fromRGB(100, 102, 104)
+	Lighting.OutdoorAmbient = Color3.fromRGB(124, 126, 128)
+	Lighting.FogColor = Color3.fromRGB(150, 152, 150)
+	Lighting.FogStart = 70
+	Lighting.FogEnd = 560
 	Lighting.GlobalShadows = true
 
+	pcall(function()
+		local sky = Instance.new("Sky")
+		sky.Name = "WastelandSky"
+		sky.CelestialBodiesShown = false
+		sky.StarCount = 0
+		sky.Parent = Lighting
+	end)
+
+	pcall(function()
+		local clouds = Instance.new("Clouds")
+		clouds.Name = "WastelandClouds"
+		clouds.Cover = 1
+		clouds.Density = 0.95
+		clouds.Color = Color3.fromRGB(104, 108, 112)
+		clouds.Speed = 2
+		clouds.Enabled = true
+		clouds.Parent = workspace.Terrain
+		State.clouds = clouds
+	end)
+
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.28
+	atmosphere.Density = 0.5
 	atmosphere.Offset = 0.2
-	atmosphere.Color = Color3.fromRGB(70, 80, 100)
-	atmosphere.Decay = Color3.fromRGB(30, 36, 52)
-	atmosphere.Glare = 0.15
-	atmosphere.Haze = 1.4
+	atmosphere.Color = Color3.fromRGB(126, 130, 130)
+	atmosphere.Decay = Color3.fromRGB(62, 66, 66)
+	atmosphere.Glare = 0.05
+	atmosphere.Haze = 2.8
 	atmosphere.Parent = Lighting
 	State.atmosphere = atmosphere
 
 	local colorCorrection = Instance.new("ColorCorrectionEffect")
 	colorCorrection.Name = "BloodMoonTint"
-	colorCorrection.TintColor = Color3.fromRGB(255, 255, 255)
-	colorCorrection.Saturation = 0
-	colorCorrection.Contrast = 0
+	colorCorrection.TintColor = Color3.fromRGB(236, 236, 236)
+	colorCorrection.Saturation = -0.22
+	colorCorrection.Contrast = 0.04
 	colorCorrection.Parent = Lighting
 	State.colorCorrection = colorCorrection
 
@@ -11330,13 +11353,13 @@ local DAY_LENGTH = 300
 local NIGHT_LENGTH = 360
 
 local DAY_LIGHTING = {
-	ClockTime = 14,
-	Brightness = 3,
-	Ambient = Color3.fromRGB(110, 120, 140),
-	OutdoorAmbient = Color3.fromRGB(140, 150, 170),
-	FogColor = Color3.fromRGB(170, 190, 210),
-	FogStart = 200,
-	FogEnd = 1000,
+	ClockTime = 13,
+	Brightness = 1.6,
+	Ambient = Color3.fromRGB(100, 102, 104),
+	OutdoorAmbient = Color3.fromRGB(124, 126, 128),
+	FogColor = Color3.fromRGB(150, 152, 150),
+	FogStart = 70,
+	FogEnd = 560,
 }
 
 local NIGHT_LIGHTING = {
@@ -11360,7 +11383,7 @@ local BLOOD_NIGHT_LIGHTING = {
 }
 
 local MECH_FOG_BY_PHASE = {
-	day = { FogStart = 8, FogEnd = 118, FogColor = Color3.fromRGB(150, 158, 170) },
+	day = { FogStart = 8, FogEnd = 118, FogColor = Color3.fromRGB(136, 140, 140) },
 	night = { FogStart = 8, FogEnd = 105, FogColor = Color3.fromRGB(20, 24, 34) },
 	blood = { FogStart = 8, FogEnd = 110, FogColor = Color3.fromRGB(54, 14, 16) },
 }
@@ -11372,17 +11395,33 @@ local function tweenLighting(settings, isNight, isBlood, mechFog, duration)
 	end
 	if State.atmosphere then
 		TweenService:Create(State.atmosphere, info, {
-			Density = mechFog and 0.58 or (isNight and 0.45 or 0.28),
-			Haze = mechFog and 3.4 or (isNight and 2.2 or 1.4),
-			Color = isBlood and Color3.fromRGB(120, 32, 32) or Color3.fromRGB(70, 80, 100),
-			Decay = isBlood and Color3.fromRGB(60, 14, 16) or Color3.fromRGB(30, 36, 52),
+			Density = mechFog and 0.58 or (isNight and 0.45 or 0.5),
+			Haze = mechFog and 3.4 or (isNight and 2.2 or 2.8),
+			Glare = isNight and 0.15 or 0.05,
+			Color = isBlood and Color3.fromRGB(120, 32, 32) or (isNight and Color3.fromRGB(70, 80, 100) or Color3.fromRGB(126, 130, 130)),
+			Decay = isBlood and Color3.fromRGB(60, 14, 16) or (isNight and Color3.fromRGB(30, 36, 52) or Color3.fromRGB(62, 66, 66)),
+		}):Play()
+	end
+	if State.clouds then
+		local cloudColor
+		if isBlood then
+			cloudColor = Color3.fromRGB(72, 20, 22)
+		elseif isNight then
+			cloudColor = Color3.fromRGB(12, 14, 20)
+		else
+			cloudColor = Color3.fromRGB(104, 108, 112)
+		end
+		TweenService:Create(State.clouds, info, {
+			Color = cloudColor,
+			Cover = 1,
+			Density = 0.95,
 		}):Play()
 	end
 	if State.colorCorrection then
 		TweenService:Create(State.colorCorrection, info, {
-			TintColor = isBlood and Color3.fromRGB(255, 118, 108) or Color3.fromRGB(255, 255, 255),
-			Saturation = isBlood and 0.18 or 0,
-			Contrast = isBlood and 0.1 or 0,
+			TintColor = isBlood and Color3.fromRGB(255, 118, 108) or (isNight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(236, 236, 236)),
+			Saturation = isBlood and 0.18 or (isNight and 0 or -0.22),
+			Contrast = isBlood and 0.1 or (isNight and 0 or 0.04),
 		}):Play()
 	end
 end
