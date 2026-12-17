@@ -15,6 +15,10 @@ local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 
+-- Phones and tablets get big on-screen FIRE / SWAP buttons instead of
+-- tapping anywhere on the screen (which would fight with the camera).
+local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
 -- Camera: first person everywhere, except the death lobby where the server
 -- sets LobbyThirdPerson and the camera pulls back to classic third person.
 local LOBBY_MIN_ZOOM = 8
@@ -111,7 +115,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch then
+		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
 		holding = true
 		tryFire()
 	end
@@ -119,7 +123,7 @@ end)
 
 UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch then
+		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
 		holding = false
 	end
 end)
@@ -155,3 +159,87 @@ end)
 teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
+
+-- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns.
+local function makeRoundButton(gui, name, text, size, position, color)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Text = text
+	button.AutoButtonColor = false
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Position = position
+	button.Size = size
+	button.BackgroundColor3 = color
+	button.BackgroundTransparency = 0.28
+	button.BorderSizePixel = 0
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	button.TextStrokeTransparency = 0.35
+	button.Font = Enum.Font.GothamBlack
+	button.TextScaled = true
+	button.Active = true
+	button.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = button
+
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 24
+	limit.Parent = button
+
+	return button
+end
+
+if isTouchDevice then
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "MobileControls"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 20
+	gui.Parent = playerGui
+
+	local fireButton = makeRoundButton(
+		gui,
+		"FireButton",
+		"FIRE",
+		UDim2.fromOffset(132, 132),
+		UDim2.new(1, -34, 1, -58),
+		Color3.fromRGB(210, 60, 50)
+	)
+	local swapButton = makeRoundButton(
+		gui,
+		"SwapButton",
+		"SWAP",
+		UDim2.fromOffset(92, 92),
+		UDim2.new(1, -54, 1, -206),
+		Color3.fromRGB(60, 90, 140)
+	)
+
+	local function releaseFire()
+		holding = false
+		fireButton.BackgroundTransparency = 0.28
+	end
+
+	fireButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			holding = true
+			fireButton.BackgroundTransparency = 0.08
+			tryFire()
+		end
+	end)
+	fireButton.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			releaseFire()
+		end
+	end)
+	fireButton.MouseLeave:Connect(releaseFire)
+	swapButton.Activated:Connect(function()
+		swapEvent:FireServer()
+	end)
+
+	local hint = hud:FindFirstChild("Hint")
+	if hint then
+		hint.Text = "HOLD FIRE TO SHOOT  -  TAP SWAP TO CHANGE GUN"
+	end
+end
