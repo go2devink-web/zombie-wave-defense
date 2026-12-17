@@ -1268,3 +1268,80 @@ Added two live top-5 leaderboards and a native survival stat.
 
 - Playtest the new landmarks for horde size and loot balance.
 - Sewers, ambient music packs and any balance tweaks from playtesting.
+
+## 2026-12-17 — Run resume, death resets to pistol, timer bar, TIME SURVIVED board (v34)
+
+Changed the run rules to match how the game should feel: leaving is safe,
+dying is not.
+
+### Dying ends the run (pistol only)
+
+- `onCharacterAdded()`'s `humanoid.Died` handler now resets
+  `State.loadout[player] = { "pistol" }` and `State.weapon[player] =
+  "pistol"`, then saves immediately. Returning from the lobby starts a
+  new run with only the pistol; coins, skins, boss kills and permanent
+  upgrades are untouched.
+- `returnToTown()` re-equips `State.weapon[player] or "pistol"` after
+  healing so the new run always holds the pistol.
+
+### Leave-and-rejoin resumes the exact run
+
+- New `State.resume = {}` table holds a pending resume per player.
+- `savePlayer()` captures `resume = { x, y, z, hp, maxHp, survived }`
+  from the live character only when the player is alive in town/bunker
+  (not in the lobby, not dead). Captured on every 60s autosave, on
+  leaving, on boss kills, and cleared on death (dead character -> no
+  resume, loadout pistol saved).
+- `loadPlayer()` validates the saved resume (bounds, hp > 0, maxHp >=
+  100) and stores it in `State.resume[player]`.
+- `State.applyResume(player)` (a table function, not a top-level local,
+  to stay under Luau's 200-local main-chunk limit) teleports the
+  character back to the saved position, sets MaxHealth and the exact
+  saved HP, rewinds `State.survivalStart[player]` so TIME SURVIVED
+  continues from where it stopped, gives a 1.5s ForceField and shows
+  "RUN RESUMED - m:ss SURVIVED". It is called from `onCharacterAdded()`
+  and from `loadPlayer()` (idempotent: consumes the pending resume once;
+  skipped/dropped for lobby respawns).
+- `State.resume[player]` is cleaned up in `PlayerRemoving`.
+
+### Top-middle TIME SURVIVED timer bar
+
+- `makeHUD()` adds `SurvivalTimerBar` (AnchorPoint 0.5,0; position
+  0.5,0.152; size 0.34 x 0.036) above the existing Mech bar (moved from
+  0.158 to 0.2): dark rounded pill, gold stroke, gold `Fill` frame, and
+  centred `TIME SURVIVED  m:ss` label (UITextSizeConstraint max 16).
+- `updateHUD()` hides the bar in the lobby, otherwise shows it, sweeps
+  the fill once per minute (`(seconds % 60) / 60`) and sets the label.
+  The info line under the day/night timer is now just `ZOMBIES: N`.
+
+### TIME SURVIVED leaderboard (4th board)
+
+- Leaderboard frame grew to 0.66 height with four panels (height
+  0.238, tops 0 / 0.254 / 0.508 / 0.762): MOST COINS, LONGEST SURVIVAL,
+  **TIME SURVIVED** (sky-blue header, current live streak per player),
+  BOSS KILLS.
+- `updateLeaderboards()` adds a `survived` value per entry, sorts a new
+  `survivedSorted` list (ties: coins), renders `m:ss` lines, and writes
+  `hud.survivedBoard`.
+
+### Docs
+
+- README updated: intro, lobby death rule, gun slots, HUD timer line,
+  Saved progress rewrite (live-run resume + dying ends the run), four
+  leaderboards, tips 20 and 37-38, tuning save bullet, roadmap, known
+  limits (server-random layout note).
+
+**Verification**
+
+- Server + client compile cleanly with `luau-compile`; place rebuilt
+  (416.3 KB) and XML validated by the build script.
+- Not playtested in Studio. Worth checking: die -> lobby -> RETURN TO
+  TOWN shows only the pistol; leave alive -> rejoin -> same spot, same
+  HP and timer continuing; leaving in the lobby/dead does not resume;
+  timer bar position (and its spacing above the Mech bar when the
+  Zombie Mech spawns); four leaderboard panels fit on small screens.
+
+**Next**
+
+- Playtest the death/resume flow end to end.
+- Sewers, ambient music packs and balance tweaks from playtesting.

@@ -2,7 +2,7 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **carried guns, selected gun and boss kills now save between sessions**, and phones get on-screen **FIRE / SWAP** buttons. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **live run** — where you are, your HP, your guns and your survival timer — **resumes when you leave and rejoin**, dying starts a fresh run with **only the pistol**, **boss kills save forever**, and phones get on-screen **FIRE / SWAP** buttons. Team up with a friend: the leader's server becomes the team's server.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
@@ -247,7 +247,7 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 - **Every kill queues one replacement 10 seconds later**, no matter what the target is.
 - **If you die, your streak resets.** If nobody else is still alive, the target drops back to the starting size and excess ambient zombies are cleared.
 - In co-op the horde follows the **longest streak among players still in town**, so one death doesn't reset the whole server.
-- The HUD shows your own `SURVIVED m:ss` timer and the live zombie count.
+- The HUD shows your own **TIME SURVIVED** timer bar at the top-centre (the gold bar fills once per minute, with `TIME SURVIVED m:ss` over it) and the live zombie count just above it.
 - There is no gameplay cap; a **350 technical safety ceiling** exists only to protect the server in marathon sessions.
 
 ## Bosses (kill milestones)
@@ -355,7 +355,7 @@ Bosses are no longer just big HP bars — each one has telegraphed moves it star
 
 ## Death lobby: permanent upgrades, skins and return
 
-When you die, you respawn in a floating **lobby** after 4 seconds instead of at the fort. **Coins are kept.**
+When you die, you respawn in a floating **lobby** after 4 seconds instead of at the fort. **Coins, skins and permanent upgrades are kept — but your run ends:** every carried gun except the **pistol** is lost and your survival timer resets. Clicking **RETURN TO TOWN** starts a new run with only the pistol.
 
 - **Camera:** the lobby is **third person** — the camera pulls back 8–12 studs so you can see your character. Returning to town switches back to locked first person.
 - **HUD:** shows `IN THE LOBBY - SPIN OR RETURN` while you're there.
@@ -488,6 +488,7 @@ No gun is sold at the fort — the town is the only place to get guns.
 ## Gun slots
 
 - You start with a **Pistol** and **2 gun slots**; the lobby can permanently raise that to **5**.
+- Guns last for the current run: **dying resets you to the pistol** for the next run; leaving and rejoining while alive keeps them.
 - Better order: **Pistol → SMG → Viper SMG → Magnum → Shotgun → Battle Rifle → Assault Carbine → Auto Shotgun → Flamethrower → Frost Cannon → Crossbow → Sniper → LMG → Minigun → Tesla Rifle → Railgun → Plasma Rifle → Grenade Launcher → RPG → Rocket Pod → Doomsday Launcher**.
 - With a free slot, the new gun is kept and the best carried gun auto-equips.
 - When every slot is full, the **worst gun among your carried guns plus the new one is dropped on the floor** — unless the new gun is the worst, in which case the new one drops.
@@ -547,32 +548,37 @@ Saved with Roblox DataStore:
 
 - **Coins balance**
 - **Best survival time**
-- **Carried guns (your whole loadout) + the gun you have selected** — guns you find stay with you between sessions
+- **Live run resume** — while you are alive in town or the bunker, your **position, HP (and max HP)** and how long your survival streak has lasted are saved. Leave the game and rejoin: you respawn where you were with the same HP, and the **TIME SURVIVED** timer picks up from where it stopped (with a short 1.5s forcefield so you can get your bearings).
+- **Carried guns + the gun you have selected** — saved with the live run, so rejoining mid-run brings your guns back too
 - **Boss kills per boss** (Abomination, Sprint Reaper, Mutant Colossus, The Doctor, Zombie Mech) — shown on the **BOSS KILLS** board
 - **Owned skins + your selected skin** (includes the exclusive MECH CORE from the Zombie Mech)
 - **Flashlight**
 - **Permanent speed, health and gun-slot levels**
 - **Team link (leader, member and team code)**
 
-Not saved (session-only): damage/fire/health upgrades, fort wire and turrets, and this life's survival streak.
+**Dying ends the run.** When you die you go to the lobby with only the **pistol** — every other gun you were carrying is gone, and your survival streak resets. Clicking **RETURN TO TOWN** starts a new run with just the pistol. Coins, skins, boss kills and permanent upgrades are kept. Leaving the game while alive does *not* end the run; rejoining resumes it.
 
-- Autosaves every 60 seconds, when you leave, and **immediately after every boss kill**.
-- Your first session has 100 coins and the pistol; returning players get their saved coins, guns and boss kills back as soon as their save loads.
+Not saved (session-only): in-run upgrades (damage/fire/health levels) and fort wire/turrets.
+
+- Autosaves every 60 seconds, when you leave, **immediately when you die**, and **immediately after every boss kill**.
+- Your first session has 100 coins and the pistol; returning players get their saved coins, skins, boss kills and permanent upgrades back as soon as their save loads.
 - Saved guns are checked against your gun-slot limit on load: if a save holds more guns than your slots allow, the lowest-rank ones are dropped.
-- Old saves without guns or boss kills simply start those two from scratch (pistol, 0 boss kills) — nothing else is lost.
+- A saved resume outside the map or in the lobby is ignored — you spawn normally at the fort.
+- Old saves without guns, boss kills or a resume simply start those from scratch (pistol, 0 boss kills, spawn at the fort) — nothing else is lost.
 - In Studio you must enable **Game Settings → Security → Enable Studio Access to API Services**, or saving is skipped. The game still runs normally without it.
 
 ## Leaderboards
 
-Three live top-5 boards sit on the left side of the screen:
+Four live top-5 boards sit on the left side of the screen:
 
 | Board | Ranks players by |
 |---|---|
 | **MOST COINS** | current coin balance |
-| **LONGEST SURVIVAL** | best uninterrupted survival streak this session |
+| **LONGEST SURVIVAL** | best uninterrupted survival streak (saved as your Best Survival) |
+| **TIME SURVIVED** | the survival timer of the run you are on right now (0:00 in the lobby) |
 | **BOSS KILLS** | total bosses slain (saved across sessions) |
 
-- All three refresh every second.
+- All four refresh every second.
 - The normal Roblox player list also shows a **Best Survival** column next to Coins.
 - Best survival is your longest streak, so dying doesn't erase it — only being overtaken does.
 - Leaderboards show players currently in the server. Loaded coins and best survival appear for those players; offline players aren't listed.
@@ -598,7 +604,7 @@ Three live top-5 boards sit on the left side of the screen:
 17. **Upgrade wire and turrets** with the coins you don't spend on permanent upgrades.
 18. **Repair the fort** if a wandering horde chews through it.
 19. **Save 500 coins for a lobby skin spin.** A new skin applies to every gun you use afterwards.
-20. **Death sends you to the lobby**, but you keep your coins — buy an upgrade, spin, or click RETURN TO TOWN.
+20. **Death sends you to the lobby**, but you keep your coins, skins and permanent upgrades. Your run's guns are lost — clicking RETURN TO TOWN starts a fresh run with only the pistol.
 21. **Team up.** The player who sends the request is the leader; the member follows them into their server automatically.
 22. **Take the BUNKER ELEVATOR inside Mercy Hospital.** It drops you into B7 Research Bunker to fight **The Doctor** — bring a Minigun, Shotgun or Railgun.
 23. **When The Doctor blinds you, keep moving.** The white flash lasts ~2.8 seconds and covers the HUD — back away from where he was and keep firing until it fades.
@@ -615,6 +621,8 @@ Three live top-5 boards sit on the left side of the screen:
 34. **Kill Hive Mothers first.** Every 9 seconds she births 2 brood zombies (crawlers and runners, up to 4 alive), and on death she always bursts into 2 crawlers. Drop her from range before the room fills up.
 35. **The two fixed corners are the best loot runs.** The **Infected High School** (north-west) is the food jackpot — 3 burgers, 3 sodas, 2 canned food, 2 medkits, a flashlight and 95 coins — while **Police HQ** (south-east) has four free gun racks (Viper, Carbine, Auto Shotgun and LMG), medkits, a flashlight and 130 coins. Both are packed with zombies (16 and 14 at full size).
 36. **On a phone or tablet, use the FIRE and SWAP buttons.** Drag the screen to look around, hold **FIRE** to shoot, tap **SWAP** to change guns — tapping elsewhere no longer shoots by accident.
+37. **Leaving is safe — dying is not.** If you leave while alive (even mid-fight), rejoin and you respawn where you stood with the same HP and the survival timer continuing. If you die, the run ends: the next run starts with only the pistol.
+38. **Watch the TIME SURVIVED bar.** The gold bar at the top-centre is your current run timer (it fills once per minute), and the **TIME SURVIVED** board ranks who has stayed alive the longest right now.
 
 ## Tuning the game
 
@@ -630,7 +638,7 @@ Content and numbers live at the top of
 - `buildWorld()` — roads, fixed landmarks, the hospital, random placement rules, random nature and loot. The two new fixed landmarks are local helpers inside it: `placeSchool()` (north-west, `-245, 240`) and `placePoliceHQ()` (south-east, `245, -235`).
 - `buildBuilding()` — wall/floor material styles, foundation, door frames, windows, shutters, porch lamps, roofs and chimneys.
 - `spawnZombieAt()` — normal/brute/runner/bloater/stalker/juggernaut/hive-mother stats and coin values, plus per-variant fields like `armor` (Juggernaut) and `brood` / `nextSummon` (Hive Mother). The Hive Mother's brood loop lives in the zombie heartbeat section, and the Juggernaut's 55% damage multiplier is applied in `damageZombie()`.
-- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `loadout`, `weapon`, `bossKills` and teamCode. `bossKills` is incremented in `killZombie()`; `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / BOSS KILLS boards.
+- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `loadout`, `weapon`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS boards; `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.
 - `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops (includes `doctor`).
 - `BUNKER` — bunker bounds, Doctor spawn point, respawn delay, blind/summon timings and max minions.
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
@@ -684,6 +692,9 @@ rojo serve
 - [x] More mutants: Armored Juggernaut (55% damage taken, hits walls harder) and Hive Mother (births a brood every 9s, bursts into crawlers)
 - [x] More town: Infected High School (north-west food jackpot) and Police HQ (south-east armory)
 - [x] Mobile controls: on-screen FIRE (hold) and SWAP (tap) buttons on phones/tablets
+- [x] Live-run resume: leaving mid-run saves position, HP and survival time; rejoining puts you back there with the same HP and timer
+- [x] Dying starts a fresh run with only the pistol (coins, skins, boss kills and permanent upgrades stay)
+- [x] Top-middle TIME SURVIVED timer bar and a TIME SURVIVED leaderboard (current run)
 - [ ] Custom audio packs and ambient background tracks
 - [ ] Sewers (the last of the "more town" ideas)
 - [ ] Custom uploaded textures and meshes (currently built-in materials + parts)
@@ -691,7 +702,8 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins, carried guns + selected gun, boss kills, flashlight, and permanent speed/health/gun-slot levels. Session-only: in-run upgrades, fort defenses and the current survival streak.
+- Saved: coins, best survival, owned skins, boss kills, flashlight, permanent speed/health/gun-slot levels, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol. Session-only: in-run damage/fire/health upgrades and fort defenses.
+- The random part of the town is rebuilt every server, so resuming a run in a random building drops you on that spot in the new layout; fixed landmarks, the fort and the bunker are always in the same place.
 - Touch buttons appear on phones/tablets (detected when the client starts). If a Bluetooth keyboard is connected at join they stay hidden and the old tap-to-shoot input is used instead.
 - DataStore saving needs API access; in Studio enable Game Settings → Security → Enable Studio Access to API Services.
 - Team follow across servers needs the **published game** (Roblox teleport). Studio can form teams but cannot move players between servers.
