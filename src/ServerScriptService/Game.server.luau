@@ -30,6 +30,11 @@ math.randomseed(os.time())
 local CONFIG = {
 	startingCoins = 100,
 	coinsPerKill = 10,
+	sprintMultiplier = 1.35,
+
+	permDamageCost = 700,
+	permDamagePerLevel = 0.10,
+	maxPermDamage = 5,
 
 	hordeSafetyLimit = 350,
 	ambientStart = 8,
@@ -985,7 +990,9 @@ local State = {
 	permSpeed = {},
 	permHealth = {},
 	permSlots = {},
+	permDamage = {},
 	maxSlots = {},
+	sprinting = {},
 	phase = "day",
 	dayNumber = 1,
 	phaseEndsAt = 0,
@@ -1569,7 +1576,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "Q SWAP GUN  -  HOLD CLICK / TAP TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  Q SWAP GUN  -  HOLD CLICK TO FIRE"
 
 	local board = Instance.new("Frame")
 	board.Name = "Leaderboards"
@@ -3538,6 +3545,9 @@ local function damageZombie(zombie, amount, player)
 	if zombie.bossBar then
 		updateBossBar(zombie)
 	end
+	if zombie.specialFill then
+		zombie.specialFill.Size = UDim2.fromScale(math.clamp(zombie.hp / zombie.maxHP, 0, 1), 1)
+	end
 	if zombie.hp <= 0 then
 		-- The Mech's boss reward goes to whoever dealt the most damage to it,
 		-- even if somebody else landed the final hit.
@@ -3679,6 +3689,7 @@ spawnZombieAt = function(position, kind, building, variant)
 		animScale = 0.8
 	end
 	model.Parent = workspace
+	model:SetAttribute("Zombie", true)
 	model:PivotTo(CFrame.new(position.X, baseY, position.Z))
 
 	local zombie = {
@@ -3728,6 +3739,58 @@ spawnZombieAt = function(position, kind, building, variant)
 	State.zombieByModel[model] = zombie
 	if bossInfo and variant ~= "mech" then
 		attachBossBar(zombie)
+	end
+	if (variant == "juggernaut" or variant == "hivemother") and torso then
+		-- Small overhead health bar so the two special mutants are easy to read.
+		local barColor = variant == "juggernaut" and Color3.fromRGB(150, 180, 235) or Color3.fromRGB(140, 232, 110)
+		local barName = variant == "juggernaut" and "ARMORED JUGGERNAUT" or "HIVE MOTHER"
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "SpecialHealthBar"
+		gui.Size = UDim2.fromOffset(136, 34)
+		gui.StudsOffset = variant == "juggernaut" and Vector3.new(0, 3.75, 0) or Vector3.new(0, 3.25, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 80
+		gui.Adornee = torso
+		gui.Parent = torso
+
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Size = UDim2.new(1, 0, 0.42, 0)
+		nameLabel.Position = UDim2.fromScale(0, 0)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Font = Enum.Font.GothamBlack
+		nameLabel.TextScaled = true
+		nameLabel.TextColor3 = barColor
+		nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		nameLabel.TextStrokeTransparency = 0.25
+		nameLabel.Text = barName
+		nameLabel.Parent = gui
+		local nameLimit = Instance.new("UITextSizeConstraint")
+		nameLimit.MaxTextSize = 13
+		nameLimit.Parent = nameLabel
+
+		local back = Instance.new("Frame")
+		back.Name = "HealthBack"
+		back.Size = UDim2.new(1, 0, 0.34, 0)
+		back.Position = UDim2.fromScale(0, 0.54)
+		back.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+		back.BackgroundTransparency = 0.2
+		back.BorderSizePixel = 0
+		back.Parent = gui
+		local backCorner = Instance.new("UICorner")
+		backCorner.CornerRadius = UDim.new(0, 4)
+		backCorner.Parent = back
+
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = barColor
+		fill.BorderSizePixel = 0
+		fill.Parent = back
+		local fillCorner = Instance.new("UICorner")
+		fillCorner.CornerRadius = UDim.new(0, 4)
+		fillCorner.Parent = fill
+
+		zombie.specialFill = fill
 	end
 	return zombie
 end
@@ -6410,7 +6473,9 @@ local function shoot(player, aimPoint)
 
 	State.shotCooldown[player] = now
 	local baseDirection = offset.Unit
-	local damageMultiplier = 1 + CONFIG.damagePerLevel * (State.damageLevel[player] or 0)
+	local damageMultiplier = 1
+		+ CONFIG.damagePerLevel * (State.damageLevel[player] or 0)
+		+ (State.permDamage[player] or 0) * CONFIG.permDamagePerLevel
 
 	SFX.gun(player, weapon)
 
@@ -8387,6 +8452,19 @@ end
 local function buildLobby()
 	local x, y, z = 0, 250, -700
 
+	local function buyPermDamage(clickPlayer)
+		local level = State.permDamage[clickPlayer] or 0
+		if level >= CONFIG.maxPermDamage then
+			notify(clickPlayer, "DAMAGE IS MAXED")
+			return
+		end
+		if tryCharge(clickPlayer, CONFIG.permDamageCost) then
+			State.permDamage[clickPlayer] = level + 1
+			notify(clickPlayer, "PERMANENT DAMAGE +" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "%  (LEVEL " .. (level + 1) .. ")")
+			SFX.atPlayer(clickPlayer, "levelUp")
+		end
+	end
+
 	newPart({
 		Name = "LobbyFloor",
 		Size = Vector3.new(72, 2, 72),
@@ -8478,6 +8556,11 @@ local function buildLobby()
 	slotPad.title.Text = "EXTRA GUN SLOT"
 	slotPad.price.Text = PERM_SLOT_COST .. " COINS"
 	slotPad.blurb.Text = "+1 carried gun - max " .. (2 + MAX_PERM_SLOTS) .. " slots"
+
+	local damagePad = makePad(Vector3.new(x + 24, y + 0.3, z + 26), Color3.fromRGB(255, 110, 90), buyPermDamage)
+	damagePad.title.Text = "PERMANENT DAMAGE"
+	damagePad.price.Text = CONFIG.permDamageCost .. " COINS"
+	damagePad.blurb.Text = "+" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "% gun damage - max " .. CONFIG.maxPermDamage .. " levels"
 
 	local display = Instance.new("Model")
 	display.Name = "SkinDisplay"
@@ -8899,6 +8982,21 @@ local function buildWorld()
 		}, workspace)
 	end
 	makeSign("FORT ZOMBIE", Vector3.new(0, 6.6, -35), 18)
+
+	-- How-to-play notice board beside the spawn path to the shop pads.
+	for _, x in ipairs({ 12, 28 }) do
+		newPart({
+			Name = "NoticePost",
+			Size = Vector3.new(0.4, 5, 0.4),
+			CFrame = CFrame.new(x, 2.5, -76),
+			Color = Color3.fromRGB(70, 52, 36),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	makeSign("HOW TO PLAY\nLOOT GUNS IN TOWN - Q SWAPS - SHIFT SPRINTS\nDIE = NEW RUN WITH ONLY THE PISTOL\nLEAVE ALIVE = YOUR RUN RESUMES WHEN YOU REJOIN", Vector3.new(20, 5.6, -76), 16)
+
 	for _, spec in ipairs({
 		{ position = Vector3.new(-22, 0, -54), size = Vector3.new(4, 4, 4) },
 		{ position = Vector3.new(24, 0, -57), size = Vector3.new(4, 4, 4) },
@@ -9736,7 +9834,8 @@ local function applyPermanentStats(player, humanoid)
 	local runHealth = (State.hpLevel[player] or 0) * 25
 	humanoid.MaxHealth = 100 + permanentHealth + runHealth
 	humanoid.Health = humanoid.MaxHealth
-	humanoid.WalkSpeed = 16 + (State.permSpeed[player] or 0) * 2
+	local baseSpeed = 16 + (State.permSpeed[player] or 0) * 2
+	humanoid.WalkSpeed = State.sprinting[player] and baseSpeed * CONFIG.sprintMultiplier or baseSpeed
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 end
 
@@ -9793,6 +9892,7 @@ local function onCharacterAdded(player, character)
 			-- Dying ends the run: the next run always starts with only the pistol.
 			State.loadout[player] = { "pistol" }
 			State.weapon[player] = "pistol"
+			State.sprinting[player] = nil
 			if State.lobbySpawn then
 				player.RespawnLocation = State.lobbySpawn
 			end
@@ -10441,6 +10541,7 @@ savePlayer = function(player)
 		permSpeed = State.permSpeed[player] or 0,
 		permHealth = State.permHealth[player] or 0,
 		permSlots = State.permSlots[player] or 0,
+		permDamage = State.permDamage[player] or 0,
 		loadout = loadout,
 		weapon = State.weapon[player] or "pistol",
 		bossKills = bossKills,
@@ -10516,6 +10617,9 @@ local function loadPlayer(player)
 		end
 		if type(data.permSlots) == "number" then
 			State.permSlots[player] = math.clamp(math.floor(data.permSlots), 0, MAX_PERM_SLOTS)
+		end
+		if type(data.permDamage) == "number" then
+			State.permDamage[player] = math.clamp(math.floor(data.permDamage), 0, CONFIG.maxPermDamage)
 		end
 		State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 
@@ -11073,6 +11177,26 @@ swapEvent.Name = "SwapGun"
 swapEvent.Parent = ReplicatedStorage
 swapEvent.OnServerEvent:Connect(cycleWeapon)
 
+-- Sprint remote: the client asks the server to speed up / slow down while
+-- Shift or the mobile RUN button is held. Run inside task.spawn so setting it
+-- up adds no new top-level locals (the main chunk is at Luau's 200-local cap).
+task.spawn(function(sprintEvent)
+	sprintEvent.Name = "Sprint"
+	sprintEvent.Parent = ReplicatedStorage
+	sprintEvent.OnServerEvent:Connect(function(player, wants)
+		if typeof(wants) ~= "boolean" then
+			return
+		end
+		State.sprinting[player] = wants or nil
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			local baseSpeed = 16 + (State.permSpeed[player] or 0) * 2
+			humanoid.WalkSpeed = wants and baseSpeed * CONFIG.sprintMultiplier or baseSpeed
+		end
+	end)
+end, Instance.new("RemoteEvent"))
+
 local teamEvent = Instance.new("RemoteEvent")
 teamEvent.Name = "TeamAction"
 teamEvent.Parent = ReplicatedStorage
@@ -11150,6 +11274,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.loading[player] = nil
 	State.bossKills[player] = nil
 	State.resume[player] = nil
+	State.sprinting[player] = nil
+	State.permDamage[player] = nil
 	State.permSpeed[player] = nil
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil

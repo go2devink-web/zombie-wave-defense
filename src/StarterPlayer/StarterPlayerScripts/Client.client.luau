@@ -14,8 +14,9 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
+local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
 
--- Phones and tablets get big on-screen FIRE / SWAP buttons instead of
+-- Phones and tablets get big on-screen FIRE / SWAP / RUN buttons instead of
 -- tapping anywhere on the screen (which would fight with the camera).
 local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
@@ -61,6 +62,15 @@ local MAX_RANGE = 400
 
 local holding = false
 local lastShot = 0
+
+local holdingSprint = false
+local function setSprint(wants)
+	if holdingSprint == wants then
+		return
+	end
+	holdingSprint = wants
+	sprintEvent:FireServer(wants)
+end
 
 local function toolEquipped()
 	local character = player.Character
@@ -110,6 +120,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+		setSprint(true)
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.Q then
 		swapEvent:FireServer()
 		return
@@ -122,6 +136,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+		setSprint(false)
+		return
+	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
 		holding = false
@@ -160,7 +178,7 @@ teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
 
--- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns.
+-- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN to sprint.
 local function makeRoundButton(gui, name, text, size, position, color)
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -215,6 +233,14 @@ if isTouchDevice then
 		UDim2.new(1, -54, 1, -206),
 		Color3.fromRGB(60, 90, 140)
 	)
+	local runButton = makeRoundButton(
+		gui,
+		"RunButton",
+		"RUN",
+		UDim2.fromOffset(96, 96),
+		UDim2.new(1, -188, 1, -58),
+		Color3.fromRGB(60, 150, 110)
+	)
 
 	local function releaseFire()
 		holding = false
@@ -238,8 +264,54 @@ if isTouchDevice then
 		swapEvent:FireServer()
 	end)
 
+	local function releaseRun()
+		setSprint(false)
+		runButton.BackgroundTransparency = 0.28
+	end
+
+	runButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			setSprint(true)
+			runButton.BackgroundTransparency = 0.08
+		end
+	end)
+	runButton.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			releaseRun()
+		end
+	end)
+	runButton.MouseLeave:Connect(releaseRun)
+
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE TO SHOOT  -  TAP SWAP TO CHANGE GUN"
+		hint.Text = "HOLD FIRE TO SHOOT  -  TAP SWAP  -  HOLD RUN TO SPRINT"
 	end
 end
+
+-- Crosshair turns red and slightly larger when aimed at a zombie.
+-- Zombie models carry the "Zombie" attribute set by the server.
+local crosshair = hud:WaitForChild("Crosshair")
+local function refreshCrosshair()
+	local camera = workspace.CurrentCamera
+	local character = player.Character
+	if not camera or not character then
+		return
+	end
+	local viewport = camera.ViewportSize
+	if viewport.X <= 0 or viewport.Y <= 0 then
+		return
+	end
+	local ray = camera:ScreenPointToRay(viewport.X * 0.5, viewport.Y * 0.5)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local result = workspace:Raycast(ray.Origin, ray.Direction * MAX_RANGE, params)
+	local onZombie = false
+	if result then
+		local model = result.Instance:FindFirstAncestorOfClass("Model")
+		onZombie = model ~= nil and model:GetAttribute("Zombie") == true
+	end
+	crosshair.BackgroundColor3 = onZombie and Color3.fromRGB(255, 84, 64) or Color3.fromRGB(255, 255, 255)
+	crosshair.Size = onZombie and UDim2.fromOffset(7, 7) or UDim2.fromOffset(5, 5)
+end
+RunService.RenderStepped:Connect(refreshCrosshair)
