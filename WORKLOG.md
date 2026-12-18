@@ -1774,3 +1774,89 @@ the Nightstalker black; sprinter the same size as the regular zombie but red.
 **Next**
 
 - Playtest v40 in Studio; tweak the yellow/red shades if needed.
+
+## 2026-12-18 - Neighbourhood layout, bigger clean buildings, bloodstains (v41)
+
+Feedback: make houses/buildings/hospital bigger everywhere; lay the town out
+like a neighbourhood with a road and houses instead of buildings scattered all
+over, less long and only two rows deep with good fighting space; make buildings
+clean and less pixelated; add a few bloodstains everywhere.
+
+- `MAP = { minX = -240, maxX = 240, minZ = -300, maxZ = 196 }` (480 x 496).
+  New street grid: **Main Street** (z 32..48), **Second Street** (z 132..148)
+  and **Fort Road** (x -10..10, from the fort gate to the north edge), with
+  flat light-grey sidewalks, dashed centre lines, 18 streetlights and 5 clean
+  parked cars. Sidewalk + park paths are flat `SmoothPlastic` strips
+  (`CanCollide = false`) so they never trip movement.
+- Three building rows, every door facing a street:
+  - **Row A** (south of Main Street, `doorNorth`, front wall z = 22) holds all
+    the big fixed landmarks: Warehouse (-202,1) 60x42 h15, Church (-142,-4)
+    40x52 h17 (graveyard moved south of it), Diner (-90,7) 44x30 h10, House A
+    (-41,9) 34x26 h10, School (46,4) 60x36 h13, Police HQ (115,4) 58x36 h13,
+    Gas Station (170,-6) 32x24 h10 (building set back to z=6 with a paved
+    forecourt, canopy at z=19 and pumps in front), House B (214,8) 36x28 h10.
+  - **Row B** (north of Main Street, facing south, front wall z = 58): fixed
+    House C (-115,71) 34x26 and Gun Shop (96,73) 42x30, plus 7 random slots.
+  - **Park** z 94..126: open fighting space with paved paths, trees/rocks and
+    the Military Checkpoint on the west side (-150,106; tent, 3 gun racks,
+    sandbags, ammo crates, medkit).
+  - **Row C** (north of Second Street, facing south, front wall z = 158):
+    8 random slots.
+- Random town: 15 random buildings now fill 15 lots (`slotDefs` in
+  `buildWorld`) sized to their intended building; every server runs 300 random
+  valid swaps (both buildings must fit both lots) then places each at its
+  slot's x and `front + depth/2`. Offline simulation over 3000 seeds: zero
+  overlaps / out-of-bounds and good variety (buildings move among 3-7 lots).
+- All buildings enlarged and interiors re-furnished to match:
+  - Fixed: Diner 44x30, House A 34x26, House B 36x28, House C 34x26, Gun Shop
+    42x30, Gas 32x24, Church 40x52, Warehouse 60x42, School 60x36, Police HQ
+    58x36.
+  - Random: Cabin 28x24, Two-Story 34x28, Trailer 32x16, Farmhouse 40x32,
+    Mansion 50x36, Grocery 42x30, Pharmacy 34x26, Hardware 42x30, Liquor
+    34x24, Clothing 36x26, Police Station 44x30, Hunting 38x30, Surplus
+    44x30, Black Market 32x24, Pawn 34x26.
+  - **Mercy Hospital** enlarged 64x44 -> **84x56, height 17** (desk moved to
+    z+10 so the elevator pad stays clear, 6 blood pools, bigger beds/operating
+    table, new cross/sign positions). Bunker/Doctor untouched.
+  - `furnishHouse` / `furnishShop` / `furnishGunShop` / `addUpstairs` rewritten
+    for the bigger rooms (wider tables at cz+3 / cz+d*0.16 / cz-3, racks
+    spaced across the back wall, ladder + upstairs platform at y 7).
+  - Door openings widened to **8 x 7.2 studs**; side windows now repeat along
+    the wall (`max(2, floor(depth / 13))`).
+- Clean look: `buildBuilding` defaults are now SmoothPlastic walls/floors/
+  roofs/trim, Concrete foundations, Glass windows, white frames, grey porch;
+  `addGableRoof`, `addAwning`, `addPorchColumns` (raised to 8.2/8.45 so they
+  clear the taller door), `addTrailerWheels`, `makeSign`, `makeTable`,
+  `makeStreetlight`, `makeCar`, `makeTree` (trunk + round crown), `makeBush`,
+  `makeRock`, `makeTombstone`, `makeTent`, gun racks and turrets switched to
+  clean smooth-plastic colours. Ground, roads, park and lake use flat
+  SmoothPlastic colours; no noisy plank/slate/corrugated/cobblestone/grass
+  textures remain in the environment. Every builder passes clean pastel wall
+  colours and dark roofs.
+- Bloodstains:
+  - `buildBuilding()` adds a deterministic blood pool + drop on the floor of
+    every building (y 0.32).
+  - `stain()` helper in `buildWorld()` adds ~45 flat dark-red pools + drops on
+    roads (y 0.16), sidewalks (y 0.12), park/yards (y 0.03), fort floor (y 0.10)
+    and the gas forecourt (y 0.14).
+  - Hospital keeps extra random blood pools (now 6).
+- Day fog end 720 -> 760 (same soft grey wasteland look, whole map visible).
+- Spawn points and nature blockers updated for the new layout; nature counts
+  30 trees / 16 bushes / 10 rocks.
+
+**Verification**
+
+- Server and client compile cleanly with `luau-compile`; `luau-analyze` shows
+  no accidental globals.
+- Offline layout simulation (`check_layout3.py`) over 3000 shuffled seeds:
+  0 building/building overlaps, 0 out-of-bounds, 0 road/fort/hospital/graveyard/
+  checkpoint/gas-forecourt conflicts.
+- Place rebuilt: `ZombieWaveDefense.rbxlx` (441.1 KB).
+- Not playtested in Studio. Worth checking: view from spawn up Fort Road, walk
+  through every row, interiors of the school/police HQ/gun shop/hospital,
+  random shuffles, bloodstains and overall brightness.
+
+**Next**
+
+- Playtest v41 in Studio and report anything that feels off (building spacing,
+  interiors, brightness, bloodstain density).

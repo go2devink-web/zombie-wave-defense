@@ -207,7 +207,7 @@ local CONFIG = {
 
 -- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
 -- landmark is in view from the fort. X runs west-east, Z runs south-north.
-local MAP = { minX = -215, maxX = 215, minZ = -300, maxZ = 170 }
+local MAP = { minX = -240, maxX = 240, minZ = -300, maxZ = 196 }
 
 ----------------------------------------------------------------
 -- CONTENT
@@ -6805,8 +6805,8 @@ local function makeSign(text, position, width, withText)
 		Name = "Sign",
 		Size = Vector3.new(width or 10, 3, 0.5),
 		CFrame = CFrame.new(position),
-		Color = Color3.fromRGB(44, 34, 26),
-		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(46, 50, 62),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
@@ -6841,8 +6841,8 @@ local function makeTable(cx, cz, width, depth, topY)
 		Name = "TableTop",
 		Size = Vector3.new(width, 0.25, depth),
 		CFrame = CFrame.new(cx, topY, cz),
-		Color = Color3.fromRGB(92, 64, 42),
-		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(196, 180, 158),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 	for _, corner in ipairs({
@@ -6852,8 +6852,8 @@ local function makeTable(cx, cz, width, depth, topY)
 			Name = "TableLeg",
 			Size = Vector3.new(0.25, topY, 0.25),
 			CFrame = CFrame.new(cx + corner.X * (width * 0.5 - 0.4), topY * 0.5, cz + corner.Y * (depth * 0.5 - 0.4)),
-			Color = Color3.fromRGB(74, 52, 36),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(132, 130, 126),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -6865,26 +6865,28 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	local thickness = 0.6
 	-- A Roblox avatar is about 5.3 studs tall, so the doorway has to be much
 	-- taller than a real door or the wall above it blocks the player's head.
-	local doorWidth = 7
-	local doorHeight = 7.0
+	local doorWidth = 8
+	local doorHeight = 7.2
 	local halfW = width * 0.5
 	local halfD = depth * 0.5
 	local zFront = cz - halfD
 
-	local wallMaterial = opts.wallMaterial or Enum.Material.WoodPlanks
-	local floorMaterial = opts.floorMaterial or Enum.Material.WoodPlanks
-	local floorColor = opts.floorColor or Color3.fromRGB(72, 56, 40)
-	local roofMaterial = opts.roofMaterial or Enum.Material.Slate
-	local trimColor = opts.trimColor or wallColor:Lerp(Color3.fromRGB(18, 18, 22), 0.42)
-	local trimMaterial = opts.trimMaterial or Enum.Material.Wood
-	local foundationColor = opts.foundationColor or Color3.fromRGB(92, 90, 88)
+	-- Clean, low-noise look: smooth plastic walls/trim, glass windows and a
+	-- concrete foundation instead of loud plank/metal/cobblestone textures.
+	local wallMaterial = opts.wallMaterial or Enum.Material.SmoothPlastic
+	local floorMaterial = opts.floorMaterial or Enum.Material.SmoothPlastic
+	local floorColor = opts.floorColor or Color3.fromRGB(150, 146, 138)
+	local roofMaterial = opts.roofMaterial or Enum.Material.SmoothPlastic
+	local trimColor = opts.trimColor or Color3.fromRGB(236, 234, 228)
+	local trimMaterial = opts.trimMaterial or Enum.Material.SmoothPlastic
+	local foundationColor = opts.foundationColor or Color3.fromRGB(132, 132, 136)
 	local foundationMaterial = opts.foundationMaterial or Enum.Material.Concrete
-	local windowColor = opts.windowColor or Color3.fromRGB(64, 92, 118)
-	local frameColor = opts.frameColor or trimColor
-	local frameMaterial = opts.frameMaterial or trimMaterial
-	local fasciaColor = opts.fasciaColor or roofColor:Lerp(Color3.fromRGB(240, 240, 240), 0.25)
+	local windowColor = opts.windowColor or Color3.fromRGB(128, 176, 206)
+	local frameColor = opts.frameColor or Color3.fromRGB(238, 238, 234)
+	local frameMaterial = opts.frameMaterial or Enum.Material.SmoothPlastic
+	local fasciaColor = opts.fasciaColor or Color3.fromRGB(234, 234, 230)
 	local shutterColor = opts.shutterColor or trimColor
-	local shutterMaterial = opts.shutterMaterial or trimMaterial
+	local shutterMaterial = opts.shutterMaterial or Enum.Material.SmoothPlastic
 
 	local function wall(size, position)
 		return newPart({
@@ -7056,8 +7058,8 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 				Name = "RoofUnit",
 				Size = Vector3.new(4.6, 2.2, 3.6),
 				CFrame = CFrame.new(cx + width * 0.22, height + 1.7, cz + depth * 0.16),
-				Color = Color3.fromRGB(98, 102, 110),
-				Material = Enum.Material.CorrodedMetal,
+				Color = Color3.fromRGB(150, 154, 162),
+				Material = Enum.Material.SmoothPlastic,
 				CanCollide = false,
 				CanQuery = false,
 			}, workspace)
@@ -7116,15 +7118,18 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	end
 
 	for _, side in ipairs({ -1, 1 }) do
-		for _, zOffset in ipairs({ -depth * 0.25, depth * 0.25 }) do
-			addWindowX(cx + side * (halfW + 0.3), 3.4, cz + zOffset, side)
+		local windowCount = math.max(2, math.floor(depth / 13))
+		for index = 1, windowCount do
+			local t = (index - 0.5) / windowCount
+			local z = cz - halfD * 0.72 + t * depth * 1.44
+			addWindowX(cx + side * (halfW + 0.3), 3.6, z, side)
 		end
 	end
 
 	local doorWallFaceZ = doorZ + outwardZ * 0.3
 	for _, side in ipairs({ -1, 1 }) do
 		local wx = cx + side * (doorWidth * 0.5 + segment * 0.5)
-		addWindowZ(doorWallFaceZ, 3.45, wx, outwardZ)
+		addWindowZ(doorWallFaceZ, 3.6, wx, outwardZ)
 	end
 
 	----------------------------------------------------------------
@@ -7134,8 +7139,8 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		Name = "Porch",
 		Size = Vector3.new(width, 0.25, 4),
 		CFrame = CFrame.new(cx, 0.12, porchZ),
-		Color = opts.porchColor or Color3.fromRGB(86, 66, 46),
-		Material = opts.porchMaterial or Enum.Material.WoodPlanks,
+		Color = opts.porchColor or Color3.fromRGB(168, 166, 162),
+		Material = opts.porchMaterial or Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 
@@ -7187,19 +7192,45 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 			Size = Vector3.new(1.9, chimneyHeight, 1.9),
 			CFrame = CFrame.new(chimneyX, chimneyHeight * 0.5, chimneyZ),
 			Color = chimneyColor,
-			Material = Enum.Material.Brick,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 		newPart({
 			Name = "ChimneyCap",
 			Size = Vector3.new(2.3, 0.35, 2.3),
 			CFrame = CFrame.new(chimneyX, chimneyHeight + 0.17, chimneyZ),
-			Color = Color3.fromRGB(72, 72, 76),
-			Material = Enum.Material.Slate,
+			Color = Color3.fromRGB(110, 112, 118),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
 	end
+
+	-- A bloodstain on the floor of every building, with a smaller drop beside it.
+	local bloodSeed = math.abs(math.sin(cx * 12.9898 + cz * 78.233 + width * 3.17))
+	local stainX = cx + (bloodSeed - 0.5) * width * 0.45
+	local stainZ = cz + (math.abs(math.sin(cx * 4.898 + cz * 7.233 + depth)) - 0.5) * depth * 0.35
+	local stainRot = bloodSeed * 6.28
+	newPart({
+		Name = "BloodPool",
+		Size = Vector3.new(2.8, 0.03, 1.7),
+		CFrame = CFrame.new(stainX, 0.32, stainZ) * CFrame.Angles(0, stainRot, 0),
+		Color = Color3.fromRGB(78, 12, 12),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	newPart({
+		Name = "BloodDrop",
+		Size = Vector3.new(1.1, 0.03, 0.8),
+		CFrame = CFrame.new(stainX + 1.8, 0.32, stainZ + 0.7) * CFrame.Angles(0, stainRot + 0.7, 0),
+		Color = Color3.fromRGB(92, 16, 16),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
 
 	table.insert(State.buildings, {
 		cx = cx,
@@ -7225,8 +7256,8 @@ local function makeStreetlight(x, z)
 		Name = "StreetlightPost",
 		Size = Vector3.new(0.5, 8, 0.5),
 		CFrame = CFrame.new(x, 4, z),
-		Color = Color3.fromRGB(46, 50, 58),
-		Material = Enum.Material.Metal,
+		Color = Color3.fromRGB(62, 66, 78),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
@@ -7240,7 +7271,7 @@ local function makeCar(x, z, angle, color)
 		Size = Vector3.new(7, 1.6, 3),
 		CFrame = base * CFrame.new(0, 1.2, 0),
 		Color = color,
-		Material = Enum.Material.CorrodedMetal,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 	newPart({
@@ -7260,32 +7291,30 @@ local function makeCar(x, z, angle, color)
 			Name = "CarWheel",
 			Size = Vector3.new(1.3, 1.3, 0.5),
 			CFrame = base * CFrame.new(offset),
-			Color = Color3.fromRGB(24, 24, 26),
-			Material = Enum.Material.Rubber,
+			Color = Color3.fromRGB(34, 34, 38),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 		}, workspace)
 	end
 end
 
 local function makeTree(x, z)
-	local height = math.random(10, 18)
+	local height = math.random(11, 17)
 	newPart({
-		Name = "DeadTree",
-		Size = Vector3.new(1.2, height, 1.2),
-		CFrame = CFrame.new(x, height * 0.5, z)
-			* CFrame.Angles(math.rad(math.random(-6, 6)), math.random() * math.pi, math.rad(math.random(-6, 6))),
-		Color = Color3.fromRGB(48, 38, 30),
-		Material = Enum.Material.Wood,
+		Name = "TreeTrunk",
+		Size = Vector3.new(1.4, height, 1.4),
+		CFrame = CFrame.new(x, height * 0.5, z),
+		Color = Color3.fromRGB(104, 82, 64),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 	newPart({
-		Name = "Branch",
-		Size = Vector3.new(0.5, 5, 0.5),
-		CFrame = CFrame.new(x + 1.2, height - 2.6, z)
-			* CFrame.Angles(0, 0, math.rad(math.random(20, 40))),
-		Color = Color3.fromRGB(48, 38, 30),
-		Material = Enum.Material.Wood,
+		Name = "TreeCrown",
+		Size = Vector3.new(7, 6, 7),
+		CFrame = CFrame.new(x, height + 1.5, z),
+		Color = Color3.fromRGB(74, 122, 78),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
@@ -7294,10 +7323,10 @@ end
 local function makeBush(x, z)
 	newPart({
 		Name = "Bush",
-		Size = Vector3.new(math.random(3, 5), math.random(1.5, 3), math.random(3, 5)),
-		CFrame = CFrame.new(x, 0.8, z),
-		Color = Color3.fromRGB(34, 62, 38),
-		Material = Enum.Material.Grass,
+		Size = Vector3.new(math.random(3, 5), math.random(1.8, 3), math.random(3, 5)),
+		CFrame = CFrame.new(x, 0.9, z),
+		Color = Color3.fromRGB(74, 122, 78),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
@@ -7306,10 +7335,10 @@ end
 local function makeRock(x, z)
 	newPart({
 		Name = "Rock",
-		Size = Vector3.new(math.random(3, 6), math.random(2, 4), math.random(3, 6)),
+		Size = Vector3.new(math.random(3, 5), math.random(2, 3.5), math.random(3, 5)),
 		CFrame = CFrame.new(x, 0.8, z),
-		Color = Color3.fromRGB(78, 80, 82),
-		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(126, 128, 134),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 end
@@ -7615,8 +7644,8 @@ local function makeGunRack(weaponId, position)
 		Name = "GunRack",
 		Size = Vector3.new(5.2, 2, 2),
 		CFrame = CFrame.new(position + Vector3.new(0, 1, 0)),
-		Color = Color3.fromRGB(64, 48, 36),
-		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(138, 140, 146),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 
@@ -7624,8 +7653,8 @@ local function makeGunRack(weaponId, position)
 		Name = "GunRackTop",
 		Size = Vector3.new(5.8, 0.25, 2.4),
 		CFrame = CFrame.new(position + Vector3.new(0, 2.05, 0)),
-		Color = Color3.fromRGB(82, 62, 44),
-		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(164, 166, 172),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 
@@ -7682,9 +7711,9 @@ local function makeTombstone(x, z, angle)
 	newPart({
 		Name = "Tombstone",
 		Size = Vector3.new(2, 2.8, 0.4),
-		CFrame = CFrame.new(x, 1.4, z) * CFrame.Angles(0, math.rad(angle), math.rad(-3)),
-		Color = Color3.fromRGB(110, 112, 118),
-		Material = Enum.Material.Slate,
+		CFrame = CFrame.new(x, 1.4, z) * CFrame.Angles(0, math.rad(angle), 0),
+		Color = Color3.fromRGB(148, 150, 156),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 end
@@ -7697,8 +7726,8 @@ local function makeTent(x, z)
 			Name = "TentPost",
 			Size = Vector3.new(0.35, 5, 0.35),
 			CFrame = CFrame.new(x + offset.X, 2.5, z + offset.Y),
-			Color = Color3.fromRGB(70, 70, 66),
-			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(96, 100, 92),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 		}, workspace)
 	end
@@ -7706,8 +7735,8 @@ local function makeTent(x, z)
 		Name = "TentRoof",
 		Size = Vector3.new(12, 0.3, 10),
 		CFrame = CFrame.new(x, 5.1, z) * CFrame.Angles(math.rad(-4), 0, 0),
-		Color = Color3.fromRGB(86, 94, 72),
-		Material = Enum.Material.Fabric,
+		Color = Color3.fromRGB(112, 126, 96),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 	makeLamp(Vector3.new(x, 4.4, z), 1.2, 22)
@@ -7731,7 +7760,7 @@ local function addGableRoof(cx, cz, width, depth, height, roofColor, opts)
 	opts = opts or {}
 	local slope = math.rad(24)
 	local panelDepth = (depth * 0.5) / math.cos(slope) + 1.5
-	local roofMaterial = opts.roofMaterial or Enum.Material.Slate
+	local roofMaterial = opts.roofMaterial or Enum.Material.SmoothPlastic
 	for _, side in ipairs({ -1, 1 }) do
 		newPart({
 			Name = "GableRoof",
@@ -7749,7 +7778,7 @@ local function addGableRoof(cx, cz, width, depth, height, roofColor, opts)
 			Size = Vector3.new(width + 2.3, 0.32, 0.42),
 			CFrame = CFrame.new(cx, eaveY - 0.05, eaveZ),
 			Color = roofColor:Lerp(Color3.fromRGB(240, 240, 240), 0.28),
-			Material = Enum.Material.Wood,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 			CastShadow = false,
@@ -7781,7 +7810,7 @@ local function addAwning(cx, cz, depth, height, color, north)
 			Size = Vector3.new(2.4, 0.28, 5),
 			CFrame = CFrame.new(x, centerY, centerZ) * CFrame.Angles(tilt, 0, 0),
 			Color = stripeColor,
-			Material = Enum.Material.Fabric,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -7796,7 +7825,7 @@ local function addAwning(cx, cz, depth, height, color, north)
 			Size = Vector3.new(2.4, 0.6, 0.14),
 			CFrame = CFrame.new(x, outerY - 0.28, outerZ + dirZ * 0.02),
 			Color = stripeColor,
-			Material = Enum.Material.Fabric,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 			CastShadow = false,
@@ -7808,8 +7837,8 @@ local function addAwning(cx, cz, depth, height, color, north)
 			Name = "AwningPost",
 			Size = Vector3.new(0.22, postH, 0.22),
 			CFrame = CFrame.new(cx + side * 5.6, postH * 0.5, outerZ - dirZ * 0.25),
-			Color = Color3.fromRGB(58, 62, 70),
-			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(72, 76, 86),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -7820,19 +7849,19 @@ local function addPorchColumns(cx, cz, width, depth)
 	for _, side in ipairs({ -1, 1 }) do
 		newPart({
 			Name = "PorchColumn",
-			Size = Vector3.new(0.6, 5.5, 0.6),
-			CFrame = CFrame.new(cx + side * width * 0.3, 2.75, cz - depth * 0.5 - 2),
-			Color = Color3.fromRGB(200, 190, 170),
-			Material = Enum.Material.Concrete,
+			Size = Vector3.new(0.6, 8.2, 0.6),
+			CFrame = CFrame.new(cx + side * width * 0.3, 4.1, cz - depth * 0.5 - 2),
+			Color = Color3.fromRGB(228, 226, 220),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
 	newPart({
 		Name = "PorchBeam",
 		Size = Vector3.new(width * 0.62, 0.45, 0.55),
-		CFrame = CFrame.new(cx, 5.65, cz - depth * 0.5 - 2),
-		Color = Color3.fromRGB(200, 190, 170),
-		Material = Enum.Material.Concrete,
+		CFrame = CFrame.new(cx, 8.45, cz - depth * 0.5 - 2),
+		Color = Color3.fromRGB(228, 226, 220),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
@@ -7847,8 +7876,8 @@ local function addTrailerWheels(cx, cz, width, depth)
 				Size = Vector3.new(0.6, 1.4, 1.4),
 				CFrame = CFrame.new(cx + offsetX, 1, cz + side * (depth * 0.5 + 0.3))
 					* CFrame.Angles(0, math.rad(90), 0),
-				Color = Color3.fromRGB(24, 24, 26),
-				Material = Enum.Material.Rubber,
+				Color = Color3.fromRGB(44, 44, 50),
+				Material = Enum.Material.SmoothPlastic,
 				CanCollide = false,
 			}, workspace)
 		end
@@ -7863,7 +7892,7 @@ local function addRubble(cx, cz)
 			CFrame = CFrame.new(cx + math.random(-14, 14), 0.7, cz + math.random(-9, 9))
 				* CFrame.Angles(math.random() * 0.4, math.random() * math.pi, 0.2),
 			Color = Color3.fromRGB(94, 92, 90),
-			Material = Enum.Material.Slate,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -7878,304 +7907,274 @@ local function addRubble(cx, cz)
 			Size = Vector3.new(1.3, height, 1.3),
 			CFrame = CFrame.new(cx + offset.X, height * 0.5, cz + offset.Y),
 			Color = Color3.fromRGB(110, 108, 104),
-			Material = Enum.Material.Slate,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
 end
 
 local function furnishHouse(cx, cz, w, d, foods, flashlight, cashAmount, cashId)
-	makeTable(cx, cz + 2, 6, 3, 2.3)
+	makeTable(cx, cz + 3, 8, 3.5, 2.3)
 	for index, kind in ipairs(foods) do
-		local x = cx + (index - (#foods + 1) * 0.5) * 3.2
-		makeFoodOnTable(kind, x, cz + 2, 2.3)
+		local x = cx + (index - (#foods + 1) * 0.5) * 3.6
+		makeFoodOnTable(kind, x, cz + 3, 2.3)
 	end
 
 	if flashlight then
-		makeTable(cx - w * 0.24, cz - 1.5, 4, 3, 1.8)
-		makeFlashlightPickup(Vector3.new(cx - w * 0.24, 1.825, cz - 1.5))
+		makeTable(cx - w * 0.27, cz - 2, 4.5, 3, 1.8)
+		makeFlashlightPickup(Vector3.new(cx - w * 0.27, 1.825, cz - 2))
 	end
 
 	if cashAmount and cashAmount > 0 then
-		makeCashStash(Vector3.new(cx + w * 0.28, 0, cz + d * 0.2), cashAmount, cashId)
+		makeCashStash(Vector3.new(cx + w * 0.3, 0, cz + d * 0.22), cashAmount, cashId)
 	end
 end
 
 local function furnishShop(cx, cz, w, d, items, cashAmount, cashId)
-	makeTable(cx, cz + d * 0.18, math.min(20, w - 6), 3, 2.4)
+	local areaZ = cz + d * 0.16
+	makeTable(cx, areaZ, math.min(26, w - 12), 3.5, 2.4)
 	local count = #items
 	for index, kind in ipairs(items) do
-		local x = cx + (index - (count + 1) * 0.5) * 5
-		makeFoodOnTable(kind, x, cz + d * 0.18, 2.4)
+		local x = cx + (index - (count + 1) * 0.5) * 5.5
+		makeFoodOnTable(kind, x, areaZ, 2.4)
 	end
-	makeCashStash(Vector3.new(cx + w * 0.3, 2.3, cz + d * 0.18), cashAmount, cashId)
+	makeCashStash(Vector3.new(cx + w * 0.3, 2.3, areaZ), cashAmount, cashId)
 end
 
 local function furnishGunShop(cx, cz, w, d, racks, cashAmount, cashId, medkit)
-	local rackZ = cz + d * 0.5 - 2.4
+	local rackZ = cz + d * 0.5 - 2.9
 	local count = #racks
+	local spacing = count > 1 and math.min(9, (w - 12) / (count - 1)) or 0
 	for index, weaponId in ipairs(racks) do
-		local x = cx + (index - (count + 1) * 0.5) * 8
+		local x = cx + (index - (count + 1) * 0.5) * spacing
 		makeGunRack(weaponId, Vector3.new(x, 0, rackZ))
 	end
 
-	makeTable(cx, cz - 2, 10, 3, 2.4)
-	makeCashStash(Vector3.new(cx, 2.3, cz - 2), cashAmount, cashId)
+	makeTable(cx, cz - 3, 14, 3.5, 2.4)
+	makeCashStash(Vector3.new(cx, 2.3, cz - 3), cashAmount, cashId)
 	if medkit then
-		makeFoodOnTable("medkit", cx - 3.5, cz - 2, 2.4)
+		makeFoodOnTable("medkit", cx - 5, cz - 3, 2.4)
 	end
 end
 
 local function addUpstairs(cx, cz, w, d, cashAmount, cashId)
-	local platformY = 6
+	local platformY = 7
 	newPart({
 		Name = "UpstairsFloor",
-		Size = Vector3.new(w - 8, 0.3, d - 8),
+		Size = Vector3.new(w - 10, 0.3, d - 10),
 		CFrame = CFrame.new(cx, platformY, cz),
-		Color = Color3.fromRGB(70, 52, 36),
-		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(168, 160, 146),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 
 	local truss = Instance.new("TrussPart")
 	truss.Name = "HouseLadder"
 	truss.Size = Vector3.new(2, platformY, 2)
-	truss.CFrame = CFrame.new(cx + w * 0.5 - 2.5, platformY * 0.5, cz)
+	truss.CFrame = CFrame.new(cx + w * 0.5 - 3.5, platformY * 0.5, cz)
 	truss.Anchored = true
-	truss.Color = Color3.fromRGB(76, 80, 90)
-	truss.Material = Enum.Material.Metal
+	truss.Color = Color3.fromRGB(146, 150, 160)
+	truss.Material = Enum.Material.SmoothPlastic
 	truss.Parent = workspace
 
-	makeFoodOnTop("medkit", cx - 2, cz + 2, platformY + 0.15)
-	makeFoodOnTop("soda", cx - 2, cz - 1, platformY + 0.15)
-	makeCashStash(Vector3.new(cx + 4, platformY - 0.07, cz - 2), cashAmount, cashId)
-	makeFlashlightPickup(Vector3.new(cx + 2, platformY + 0.05, cz))
+	makeFoodOnTop("medkit", cx - 4, cz + 4, platformY + 0.15)
+	makeFoodOnTop("soda", cx - 4, cz - 2, platformY + 0.15)
+	makeCashStash(Vector3.new(cx + 5, platformY - 0.07, cz - 3), cashAmount, cashId)
+	makeFlashlightPickup(Vector3.new(cx + 3, platformY + 0.05, cz + 1))
 end
 
 ----------------------------------------------------------------
 -- RANDOM TOWN: 15 extra buildings that move every server
 ----------------------------------------------------------------
 local function placeCabin(cx, cz)
-	buildBuilding(cx, cz, 22, 18, 9, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), {
-		noRoof = true, wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(82, 62, 44), roofMaterial = Enum.Material.Wood,
-		trimColor = Color3.fromRGB(64, 46, 32), trimMaterial = Enum.Material.Wood,
-		foundationColor = Color3.fromRGB(76, 72, 68), foundationMaterial = Enum.Material.Slate,
-		chimney = true, rails = true,
+	buildBuilding(cx, cz, 28, 24, 10, Color3.fromRGB(198, 180, 154), Color3.fromRGB(76, 80, 88), {
+		noRoof = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(158, 150, 138), trimColor = Color3.fromRGB(240, 236, 228),
+		chimney = true, rails = true, chimneyColor = Color3.fromRGB(148, 134, 122),
 	})
-	addGableRoof(cx, cz, 22, 18, 9, Color3.fromRGB(44, 36, 30), { roofMaterial = Enum.Material.Wood })
-	makeSign("ABANDONED CABIN", Vector3.new(cx, 12, cz - 9), 16)
-	furnishHouse(cx, cz, 22, 18, { "beans", "medkit" }, true, 40, "cabin_cash")
+	addGableRoof(cx, cz, 28, 24, 10, Color3.fromRGB(76, 80, 88), { roofMaterial = Enum.Material.SmoothPlastic })
+	makeSign("ABANDONED CABIN", Vector3.new(cx, 14.5, cz - 12), 18)
+	furnishHouse(cx, cz, 28, 24, { "beans", "medkit" }, true, 40, "cabin_cash")
 end
 
 local function placeTwoStory(cx, cz)
-	buildBuilding(cx, cz, 26, 20, 12, Color3.fromRGB(98, 98, 106), Color3.fromRGB(46, 44, 48), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(78, 60, 44), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(56, 54, 60), trimMaterial = Enum.Material.Concrete,
-		foundationColor = Color3.fromRGB(88, 86, 84), foundationMaterial = Enum.Material.Concrete,
-		shutters = true, shutterColor = Color3.fromRGB(52, 62, 82), shutterMaterial = Enum.Material.Wood,
-		chimney = true,
+	buildBuilding(cx, cz, 34, 28, 14, Color3.fromRGB(178, 190, 204), Color3.fromRGB(72, 78, 90), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(160, 152, 138), trimColor = Color3.fromRGB(240, 240, 236),
+		chimney = true, chimneyColor = Color3.fromRGB(150, 138, 128),
 	})
-	makeSign("TWO-STORY HOUSE", Vector3.new(cx, 15, cz - 10), 16)
-	furnishHouse(cx, cz, 26, 20, { "soda" }, false, 0, nil)
-	addUpstairs(cx, cz, 26, 20, 55, "twostory_cash")
+	makeSign("TWO-STORY HOUSE", Vector3.new(cx, 18.5, cz - 14), 18)
+	furnishHouse(cx, cz, 34, 28, { "soda" }, false, 0, nil)
+	addUpstairs(cx, cz, 34, 28, 55, "twostory_cash")
 end
 
 local function placeTrailer(cx, cz)
-	buildBuilding(cx, cz, 24, 12, 8, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76), {
-		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.SmoothPlastic,
-		floorColor = Color3.fromRGB(96, 98, 102), roofMaterial = Enum.Material.CorrodedMetal,
-		trimColor = Color3.fromRGB(88, 92, 98), trimMaterial = Enum.Material.DiamondPlate,
-		foundationColor = Color3.fromRGB(60, 60, 64), foundationMaterial = Enum.Material.Metal,
-		windowColor = Color3.fromRGB(90, 120, 140),
+	buildBuilding(cx, cz, 32, 16, 9, Color3.fromRGB(210, 214, 220), Color3.fromRGB(122, 128, 138), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(166, 168, 172), trimColor = Color3.fromRGB(240, 242, 244),
+		rails = true,
 	})
-	makeSign("OLD TRAILER", Vector3.new(cx, 9, cz - 6), 14)
-	furnishHouse(cx, cz, 24, 12, { "soda", "burger" }, false, 35, "trailer_cash")
-	addTrailerWheels(cx, cz, 24, 12)
+	makeSign("OLD TRAILER", Vector3.new(cx, 12.5, cz - 8), 16)
+	furnishHouse(cx, cz, 32, 16, { "soda", "burger" }, false, 35, "trailer_cash")
+	addTrailerWheels(cx, cz, 32, 16)
 end
 
 local function placeFarmhouse(cx, cz)
-	buildBuilding(cx, cz, 32, 24, 9, Color3.fromRGB(150, 136, 112), Color3.fromRGB(60, 48, 40), {
-		noRoof = true, wallMaterial = Enum.Material.Wood, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(86, 66, 46), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(236, 228, 210), trimMaterial = Enum.Material.Wood,
-		foundationColor = Color3.fromRGB(96, 92, 84), foundationMaterial = Enum.Material.Cobblestone,
-		shutters = true, shutterColor = Color3.fromRGB(72, 102, 78), shutterMaterial = Enum.Material.Wood,
-		chimney = true, rails = true,
+	buildBuilding(cx, cz, 40, 32, 11, Color3.fromRGB(228, 218, 198), Color3.fromRGB(94, 98, 108), {
+		noRoof = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(166, 156, 140), trimColor = Color3.fromRGB(244, 242, 236),
+		chimney = true, rails = true, chimneyColor = Color3.fromRGB(160, 146, 134),
 	})
-	addGableRoof(cx, cz, 32, 24, 9, Color3.fromRGB(60, 48, 40), { roofMaterial = Enum.Material.Slate })
-	addPorchColumns(cx, cz, 32, 24)
-	makeSign("FARMHOUSE", Vector3.new(cx, 14, cz - 12), 14)
-	furnishHouse(cx, cz, 32, 24, { "beans", "medkit" }, true, 50, "farmhouse_cash")
+	addGableRoof(cx, cz, 40, 32, 11, Color3.fromRGB(94, 98, 108), { roofMaterial = Enum.Material.SmoothPlastic })
+	addPorchColumns(cx, cz, 40, 32)
+	makeSign("FARMHOUSE", Vector3.new(cx, 16.5, cz - 16), 16)
+	furnishHouse(cx, cz, 40, 32, { "beans", "medkit" }, true, 50, "farmhouse_cash")
 end
 
 local function placeMansion(cx, cz)
-	buildBuilding(cx, cz, 40, 28, 10, Color3.fromRGB(92, 90, 96), Color3.fromRGB(40, 40, 44), {
-		noRoof = true, wallMaterial = Enum.Material.Marble, floorMaterial = Enum.Material.Marble,
-		floorColor = Color3.fromRGB(120, 118, 122), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(64, 62, 68), trimMaterial = Enum.Material.Concrete,
-		foundationColor = Color3.fromRGB(78, 76, 80), foundationMaterial = Enum.Material.Granite,
-		windowColor = Color3.fromRGB(80, 100, 130), rails = true,
+	buildBuilding(cx, cz, 50, 36, 13, Color3.fromRGB(202, 200, 208), Color3.fromRGB(68, 70, 80), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(176, 172, 168), trimColor = Color3.fromRGB(244, 244, 242),
+		foundationColor = Color3.fromRGB(126, 126, 132), windowColor = Color3.fromRGB(136, 182, 214),
+		rails = true,
 	})
-	makeSign("RUINED MANSION", Vector3.new(cx, 14, cz - 14), 16)
-	furnishHouse(cx, cz, 40, 28, { "medkit" }, true, 60, "mansion_cash")
-	addRubble(cx, cz)
+	makeSign("RUINED MANSION", Vector3.new(cx, 17.5, cz - 18), 18)
+	furnishHouse(cx, cz, 50, 36, { "medkit" }, true, 60, "mansion_cash")
 end
 
 local function placeGrocery(cx, cz)
-	buildBuilding(cx, cz, 32, 22, 8, Color3.fromRGB(96, 132, 92), Color3.fromRGB(44, 52, 44), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(110, 104, 96), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(56, 70, 56), trimMaterial = Enum.Material.Concrete,
-		foundationColor = Color3.fromRGB(84, 82, 80), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(80, 120, 150), roofUnit = true,
+	buildBuilding(cx, cz, 42, 30, 10, Color3.fromRGB(170, 198, 172), Color3.fromRGB(86, 98, 92), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(176, 174, 168), trimColor = Color3.fromRGB(240, 242, 238),
+		roofUnit = true,
 	})
-	addAwning(cx, cz, 22, 8, Color3.fromRGB(70, 160, 90))
-	makeSign("GROCERY STORE", Vector3.new(cx, 11, cz - 11), 16)
-	furnishShop(cx, cz, 32, 22, { "burger", "soda", "beans", "burger" }, 60, "grocery_cash")
-	makeLamp(Vector3.new(cx, 5.8, cz), 1.3, 24)
+	addAwning(cx, cz, 30, 10, Color3.fromRGB(70, 150, 96))
+	makeSign("GROCERY STORE", Vector3.new(cx, 13.5, cz - 15), 18)
+	furnishShop(cx, cz, 42, 30, { "burger", "soda", "beans", "burger" }, 60, "grocery_cash")
+	makeLamp(Vector3.new(cx, 8, cz), 1.5, 28)
 end
 
 local function placePharmacy(cx, cz)
-	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(210, 214, 210), Color3.fromRGB(60, 90, 100), {
-		wallMaterial = Enum.Material.SmoothPlastic, floorMaterial = Enum.Material.Pavement,
-		floorColor = Color3.fromRGB(150, 152, 156), roofMaterial = Enum.Material.Metal,
-		trimColor = Color3.fromRGB(70, 110, 126), trimMaterial = Enum.Material.Metal,
-		foundationColor = Color3.fromRGB(96, 96, 100), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(88, 140, 166), roofUnit = true,
+	buildBuilding(cx, cz, 34, 26, 10, Color3.fromRGB(232, 236, 236), Color3.fromRGB(84, 108, 116), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(182, 184, 188), trimColor = Color3.fromRGB(246, 248, 248),
+		windowColor = Color3.fromRGB(140, 190, 214), roofUnit = true,
 	})
-	addAwning(cx, cz, 20, 8, Color3.fromRGB(70, 170, 190))
-	makeSign("PHARMACY", Vector3.new(cx, 11, cz - 10), 14)
-	furnishShop(cx, cz, 26, 20, { "medkit", "medkit", "medkit", "soda" }, 50, "pharmacy_cash")
-	makeLamp(Vector3.new(cx, 5.8, cz), 1.3, 24)
+	addAwning(cx, cz, 26, 10, Color3.fromRGB(74, 160, 180))
+	makeSign("PHARMACY", Vector3.new(cx, 13.5, cz - 13), 16)
+	furnishShop(cx, cz, 34, 26, { "medkit", "medkit", "medkit", "soda" }, 50, "pharmacy_cash")
+	makeLamp(Vector3.new(cx, 8, cz), 1.5, 26)
 end
 
 local function placeHardware(cx, cz)
-	buildBuilding(cx, cz, 32, 22, 9, Color3.fromRGB(140, 100, 60), Color3.fromRGB(52, 44, 36), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(104, 98, 90), roofMaterial = Enum.Material.CorrodedMetal,
-		trimColor = Color3.fromRGB(64, 46, 32), trimMaterial = Enum.Material.Wood,
-		foundationColor = Color3.fromRGB(86, 82, 78), foundationMaterial = Enum.Material.Concrete,
+	buildBuilding(cx, cz, 42, 30, 11, Color3.fromRGB(206, 172, 134), Color3.fromRGB(96, 86, 78), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(172, 168, 160), trimColor = Color3.fromRGB(240, 236, 228),
 		roofUnit = true,
 	})
-	addAwning(cx, cz, 22, 9, Color3.fromRGB(220, 130, 50))
-	makeSign("HARDWARE STORE", Vector3.new(cx, 12, cz - 11), 16)
-	furnishShop(cx, cz, 32, 22, { "beans", "soda", "medkit" }, 55, "hardware_cash")
-	local tableZ = cz + 9
-	makeGunRack("flamethrower", Vector3.new(cx + 12.8, 0, cz + 4))
-	makeGunRack("frostcannon", Vector3.new(cx + 12.8, 0, cz - 2))
-	makeTable(cx - 8, tableZ, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(cx - 8, 1.825, tableZ))
-	makeTable(cx + 8, tableZ, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(cx + 8, 1.825, tableZ))
+	addAwning(cx, cz, 30, 11, Color3.fromRGB(224, 150, 66))
+	makeSign("HARDWARE STORE", Vector3.new(cx, 14.5, cz - 15), 18)
+	furnishShop(cx, cz, 42, 30, { "beans", "soda", "medkit" }, 55, "hardware_cash")
+	makeGunRack("flamethrower", Vector3.new(cx + 16.4, 0, cz + 6))
+	makeGunRack("frostcannon", Vector3.new(cx + 16.4, 0, cz - 5))
+	local tableZ = cz + 11
+	makeTable(cx - 10, tableZ, 5, 3.5, 1.8)
+	makeFlashlightPickup(Vector3.new(cx - 10, 1.825, tableZ))
+	makeTable(cx + 9, tableZ, 5, 3.5, 1.8)
+	makeFlashlightPickup(Vector3.new(cx + 9, 1.825, tableZ))
 end
 
 local function placeLiquor(cx, cz)
-	buildBuilding(cx, cz, 26, 18, 8, Color3.fromRGB(96, 80, 120), Color3.fromRGB(50, 44, 58), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(70, 52, 40), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(46, 38, 56), trimMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(130, 90, 170), roofUnit = true,
+	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(190, 178, 208), Color3.fromRGB(88, 82, 102), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(168, 162, 160), trimColor = Color3.fromRGB(242, 240, 246),
+		roofUnit = true,
 	})
-	addAwning(cx, cz, 18, 8, Color3.fromRGB(170, 110, 200))
-	makeSign("LIQUOR STORE", Vector3.new(cx, 11, cz - 9), 14)
-	furnishShop(cx, cz, 26, 18, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
+	addAwning(cx, cz, 24, 10, Color3.fromRGB(152, 122, 192))
+	makeSign("LIQUOR STORE", Vector3.new(cx, 13.5, cz - 12), 16)
+	furnishShop(cx, cz, 34, 24, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
 end
 
 local function placeClothing(cx, cz)
-	buildBuilding(cx, cz, 28, 20, 8, Color3.fromRGB(90, 110, 140), Color3.fromRGB(44, 50, 60), {
-		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(96, 78, 60), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(52, 62, 82), trimMaterial = Enum.Material.Metal,
-		windowColor = Color3.fromRGB(96, 126, 170), roofUnit = true,
+	buildBuilding(cx, cz, 36, 26, 10, Color3.fromRGB(168, 188, 216), Color3.fromRGB(80, 88, 102), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(174, 170, 164), trimColor = Color3.fromRGB(242, 244, 248),
+		windowColor = Color3.fromRGB(140, 184, 222), roofUnit = true,
 	})
-	addAwning(cx, cz, 20, 8, Color3.fromRGB(80, 140, 210))
-	makeSign("CLOTHING STORE", Vector3.new(cx, 11, cz - 10), 16)
-	furnishShop(cx, cz, 28, 20, { "soda", "medkit" }, 50, "clothing_cash")
-	local tableZ = cz + 8
-	makeTable(cx + 8, tableZ, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(cx + 8, 1.825, tableZ))
+	addAwning(cx, cz, 26, 10, Color3.fromRGB(90, 140, 210))
+	makeSign("CLOTHING STORE", Vector3.new(cx, 13.5, cz - 13), 18)
+	furnishShop(cx, cz, 36, 26, { "soda", "medkit" }, 50, "clothing_cash")
+	makeTable(cx + 8.6, cz + 8.3, 5, 3.5, 1.8)
+	makeFlashlightPickup(Vector3.new(cx + 8.6, 1.825, cz + 8.3))
 end
 
 local function placePolice(cx, cz)
-	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(78, 96, 130), Color3.fromRGB(40, 46, 58), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Pavement,
-		floorColor = Color3.fromRGB(116, 118, 124), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(34, 40, 52), trimMaterial = Enum.Material.Metal,
-		foundationColor = Color3.fromRGB(76, 78, 84), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(90, 120, 160), roofUnit = true,
+	buildBuilding(cx, cz, 44, 30, 11, Color3.fromRGB(148, 166, 198), Color3.fromRGB(64, 72, 90), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(184, 186, 190), trimColor = Color3.fromRGB(236, 238, 242),
+		windowColor = Color3.fromRGB(140, 182, 218), roofUnit = true,
 	})
-	makeSign("POLICE STATION", Vector3.new(cx, 13, cz - 12), 16)
-	furnishGunShop(cx, cz, 34, 24, { "smg", "rifle", "carbine", "autoshotgun" }, 70, "police_cash", true)
-	makeLamp(Vector3.new(cx, 6.2, cz), 1.4, 26)
+	makeSign("POLICE STATION", Vector3.new(cx, 14.5, cz - 15), 18)
+	furnishGunShop(cx, cz, 44, 30, { "smg", "rifle", "carbine", "autoshotgun" }, 70, "police_cash", true)
+	makeLamp(Vector3.new(cx + 8, 8.5, cz), 1.5, 28)
 end
 
 local function placeHunting(cx, cz)
-	buildBuilding(cx, cz, 30, 22, 9, Color3.fromRGB(96, 110, 76), Color3.fromRGB(44, 50, 38), {
-		wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(74, 58, 40), roofMaterial = Enum.Material.Wood,
-		trimColor = Color3.fromRGB(54, 42, 30), trimMaterial = Enum.Material.Wood,
-		foundationColor = Color3.fromRGB(74, 70, 64), foundationMaterial = Enum.Material.Cobblestone,
-		chimney = true,
+	buildBuilding(cx, cz, 38, 28, 11, Color3.fromRGB(182, 198, 164), Color3.fromRGB(86, 94, 78), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(164, 158, 144), trimColor = Color3.fromRGB(240, 240, 234),
+		chimney = true, chimneyColor = Color3.fromRGB(150, 142, 128),
 	})
-	makeSign("HUNTING STORE", Vector3.new(cx, 12, cz - 11), 16)
-	furnishGunShop(cx, cz, 30, 22, { "rifle", "sniper", "shotgun", "crossbow" }, 50, "hunting_cash", false)
+	makeSign("HUNTING STORE", Vector3.new(cx, 14.5, cz - 14), 18)
+	furnishGunShop(cx, cz, 38, 28, { "rifle", "sniper", "shotgun", "crossbow" }, 50, "hunting_cash", false)
 end
 
 local function placeSurplus(cx, cz)
-	buildBuilding(cx, cz, 34, 24, 10, Color3.fromRGB(96, 104, 76), Color3.fromRGB(44, 48, 38), {
-		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(98, 98, 92), roofMaterial = Enum.Material.CorrodedMetal,
-		trimColor = Color3.fromRGB(46, 52, 40), trimMaterial = Enum.Material.Metal,
-		foundationColor = Color3.fromRGB(74, 74, 72), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(70, 90, 80), roofUnit = true,
+	buildBuilding(cx, cz, 44, 30, 11, Color3.fromRGB(178, 186, 152), Color3.fromRGB(92, 96, 84), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(170, 170, 162), trimColor = Color3.fromRGB(238, 240, 234),
+		roofUnit = true,
 	})
-	makeSign("MILITARY SURPLUS", Vector3.new(cx, 13, cz - 12), 18)
-	furnishGunShop(cx, cz, 34, 24, { "lmg", "minigun", "grenadelauncher", "shotgun" }, 60, "surplus_cash", true)
+	makeSign("MILITARY SURPLUS", Vector3.new(cx, 14.5, cz - 15), 20)
+	furnishGunShop(cx, cz, 44, 30, { "lmg", "minigun", "grenadelauncher", "shotgun" }, 60, "surplus_cash", true)
 end
 
 local function placeBlackMarket(cx, cz)
-	buildBuilding(cx, cz, 24, 18, 8, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(64, 58, 58), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(26, 22, 24), trimMaterial = Enum.Material.CorrodedMetal,
-		foundationColor = Color3.fromRGB(44, 42, 44), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(140, 60, 70),
+	buildBuilding(cx, cz, 32, 24, 10, Color3.fromRGB(142, 122, 142), Color3.fromRGB(72, 66, 76), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(158, 152, 154), trimColor = Color3.fromRGB(236, 230, 236),
 	})
-	makeSign("BLACK MARKET", Vector3.new(cx, 10, cz - 9), 15)
-	furnishGunShop(cx, cz, 24, 18, { "railgun", "tesla", "doomsday" }, 80, "blackmarket_cash", false)
-	makeLamp(Vector3.new(cx, 4.8, cz), 1.2, 20)
+	makeSign("BLACK MARKET", Vector3.new(cx, 13.5, cz - 12), 16)
+	furnishGunShop(cx, cz, 32, 24, { "railgun", "tesla", "doomsday" }, 80, "blackmarket_cash", false)
+	makeLamp(Vector3.new(cx, 8, cz), 1.4, 26)
 end
 
 local function placePawn(cx, cz)
-	buildBuilding(cx, cz, 26, 20, 8, Color3.fromRGB(110, 90, 64), Color3.fromRGB(44, 38, 32), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(84, 66, 48), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(56, 44, 30), trimMaterial = Enum.Material.Wood,
-		foundationColor = Color3.fromRGB(82, 78, 72), foundationMaterial = Enum.Material.Concrete,
+	buildBuilding(cx, cz, 34, 26, 10, Color3.fromRGB(214, 194, 162), Color3.fromRGB(96, 88, 80), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(168, 160, 148), trimColor = Color3.fromRGB(242, 238, 230),
 		roofUnit = true,
 	})
-	makeSign("PAWN SHOP", Vector3.new(cx, 11, cz - 10), 14)
-	furnishGunShop(cx, cz, 26, 20, { "smg", "magnum", "shotgun" }, 65, "pawn_cash", false)
+	makeSign("PAWN SHOP", Vector3.new(cx, 13.5, cz - 13), 16)
+	furnishGunShop(cx, cz, 34, 26, { "smg", "magnum", "shotgun" }, 65, "pawn_cash", false)
 end
 
 local NEW_TOWN = {
-	{ w = 22, d = 18, place = placeCabin },
-	{ w = 26, d = 20, place = placeTwoStory },
-	{ w = 24, d = 12, place = placeTrailer },
-	{ w = 32, d = 24, place = placeFarmhouse },
-	{ w = 40, d = 28, place = placeMansion },
-	{ w = 32, d = 22, place = placeGrocery },
-	{ w = 26, d = 20, place = placePharmacy },
-	{ w = 32, d = 22, place = placeHardware },
-	{ w = 26, d = 18, place = placeLiquor },
-	{ w = 28, d = 20, place = placeClothing },
-	{ w = 34, d = 24, place = placePolice },
-	{ w = 30, d = 22, place = placeHunting },
-	{ w = 34, d = 24, place = placeSurplus },
-	{ w = 24, d = 18, place = placeBlackMarket },
-	{ w = 26, d = 20, place = placePawn },
+	{ w = 28, d = 24, place = placeCabin },
+	{ w = 34, d = 28, place = placeTwoStory },
+	{ w = 32, d = 16, place = placeTrailer },
+	{ w = 40, d = 32, place = placeFarmhouse },
+	{ w = 50, d = 36, place = placeMansion },
+	{ w = 42, d = 30, place = placeGrocery },
+	{ w = 34, d = 26, place = placePharmacy },
+	{ w = 42, d = 30, place = placeHardware },
+	{ w = 34, d = 24, place = placeLiquor },
+	{ w = 36, d = 26, place = placeClothing },
+	{ w = 44, d = 30, place = placePolice },
+	{ w = 38, d = 28, place = placeHunting },
+	{ w = 44, d = 30, place = placeSurplus },
+	{ w = 32, d = 24, place = placeBlackMarket },
+	{ w = 34, d = 26, place = placePawn },
 }
 
 -- Building lots for the 15 random town buildings live in buildWorld (see
@@ -8190,8 +8189,8 @@ local function buildTurret(position, owner)
 		Name = "TurretBase",
 		Size = Vector3.new(2.8, 3.2, 2.8),
 		CFrame = CFrame.new(position.X, 1.6, position.Z),
-		Color = Color3.fromRGB(52, 56, 64),
-		Material = Enum.Material.CorrodedMetal,
+		Color = Color3.fromRGB(84, 90, 102),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 
@@ -9082,104 +9081,129 @@ end
 -- MAP
 ----------------------------------------------------------------
 local function buildWorld()
--- Physical leaderboard board inside the fort (to the right of the notice board).
--- It lives in the world as a wooden frame with a dark screen and four panels,
--- instead of covering the left side of every player's screen.
-local function buildLeaderboardBoard()
-	local bx, by, bz = 36, 5.9, -86
-	for _, px in ipairs({ bx - 7, bx + 7 }) do
-		newPart({
-			Name = "LeaderboardPost",
-			Size = Vector3.new(0.6, 9.8, 0.6),
-			CFrame = CFrame.new(px, 4.9, bz - 0.12),
-			Color = Color3.fromRGB(70, 52, 36),
-			Material = Enum.Material.Wood,
+	-- Physical leaderboard board inside the fort (to the right of the notice board).
+	local function buildLeaderboardBoard()
+		local bx, by, bz = 36, 5.9, -86
+		for _, px in ipairs({ bx - 7, bx + 7 }) do
+			newPart({
+				Name = "LeaderboardPost",
+				Size = Vector3.new(0.6, 9.8, 0.6),
+				CFrame = CFrame.new(px, 4.9, bz - 0.12),
+				Color = Color3.fromRGB(84, 90, 104),
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CanQuery = false,
+			}, workspace)
+		end
+		local board = newPart({
+			Name = "LeaderboardBoard",
+			Size = Vector3.new(16, 10, 0.5),
+			CFrame = CFrame.new(bx, by, bz),
+			Color = Color3.fromRGB(34, 40, 54),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
+		newPart({
+			Name = "LeaderboardFrame",
+			Size = Vector3.new(16.6, 10.6, 0.3),
+			CFrame = CFrame.new(bx, by, bz - 0.16),
+			Color = Color3.fromRGB(84, 90, 104),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+
+		local surface = Instance.new("SurfaceGui")
+		surface.Name = "LeaderboardSurface"
+		surface.Face = Enum.NormalId.Back
+		surface.CanvasSize = Vector2.new(880, 550)
+		surface.LightInfluence = 0
+		surface.AlwaysOnTop = false
+		surface.Parent = board
+
+		local defs = {
+			{ key = "coins", title = "MOST COINS", color = GOLD },
+			{ key = "time", title = "LONGEST SURVIVAL", color = GREEN },
+			{ key = "survived", title = "TIME SURVIVED", color = Color3.fromRGB(125, 200, 255) },
+			{ key = "boss", title = "BOSS KILLS", color = Color3.fromRGB(255, 150, 110) },
+		}
+		local labels = {}
+		for index, def in ipairs(defs) do
+			local col = (index - 1) % 2
+			local row = math.floor((index - 1) / 2)
+			local panel = Instance.new("Frame")
+			panel.Name = "Panel" .. index
+			panel.Position = UDim2.fromScale(0.02 + col * 0.49, 0.03 + row * 0.49)
+			panel.Size = UDim2.fromScale(0.47, 0.46)
+			panel.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+			panel.BackgroundTransparency = 0.05
+			panel.BorderSizePixel = 0
+			panel.Parent = surface
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 10)
+			corner.Parent = panel
+
+			local header = Instance.new("TextLabel")
+			header.Position = UDim2.fromScale(0.04, 0.04)
+			header.Size = UDim2.new(0.92, 0, 0.2, 0)
+			header.BackgroundTransparency = 1
+			header.Font = Enum.Font.GothamBlack
+			header.TextScaled = true
+			header.TextXAlignment = Enum.TextXAlignment.Left
+			header.TextColor3 = def.color
+			header.Text = def.title
+			header.Parent = panel
+			local headerLimit = Instance.new("UITextSizeConstraint")
+			headerLimit.MaxTextSize = 36
+			headerLimit.Parent = header
+
+			local body = Instance.new("TextLabel")
+			body.Position = UDim2.fromScale(0.04, 0.26)
+			body.Size = UDim2.new(0.92, 0, 0.7, 0)
+			body.BackgroundTransparency = 1
+			body.Font = Enum.Font.GothamBold
+			body.TextScaled = true
+			body.TextXAlignment = Enum.TextXAlignment.Left
+			body.TextYAlignment = Enum.TextYAlignment.Top
+			body.TextColor3 = Color3.fromRGB(235, 238, 245)
+			body.Text = "Waiting for players..."
+			body.Parent = panel
+			local bodyLimit = Instance.new("UITextSizeConstraint")
+			bodyLimit.MaxTextSize = 27
+			bodyLimit.Parent = body
+
+			labels[def.key] = body
+		end
+		State.leaderboard = labels
 	end
-	local board = newPart({
-		Name = "LeaderboardBoard",
-		Size = Vector3.new(16, 10, 0.5),
-		CFrame = CFrame.new(bx, by, bz),
-		Color = Color3.fromRGB(38, 30, 22),
-		Material = Enum.Material.WoodPlanks,
-		CanCollide = false,
-		CanQuery = false,
-	}, workspace)
-	newPart({
-		Name = "LeaderboardFrame",
-		Size = Vector3.new(16.6, 10.6, 0.3),
-		CFrame = CFrame.new(bx, by, bz - 0.16),
-		Color = Color3.fromRGB(70, 52, 36),
-		Material = Enum.Material.Wood,
-		CanCollide = false,
-		CanQuery = false,
-	}, workspace)
 
-	local surface = Instance.new("SurfaceGui")
-	surface.Name = "LeaderboardSurface"
-	surface.Face = Enum.NormalId.Back
-	surface.CanvasSize = Vector2.new(880, 550)
-	surface.LightInfluence = 0
-	surface.AlwaysOnTop = false
-	surface.Parent = board
-
-	local defs = {
-		{ key = "coins", title = "MOST COINS", color = GOLD },
-		{ key = "time", title = "LONGEST SURVIVAL", color = GREEN },
-		{ key = "survived", title = "TIME SURVIVED", color = Color3.fromRGB(125, 200, 255) },
-		{ key = "boss", title = "BOSS KILLS", color = Color3.fromRGB(255, 150, 110) },
-	}
-	local labels = {}
-	for index, def in ipairs(defs) do
-		local col = (index - 1) % 2
-		local row = math.floor((index - 1) / 2)
-		local panel = Instance.new("Frame")
-		panel.Name = "Panel" .. index
-		panel.Position = UDim2.fromScale(0.02 + col * 0.49, 0.03 + row * 0.49)
-		panel.Size = UDim2.fromScale(0.47, 0.46)
-		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
-		panel.BackgroundTransparency = 0.08
-		panel.BorderSizePixel = 0
-		panel.Parent = surface
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = panel
-
-		local header = Instance.new("TextLabel")
-		header.Position = UDim2.fromScale(0.04, 0.04)
-		header.Size = UDim2.new(0.92, 0, 0.2, 0)
-		header.BackgroundTransparency = 1
-		header.Font = Enum.Font.GothamBlack
-		header.TextScaled = true
-		header.TextXAlignment = Enum.TextXAlignment.Left
-		header.TextColor3 = def.color
-		header.Text = def.title
-		header.Parent = panel
-		local headerLimit = Instance.new("UITextSizeConstraint")
-		headerLimit.MaxTextSize = 36
-		headerLimit.Parent = header
-
-		local body = Instance.new("TextLabel")
-		body.Position = UDim2.fromScale(0.04, 0.26)
-		body.Size = UDim2.new(0.92, 0, 0.7, 0)
-		body.BackgroundTransparency = 1
-		body.Font = Enum.Font.GothamBold
-		body.TextScaled = true
-		body.TextXAlignment = Enum.TextXAlignment.Left
-		body.TextYAlignment = Enum.TextYAlignment.Top
-		body.TextColor3 = Color3.fromRGB(235, 238, 245)
-		body.Text = "Waiting for players..."
-		body.Parent = panel
-		local bodyLimit = Instance.new("UITextSizeConstraint")
-		bodyLimit.MaxTextSize = 27
-		bodyLimit.Parent = body
-
-		labels[def.key] = body
+	-- Flat dark-red blood pool + a small drop beside it.
+	local function stain(x, z, y, scale, rot)
+		local s = scale or 2
+		local r = rot or 0
+		newPart({
+			Name = "BloodPool",
+			Size = Vector3.new(s * 1.5, 0.03, s * 0.9),
+			CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, r, 0),
+			Color = Color3.fromRGB(78, 12, 12),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+		newPart({
+			Name = "BloodDrop",
+			Size = Vector3.new(s * 0.55, 0.03, s * 0.45),
+			CFrame = CFrame.new(x + math.cos(r) * s * 0.95, y, z - math.sin(r) * s * 0.95)
+				* CFrame.Angles(0, r + 0.5, 0),
+			Color = Color3.fromRGB(92, 16, 16),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
 	end
-	State.leaderboard = labels
-end
 
 	for _, child in ipairs(workspace:GetChildren()) do
 		if child.Name == "Baseplate" or child:IsA("SpawnLocation") then
@@ -9187,16 +9211,15 @@ end
 		end
 	end
 
-	-- Overcast, sunless grey wasteland day: dim diffuse light, grey haze, a thick
-	-- cloud deck and no sun / moon / stars. The haze is light enough now that
-	-- the whole compact town is in view from the fort.
+	-- Overcast, sunless grey wasteland day with light enough haze to see the
+	-- whole neighbourhood from the fort.
 	Lighting.ClockTime = 13
 	Lighting.Brightness = 1.6
 	Lighting.Ambient = Color3.fromRGB(100, 102, 104)
 	Lighting.OutdoorAmbient = Color3.fromRGB(124, 126, 128)
 	Lighting.FogColor = Color3.fromRGB(150, 152, 150)
 	Lighting.FogStart = 110
-	Lighting.FogEnd = 720
+	Lighting.FogEnd = 760
 	Lighting.GlobalShadows = true
 
 	pcall(function()
@@ -9237,7 +9260,7 @@ end
 	colorCorrection.Parent = Lighting
 	State.colorCorrection = colorCorrection
 
-	-- Compact 430 x 470 world (was 1000 x 1000)
+	-- Compact neighbourhood world: 480 x 496
 	local mapW = MAP.maxX - MAP.minX
 	local mapD = MAP.maxZ - MAP.minZ
 	local mapCX = (MAP.minX + MAP.maxX) * 0.5
@@ -9246,8 +9269,8 @@ end
 		Name = "Ground",
 		Size = Vector3.new(mapW, 2, mapD),
 		CFrame = CFrame.new(mapCX, -1, mapCZ),
-		Color = Color3.fromRGB(32, 40, 34),
-		Material = Enum.Material.Grass,
+		Color = Color3.fromRGB(58, 78, 62),
+		Material = Enum.Material.SmoothPlastic,
 	}, workspace)
 
 	for _, spec in ipairs({
@@ -9260,54 +9283,103 @@ end
 			Name = "ForestWall",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = Color3.fromRGB(20, 28, 22),
-			Material = Enum.Material.Grass,
+			Color = Color3.fromRGB(42, 58, 48),
+			Material = Enum.Material.SmoothPlastic,
 		}, workspace)
 	end
 
-	-- roads: one main road from the fort gate to the north edge and one cross
-	-- road through the middle of town.
+	----------------------------------------------------------------
+	-- ROADS + SIDEWALKS (a small suburban street grid)
+	----------------------------------------------------------------
+	local roadColor = Color3.fromRGB(64, 66, 72)
+	local sidewalkColor = Color3.fromRGB(160, 162, 166)
+	local lineColor = Color3.fromRGB(216, 198, 140)
+
 	newPart({
-		Name = "MainRoad",
-		Size = Vector3.new(18, 0.14, 198),
-		CFrame = CFrame.new(0, 0.07, 69),
-		Color = Color3.fromRGB(44, 44, 48),
-		Material = Enum.Material.Asphalt,
+		Name = "MainStreet",
+		Size = Vector3.new(mapW, 0.14, 16),
+		CFrame = CFrame.new(0, 0.07, 40),
+		Color = roadColor,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 	newPart({
-		Name = "CrossRoad",
+		Name = "SecondStreet",
 		Size = Vector3.new(mapW, 0.14, 16),
-		CFrame = CFrame.new(0, 0.08, 68),
-		Color = Color3.fromRGB(44, 44, 48),
-		Material = Enum.Material.Asphalt,
+		CFrame = CFrame.new(0, 0.07, 140),
+		Color = roadColor,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "FortRoad",
+		Size = Vector3.new(20, 0.14, 225),
+		CFrame = CFrame.new(0, 0.07, 77.5),
+		Color = roadColor,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 
-	-- dirt paths to the POIs
+	-- dashed centre lines
+	for x = -216, 216, 24 do
+		if math.abs(x) > 16 then
+			for _, z in ipairs({ 40, 140 }) do
+				newPart({
+					Name = "RoadLine",
+					Size = Vector3.new(9, 0.02, 0.5),
+					CFrame = CFrame.new(x, 0.15, z),
+					Color = lineColor,
+					Material = Enum.Material.SmoothPlastic,
+					CanCollide = false,
+					CanQuery = false,
+				}, workspace)
+			end
+		end
+	end
+	for z = -24, 182, 22 do
+		if math.abs(z - 40) > 12 and math.abs(z - 140) > 12 then
+			newPart({
+				Name = "RoadLine",
+				Size = Vector3.new(0.5, 0.02, 8),
+				CFrame = CFrame.new(0, 0.15, z),
+				Color = lineColor,
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CanQuery = false,
+			}, workspace)
+		end
+	end
+
+	-- sidewalks (flat, non-colliding strips)
 	for _, spec in ipairs({
-		{ size = Vector3.new(79, 0.12, 7), position = Vector3.new(48.5, 0.06, -22) },
-		{ size = Vector3.new(8, 0.12, 19), position = Vector3.new(88, 0.06, -13) },
-		{ size = Vector3.new(79, 0.12, 7), position = Vector3.new(-48.5, 0.06, -22) },
-		{ size = Vector3.new(8, 0.12, 19), position = Vector3.new(-88, 0.06, -13) },
-		{ size = Vector3.new(10, 0.12, 10), position = Vector3.new(92, 0.06, 80) },
-		{ size = Vector3.new(10, 0.12, 10), position = Vector3.new(-92, 0.06, 80) },
-		{ size = Vector3.new(9, 0.12, 32), position = Vector3.new(-70, 0.06, 92) },
-		{ size = Vector3.new(9, 0.12, 46), position = Vector3.new(36, 0.06, 99) },
-		{ size = Vector3.new(8, 0.12, 50), position = Vector3.new(118, 0.06, 101) },
-		{ size = Vector3.new(38, 0.12, 7), position = Vector3.new(103, 0.06, 126) },
-		{ size = Vector3.new(9, 0.12, 108), position = Vector3.new(150, 0.06, -84) },
-		{ size = Vector3.new(9, 0.12, 106), position = Vector3.new(-150, 0.06, -83) },
-		{ size = Vector3.new(10, 0.12, 130), position = Vector3.new(0, 0.06, -174) },
+		-- E-W street curbs (left and right of Fort Road)
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(-128, 0.05, 29) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(128, 0.05, 29) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(-128, 0.05, 51) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(128, 0.05, 51) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(-128, 0.05, 129) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(128, 0.05, 129) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(-128, 0.05, 151) },
+		{ size = Vector3.new(224, 0.1, 6), position = Vector3.new(128, 0.05, 151) },
+		-- Fort Road curbs
+		{ size = Vector3.new(6, 0.1, 59), position = Vector3.new(-13, 0.05, -3.5) },
+		{ size = Vector3.new(6, 0.1, 59), position = Vector3.new(13, 0.05, -3.5) },
+		{ size = Vector3.new(6, 0.1, 72), position = Vector3.new(-13, 0.05, 90) },
+		{ size = Vector3.new(6, 0.1, 72), position = Vector3.new(13, 0.05, 90) },
+		{ size = Vector3.new(6, 0.1, 36), position = Vector3.new(-13, 0.05, 172) },
+		{ size = Vector3.new(6, 0.1, 36), position = Vector3.new(13, 0.05, 172) },
+		-- paved walkway from the fort's back to Mercy Hospital
+		{ size = Vector3.new(8, 0.1, 122), position = Vector3.new(0, 0.05, -167) },
 	}) do
 		newPart({
-			Name = "DirtPath",
+			Name = "Sidewalk",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = Color3.fromRGB(62, 54, 40),
-			Material = Enum.Material.Sand,
+			Color = sidewalkColor,
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -9320,15 +9392,12 @@ end
 		Name = "BaseFloor",
 		Size = Vector3.new(126, 0.08, 74),
 		CFrame = CFrame.new(0, 0.04, -68),
-		Color = Color3.fromRGB(58, 44, 32),
-		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(132, 132, 136),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 
-	-- Four wall pieces with a 16-stud open gate in the front so players can
-	-- walk straight out to town. Zombies still attack the wall pieces; if the
-	-- wall falls, the gate is open for them too.
 	local barrierSpecs = {
 		{ size = Vector3.new(50, 2.6, 2), position = Vector3.new(-33, 1.3, -35) },
 		{ size = Vector3.new(50, 2.6, 2), position = Vector3.new(33, 1.3, -35) },
@@ -9340,8 +9409,8 @@ end
 			Name = "Barrier",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = WOOD,
-			Material = Enum.Material.WoodPlanks,
+			Color = Color3.fromRGB(150, 124, 92),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 		table.insert(State.barriers, barrier)
@@ -9355,8 +9424,8 @@ end
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
-	spawn.Color = Color3.fromRGB(80, 80, 90)
-	spawn.Material = Enum.Material.Concrete
+	spawn.Color = Color3.fromRGB(120, 122, 128)
+	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = workspace
 	State.baseSpawn = spawn
 
@@ -9365,22 +9434,21 @@ end
 			Name = "SignPost",
 			Size = Vector3.new(0.5, 8.6, 0.5),
 			CFrame = CFrame.new(x, 4.3, -35),
-			Color = Color3.fromRGB(70, 52, 36),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(84, 90, 104),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
 	end
 	makeSign("FORT ZOMBIE", Vector3.new(0, 8.0, -35), 18, true)
 
-	-- How-to-play notice board beside the spawn path to the shop pads.
 	for _, x in ipairs({ 12, 28 }) do
 		newPart({
 			Name = "NoticePost",
 			Size = Vector3.new(0.4, 5, 0.4),
 			CFrame = CFrame.new(x, 2.5, -76),
-			Color = Color3.fromRGB(70, 52, 36),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(84, 90, 104),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -9399,8 +9467,8 @@ end
 			Name = "Crate",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position.X, spec.size.Y * 0.5, spec.position.Z),
-			Color = Color3.fromRGB(120, 88, 54),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(180, 156, 122),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
@@ -9413,8 +9481,8 @@ end
 			Name = "Barrel",
 			Size = Vector3.new(3.2, 2.4, 2.4),
 			CFrame = CFrame.new(spot.X, 1.6, spot.Z) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(110, 62, 40),
-			Material = Enum.Material.CorrodedMetal,
+			Color = Color3.fromRGB(166, 136, 112),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
@@ -9426,8 +9494,8 @@ end
 					Name = "Sandbag",
 					Size = Vector3.new(3, 1.05, 1.5),
 					CFrame = CFrame.new(baseX + index * 3, 0.55 + row * 1.02, -43),
-					Color = Color3.fromRGB(150, 132, 96),
-					Material = Enum.Material.Fabric,
+					Color = Color3.fromRGB(198, 184, 154),
+					Material = Enum.Material.SmoothPlastic,
 					CanCollide = true,
 				}, workspace)
 			end
@@ -9456,8 +9524,8 @@ end
 			Name = "TorchPost",
 			Size = Vector3.new(0.35, 5, 0.35),
 			CFrame = CFrame.new(x, 2.5, -37.4),
-			Color = Color3.fromRGB(70, 52, 36),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(96, 100, 112),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -9484,8 +9552,8 @@ end
 			Name = "LanternPost",
 			Size = Vector3.new(0.6, 9, 0.6),
 			CFrame = CFrame.new(x, 4.5, -48),
-			Color = Color3.fromRGB(70, 52, 36),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(96, 100, 112),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
@@ -9501,8 +9569,8 @@ end
 			Name = "TowerLeg",
 			Size = Vector3.new(0.9, 8, 0.9),
 			CFrame = CFrame.new(offset.X, 4, -101 + offset.Y),
-			Color = Color3.fromRGB(88, 66, 44),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(146, 138, 128),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
@@ -9510,8 +9578,8 @@ end
 		Name = "TowerPlatform",
 		Size = Vector3.new(10, 0.6, 10),
 		CFrame = CFrame.new(0, 8, -101),
-		Color = Color3.fromRGB(104, 78, 50),
-		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(168, 158, 144),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 	for _, spec in ipairs({
@@ -9523,8 +9591,8 @@ end
 			Name = "TowerRail",
 			Size = spec.size,
 			CFrame = CFrame.new(spec.position),
-			Color = Color3.fromRGB(88, 66, 44),
-			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(146, 138, 128),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
@@ -9533,574 +9601,528 @@ end
 	truss.Size = Vector3.new(2, 8.6, 2)
 	truss.CFrame = CFrame.new(0, 4.3, -94.6)
 	truss.Anchored = true
-	truss.Color = Color3.fromRGB(76, 80, 90)
-	truss.Material = Enum.Material.Metal
+	truss.Color = Color3.fromRGB(150, 154, 164)
+	truss.Material = Enum.Material.SmoothPlastic
 	truss.Parent = workspace
 	makeLamp(Vector3.new(4, 9.4, -101), 1.4, 30)
 
 	----------------------------------------------------------------
-	-- STREETLIGHTS + CARS
+	-- STREETLIGHTS + CLEAN CARS
 	----------------------------------------------------------------
 	for _, spot in ipairs({
-		Vector2.new(13, -18), Vector2.new(-13, 24), Vector2.new(13, 44),
-		Vector2.new(-13, 88), Vector2.new(13, 112), Vector2.new(-13, 146),
+		Vector2.new(-140, 27), Vector2.new(-40, 27), Vector2.new(60, 27), Vector2.new(160, 27),
+		Vector2.new(-90, 53), Vector2.new(20, 53), Vector2.new(120, 53),
+		Vector2.new(-150, 127), Vector2.new(-40, 127), Vector2.new(80, 127), Vector2.new(190, 127),
+		Vector2.new(-100, 153), Vector2.new(30, 153), Vector2.new(140, 153),
+		Vector2.new(-13.5, 16), Vector2.new(-13.5, 72), Vector2.new(13.5, 104), Vector2.new(13.5, 176),
 	}) do
 		makeStreetlight(spot.X, spot.Y)
 	end
 
-	makeCar(13, 6, 0, Color3.fromRGB(120, 70, 60))
-	makeCar(-13, 34, 180, Color3.fromRGB(80, 100, 120))
-	makeCar(13, 100, 0, Color3.fromRGB(110, 110, 80))
-	makeCar(-13, 130, 180, Color3.fromRGB(90, 90, 90))
-	makeCar(13, 156, 0, Color3.fromRGB(100, 76, 70))
+	makeCar(60, 35, 0, Color3.fromRGB(156, 98, 92))
+	makeCar(-100, 45.5, 180, Color3.fromRGB(112, 136, 160))
+	makeCar(120, 135, 0, Color3.fromRGB(170, 166, 128))
+	makeCar(-60, 145.5, 180, Color3.fromRGB(132, 140, 146))
+	makeCar(6.5, 10, 90, Color3.fromRGB(146, 128, 150))
 
 	----------------------------------------------------------------
-	-- DINER (food)
+	-- NEIGHBOURHOOD LANDMARKS (bigger, cleaner buildings)
 	----------------------------------------------------------------
-	buildBuilding(88, 12, 34, 22, 9, Color3.fromRGB(120, 66, 58), Color3.fromRGB(54, 42, 38), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(150, 146, 138), roofMaterial = Enum.Material.Metal,
-		trimColor = Color3.fromRGB(64, 68, 76), trimMaterial = Enum.Material.Metal,
-		foundationColor = Color3.fromRGB(92, 92, 96), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(250, 170, 110), roofUnit = true,
-	})
-	addAwning(88, 12, 22, 9, Color3.fromRGB(200, 70, 60))
-	makeSign("DINER", Vector3.new(88, 12, 1), 14)
-	makeTable(88, 17, 20, 4, 2.4)
-	makeFood(Vector3.new(80, 3.0, 17), "burger")
-	makeFood(Vector3.new(88, 2.65, 17), "soda")
-	makeFood(Vector3.new(96, 3.0, 17), "burger")
-	makeTable(98, 5, 4, 4, 2.1)
-	makeFood(Vector3.new(98, 2.35, 5), "soda")
-	makeLamp(Vector3.new(88, 6.4, 12), 1.5, 26)
-
-	----------------------------------------------------------------
-	-- HOUSE A (food, flashlight, cash)
-	----------------------------------------------------------------
-	buildBuilding(-88, 10, 26, 20, 8, Color3.fromRGB(92, 92, 98), Color3.fromRGB(48, 44, 44), {
-		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(80, 62, 46), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(60, 58, 62), trimMaterial = Enum.Material.Wood,
-		shutters = true, shutterColor = Color3.fromRGB(58, 76, 100), shutterMaterial = Enum.Material.Wood,
-		chimney = true, rails = true,
-	})
-	makeSign("ABANDONED HOUSE", Vector3.new(-88, 11, 0), 18)
-	makeTable(-88, 13, 6, 3, 2.3)
-	makeFood(Vector3.new(-89, 2.5, 13), "beans")
-	makeTable(-80, 5, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(-80, 1.8, 5))
-	makeCashStash(Vector3.new(-96, 0, 16), 45, "houseA_cash")
-	makeLamp(Vector3.new(-88, 6, 10), 1.4, 24)
-
-	----------------------------------------------------------------
-	-- HOUSE B (medkit, flashlight, cash)
-	----------------------------------------------------------------
-	buildBuilding(-92, 96, 28, 22, 9, Color3.fromRGB(110, 96, 80), Color3.fromRGB(50, 40, 36), {
-		wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(86, 66, 46), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(76, 62, 48), trimMaterial = Enum.Material.Wood,
-		foundationMaterial = Enum.Material.Cobblestone, foundationColor = Color3.fromRGB(88, 84, 78),
-		shutters = true, shutterColor = Color3.fromRGB(92, 60, 46), shutterMaterial = Enum.Material.Wood,
-		chimney = true, rails = true,
-	})
-	makeSign("ABANDONED HOUSE", Vector3.new(-92, 12, 85), 18)
-	makeTable(-92, 101, 7, 3, 2.3)
-	makeFood(Vector3.new(-92, 2.45, 101), "medkit")
-	makeTable(-85, 90, 4, 3, 1.8)
-	makeFood(Vector3.new(-85, 2.05, 90), "soda")
-	makeTable(-102, 106, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(-102, 1.825, 106))
-	makeCashStash(Vector3.new(-85, 0, 93), 55, "houseB_cash")
-	makeLamp(Vector3.new(-92, 6.8, 96), 1.4, 26)
-
-	----------------------------------------------------------------
-	-- HOUSE C (food, cash)
-	----------------------------------------------------------------
-	buildBuilding(88, 140, 26, 20, 8, Color3.fromRGB(86, 94, 104), Color3.fromRGB(44, 46, 50), {
-		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.WoodPlanks,
-		floorColor = Color3.fromRGB(84, 70, 56), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(60, 66, 78), trimMaterial = Enum.Material.Wood,
-		shutters = true, shutterColor = Color3.fromRGB(60, 70, 86), shutterMaterial = Enum.Material.Wood,
-		chimney = true, rails = true,
-	})
-	makeSign("ABANDONED HOUSE", Vector3.new(88, 11, 130), 18)
-	makeTable(88, 145, 6, 3, 2.3)
-	makeFood(Vector3.new(88, 2.9, 145), "burger")
-	makeTable(96, 135, 4, 3, 1.8)
-	makeFood(Vector3.new(96, 2.0, 135), "beans")
-	makeCashStash(Vector3.new(78, 0, 133), 45, "houseC_cash")
-	makeLamp(Vector3.new(88, 6, 140), 1.4, 24)
-
-	----------------------------------------------------------------
-	-- GUN SHOP (free guns + cash)
-	----------------------------------------------------------------
-	buildBuilding(92, 96, 32, 22, 10, Color3.fromRGB(74, 82, 96), Color3.fromRGB(38, 42, 50), {
-		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(100, 102, 106), roofMaterial = Enum.Material.DiamondPlate,
-		trimColor = Color3.fromRGB(38, 42, 50), trimMaterial = Enum.Material.Metal,
-		foundationColor = Color3.fromRGB(72, 74, 80), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(90, 110, 130), roofUnit = true,
-	})
-	makeSign("GUN SHOP", Vector3.new(92, 13, 85), 14)
-	makeGunRack("smg", Vector3.new(81, 0, 91))
-	makeGunRack("viper", Vector3.new(81, 0, 94))
-	makeGunRack("shotgun", Vector3.new(81, 0, 97))
-	makeGunRack("rifle", Vector3.new(81, 0, 103))
-	makeGunRack("magnum", Vector3.new(81, 0, 88))
-	makeGunRack("sniper", Vector3.new(103, 0, 89))
-	makeGunRack("carbine", Vector3.new(103, 0, 95))
-	makeGunRack("autoshotgun", Vector3.new(103, 0, 101))
-	makeTable(98, 104, 16, 3, 2.4)
-	makeCashStash(Vector3.new(98, 2.3, 104), 70, "gunshop_cash")
-	makeLamp(Vector3.new(92, 7.4, 96), 1.6, 28)
-
-	----------------------------------------------------------------
-	-- GAS STATION (food)
-	----------------------------------------------------------------
-	buildBuilding(-70, 140, 24, 18, 8, Color3.fromRGB(96, 88, 70), Color3.fromRGB(40, 40, 38), {
-		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(110, 106, 96), roofMaterial = Enum.Material.Metal,
-		trimColor = Color3.fromRGB(64, 58, 46), trimMaterial = Enum.Material.Metal,
-		foundationColor = Color3.fromRGB(90, 86, 80), foundationMaterial = Enum.Material.Concrete,
-		roofUnit = true,
-	})
-	makeSign("GAS STATION", Vector3.new(-70, 11, 131), 16)
-	makeTable(-70, 143, 8, 3, 2.3)
-	makeFood(Vector3.new(-72, 2.55, 143), "soda")
-	makeFood(Vector3.new(-68, 2.9, 143), "burger")
-	makeFood(Vector3.new(-74, 2.5, 143), "beans")
-	for _, x in ipairs({ -80, -60 }) do
-		newPart({
-			Name = "CanopyPost",
-			Size = Vector3.new(0.5, 5, 0.5),
-			CFrame = CFrame.new(x, 2.5, 117),
-			Color = Color3.fromRGB(70, 70, 66),
-			Material = Enum.Material.Metal,
-			CanCollide = false,
-		}, workspace)
+	local function placeSchool(cx, cz)
+		buildBuilding(cx, cz, 60, 36, 13, Color3.fromRGB(228, 210, 164), Color3.fromRGB(84, 86, 96), {
+			doorNorth = true, population = 16, roofMaterial = Enum.Material.SmoothPlastic,
+			floorColor = Color3.fromRGB(180, 174, 162), trimColor = Color3.fromRGB(246, 242, 232),
+			windowColor = Color3.fromRGB(142, 182, 216), roofUnit = true,
+		})
+		addAwning(cx, cz, 36, 13, Color3.fromRGB(88, 122, 194), true)
+		makeSign("INFECTED HIGH SCHOOL", Vector3.new(cx, 17, cz + 18), 26)
+		makeTable(cx - 14, cz - 5, 22, 4.5, 2.2)
+		makeFoodOnTable("burger", cx - 21, cz - 5, 2.2)
+		makeFoodOnTable("burger", cx - 16, cz - 5, 2.2)
+		makeFoodOnTable("soda", cx - 11, cz - 5, 2.2)
+		makeFoodOnTable("soda", cx - 6, cz - 5, 2.2)
+		makeTable(cx + 14, cz - 5, 22, 4.5, 2.2)
+		makeFoodOnTable("beans", cx + 6, cz - 5, 2.2)
+		makeFoodOnTable("burger", cx + 11, cz - 5, 2.2)
+		makeFoodOnTable("soda", cx + 16, cz - 5, 2.2)
+		makeFoodOnTable("beans", cx + 21, cz - 5, 2.2)
+		makeTable(cx - 20, cz + 6, 9, 3.5, 1.8)
+		makeFoodOnTable("medkit", cx - 23, cz + 6, 1.8)
+		makeFoodOnTable("medkit", cx - 18, cz + 6, 1.8)
+		makeTable(cx + 19, cz + 6, 11, 3.5, 2.2)
+		makeCashStash(Vector3.new(cx + 21.5, 2.1, cz + 6), 95, "school_cash")
+		makeFlashlightPickup(Vector3.new(cx + 16.5, 2.225, cz + 6))
+		makeLamp(Vector3.new(cx - 15, 10, cz), 1.8, 36)
+		makeLamp(Vector3.new(cx + 15, 10, cz), 1.8, 36)
+		makeLamp(Vector3.new(cx, 10, cz - 10), 1.6, 32)
 	end
-	newPart({
-		Name = "CanopyRoof",
-		Size = Vector3.new(26, 0.4, 14),
-		CFrame = CFrame.new(-70, 5.2, 117),
-		Color = Color3.fromRGB(120, 110, 90),
-		Material = Enum.Material.Metal,
-		CanCollide = true,
-	}, workspace)
-	for _, x in ipairs({ -76, -64 }) do
+
+	local function placePoliceHQ(cx, cz)
+		buildBuilding(cx, cz, 58, 36, 13, Color3.fromRGB(160, 178, 210), Color3.fromRGB(68, 76, 94), {
+			doorNorth = true, population = 14, roofMaterial = Enum.Material.SmoothPlastic,
+			floorColor = Color3.fromRGB(186, 188, 194), trimColor = Color3.fromRGB(238, 240, 244),
+			windowColor = Color3.fromRGB(142, 184, 220), roofUnit = true,
+		})
+		addAwning(cx, cz, 36, 13, Color3.fromRGB(74, 100, 158), true)
+		makeSign("POLICE HQ", Vector3.new(cx, 17, cz + 18), 22)
+		makeGunRack("viper", Vector3.new(cx - 24, 0, cz - 8))
+		makeGunRack("carbine", Vector3.new(cx - 24, 0, cz - 1))
+		makeGunRack("autoshotgun", Vector3.new(cx - 24, 0, cz + 6))
+		makeGunRack("lmg", Vector3.new(cx + 24, 0, cz - 2))
+		makeTable(cx + 10, cz - 9, 15, 3.5, 2.4)
+		makeCashStash(Vector3.new(cx + 13, 2.3, cz - 9), 130, "policehq_cash")
+		makeFoodOnTable("medkit", cx + 4, cz - 9, 2.4)
+		makeFoodOnTable("medkit", cx + 7, cz - 9, 2.4)
+		makeTable(cx - 15, cz - 9, 8, 3.5, 1.8)
+		makeFlashlightPickup(Vector3.new(cx - 15, 1.825, cz - 9))
+		makeLamp(Vector3.new(cx - 14, 10, cz), 1.8, 36)
+		makeLamp(Vector3.new(cx + 14, 10, cz), 1.8, 36)
+	end
+
+	-- Row A (south of Main Street, facing north onto Main Street) --------------
+	-- Warehouse (-202, 1)
+	buildBuilding(-202, 1, 60, 42, 15, Color3.fromRGB(170, 176, 184), Color3.fromRGB(74, 78, 88), {
+		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(176, 176, 178), trimColor = Color3.fromRGB(240, 242, 244),
+		windowColor = Color3.fromRGB(132, 164, 188), roofUnit = true,
+	})
+	makeSign("WAREHOUSE", Vector3.new(-202, 18.5, 22), 18)
+	makeGunRack("minigun", Vector3.new(-226, 0, 14))
+	makeGunRack("flamethrower", Vector3.new(-178, 0, 7))
+	makeCashStash(Vector3.new(-177, 0, 16), 80, "warehouse_cash")
+	makeTable(-202, -8, 12, 4, 2.3)
+	makeFood(Vector3.new(-202, 2.45, -8), "medkit")
+	for _, spot in ipairs({
+		Vector2.new(-224, -12), Vector2.new(-221, -4), Vector2.new(-181, -14),
+		Vector2.new(-178, -5), Vector2.new(-223, 8), Vector2.new(-179, 11),
+	}) do
 		newPart({
-			Name = "GasPump",
-			Size = Vector3.new(1.6, 3, 1.2),
-			CFrame = CFrame.new(x, 1.5, 117),
-			Color = Color3.fromRGB(160, 60, 50),
-			Material = Enum.Material.CorrodedMetal,
+			Name = "WarehouseCrate",
+			Size = Vector3.new(5.5, 5.5, 5.5),
+			CFrame = CFrame.new(spot.X, 2.75, spot.Y),
+			Color = Color3.fromRGB(184, 172, 152),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
-	makeLamp(Vector3.new(-70, 7, 140), 1.4, 24)
+	makeLamp(Vector3.new(-202, 12, 1), 2, 40)
+	makeLamp(Vector3.new(-216, 12, 9), 1.6, 34)
+	makeLamp(Vector3.new(-188, 12, -9), 1.6, 34)
 
-	----------------------------------------------------------------
-	-- CHURCH (medkits, flashlight, graveyard)
-	----------------------------------------------------------------
-	buildBuilding(-150, -165, 30, 42, 14, Color3.fromRGB(120, 116, 108), Color3.fromRGB(44, 42, 40), {
-		doorNorth = true,
-		wallMaterial = Enum.Material.Granite, floorMaterial = Enum.Material.Marble,
-		floorColor = Color3.fromRGB(120, 116, 110), roofMaterial = Enum.Material.Slate,
-		trimColor = Color3.fromRGB(86, 82, 76), trimMaterial = Enum.Material.Marble,
-		foundationColor = Color3.fromRGB(80, 78, 74), foundationMaterial = Enum.Material.Granite,
-		windowColor = Color3.fromRGB(150, 130, 90), rails = true,
+	-- Church (-142, -4)
+	buildBuilding(-142, -4, 40, 52, 17, Color3.fromRGB(208, 206, 200), Color3.fromRGB(82, 84, 92), {
+		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(178, 176, 170), trimColor = Color3.fromRGB(242, 240, 234),
+		windowColor = Color3.fromRGB(170, 190, 208), rails = true,
 	})
-	makeSign("CHURCH", Vector3.new(-150, 17, -142), 12)
-	for _, z in ipairs({ -156, -162, -168 }) do
-		for _, x in ipairs({ -158, -142 }) do
+	makeSign("CHURCH", Vector3.new(-142, 20.5, 22), 14)
+	for _, z in ipairs({ 8, 1, -6, -13 }) do
+		for _, x in ipairs({ -153, -131 }) do
 			newPart({
 				Name = "Pew",
-				Size = Vector3.new(9, 0.4, 1.6),
+				Size = Vector3.new(13, 0.5, 1.8),
 				CFrame = CFrame.new(x, 1.2, z),
-				Color = Color3.fromRGB(82, 60, 42),
-				Material = Enum.Material.Wood,
+				Color = Color3.fromRGB(190, 172, 146),
+				Material = Enum.Material.SmoothPlastic,
 				CanCollide = true,
 			}, workspace)
 			newPart({
 				Name = "PewBack",
-				Size = Vector3.new(9, 0.9, 0.25),
-				CFrame = CFrame.new(x, 1.65, z + 0.8),
-				Color = Color3.fromRGB(82, 60, 42),
-				Material = Enum.Material.Wood,
+				Size = Vector3.new(13, 1.0, 0.28),
+				CFrame = CFrame.new(x, 1.75, z + 0.85),
+				Color = Color3.fromRGB(190, 172, 146),
+				Material = Enum.Material.SmoothPlastic,
 				CanCollide = true,
 			}, workspace)
 		end
 	end
 	newPart({
 		Name = "Altar",
-		Size = Vector3.new(8, 1.6, 2.4),
-		CFrame = CFrame.new(-150, 0.8, -180),
-		Color = Color3.fromRGB(104, 84, 62),
-		Material = Enum.Material.Wood,
+		Size = Vector3.new(10, 1.8, 2.8),
+		CFrame = CFrame.new(-142, 0.9, -24),
+		Color = Color3.fromRGB(228, 224, 216),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
-	makeFood(Vector3.new(-152, 1.6, -180), "medkit")
-	makeFood(Vector3.new(-148, 1.6, -180), "medkit")
-	makeFlashlightPickup(Vector3.new(-153, 1.55, -180))
+	makeFood(Vector3.new(-144.5, 1.8, -24), "medkit")
+	makeFood(Vector3.new(-139.5, 1.8, -24), "medkit")
+	makeFlashlightPickup(Vector3.new(-146, 1.85, -24))
 	newPart({
 		Name = "Steeple",
-		Size = Vector3.new(10, 6, 10),
-		CFrame = CFrame.new(-150, 17, -180),
-		Color = Color3.fromRGB(120, 116, 108),
-		Material = Enum.Material.Slate,
+		Size = Vector3.new(12, 8, 12),
+		CFrame = CFrame.new(-142, 21, -24),
+		Color = Color3.fromRGB(208, 206, 200),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
 	newPart({
 		Name = "SteepleRoof",
-		Size = Vector3.new(12, 0.6, 12),
-		CFrame = CFrame.new(-150, 20.3, -180),
-		Color = Color3.fromRGB(60, 58, 56),
-		Material = Enum.Material.Slate,
+		Size = Vector3.new(14, 0.7, 14),
+		CFrame = CFrame.new(-142, 25.4, -24),
+		Color = Color3.fromRGB(86, 88, 96),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
-	makeLamp(Vector3.new(-150, 8, -165), 1.6, 30)
-
+	makeLamp(Vector3.new(-142, 12, 4), 1.7, 36)
+	makeLamp(Vector3.new(-142, 12, -16), 1.6, 34)
 	for index, spot in ipairs({
-		Vector2.new(-190, -150), Vector2.new(-180, -154), Vector2.new(-188, -162),
-		Vector2.new(-172, -158), Vector2.new(-192, -170), Vector2.new(-178, -166),
-		Vector2.new(-184, -176), Vector2.new(-172, -174),
+		Vector2.new(-156, -40), Vector2.new(-146, -40), Vector2.new(-136, -40), Vector2.new(-126, -40),
+		Vector2.new(-156, -48), Vector2.new(-146, -48), Vector2.new(-136, -48), Vector2.new(-126, -48),
+		Vector2.new(-151, -56), Vector2.new(-131, -56),
 	}) do
-		makeTombstone(spot.X, spot.Y, index * 17)
+		makeTombstone(spot.X, spot.Y, 0)
 	end
 
-	----------------------------------------------------------------
-	-- WAREHOUSE (minigun + cash)
-	----------------------------------------------------------------
-	buildBuilding(165, 138, 46, 32, 13, Color3.fromRGB(86, 88, 92), Color3.fromRGB(40, 42, 46), {
-		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
-		floorColor = Color3.fromRGB(96, 96, 98), roofMaterial = Enum.Material.CorrodedMetal,
-		trimColor = Color3.fromRGB(48, 50, 56), trimMaterial = Enum.Material.DiamondPlate,
-		foundationColor = Color3.fromRGB(70, 72, 76), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(74, 90, 104), roofUnit = true,
+	-- Diner (-90, 7)
+	buildBuilding(-90, 7, 44, 30, 10, Color3.fromRGB(208, 130, 114), Color3.fromRGB(86, 78, 82), {
+		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(184, 182, 176), trimColor = Color3.fromRGB(246, 240, 234),
+		windowColor = Color3.fromRGB(246, 192, 144), roofUnit = true,
 	})
-	makeSign("WAREHOUSE", Vector3.new(165, 16, 122), 16)
-	makeGunRack("minigun", Vector3.new(152, 0, 146))
-	makeGunRack("flamethrower", Vector3.new(178, 0, 142))
-	makeCashStash(Vector3.new(178, 0, 148), 80, "warehouse_cash")
-	makeTable(165, 128, 8, 3, 2.3)
-	makeFood(Vector3.new(165, 2.45, 128), "medkit")
-	for _, spot in ipairs({
-		Vector2.new(148, 128), Vector2.new(150, 134),
-		Vector2.new(180, 126), Vector2.new(182, 134),
-	}) do
+	addAwning(-90, 7, 30, 10, Color3.fromRGB(214, 94, 78), true)
+	makeSign("DINER", Vector3.new(-90, 13.5, 22), 16)
+	makeTable(-90, 12, 26, 4.5, 2.4)
+	makeFood(Vector3.new(-102, 3.0, 12), "burger")
+	makeFood(Vector3.new(-94, 2.65, 12), "soda")
+	makeFood(Vector3.new(-86, 3.0, 12), "burger")
+	makeFood(Vector3.new(-78, 2.65, 12), "soda")
+	makeTable(-77, 4, 5, 4, 2.1)
+	makeFood(Vector3.new(-77, 2.35, 4), "soda")
+	makeLamp(Vector3.new(-90, 8, 7), 1.5, 30)
+
+	-- House A (-41, 9)
+	buildBuilding(-41, 9, 34, 26, 10, Color3.fromRGB(188, 198, 210), Color3.fromRGB(76, 80, 90), {
+		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(164, 156, 144), trimColor = Color3.fromRGB(244, 244, 240),
+		chimney = true, rails = true, chimneyColor = Color3.fromRGB(152, 140, 128),
+	})
+	makeSign("ABANDONED HOUSE", Vector3.new(-41, 14.5, 22), 20)
+	furnishHouse(-41, 9, 34, 26, { "beans" }, true, 45, "houseA_cash")
+	makeLamp(Vector3.new(-41, 8, 9), 1.4, 28)
+
+	-- Row A right side: School, Police HQ, Gas Station, House B ----------------
+	placeSchool(46, 4)
+	placePoliceHQ(115, 4)
+
+	-- Gas Station (170, -6) with forecourt under the canopy towards Main Street
+	buildBuilding(170, -6, 32, 24, 10, Color3.fromRGB(226, 218, 200), Color3.fromRGB(90, 94, 98), {
+		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(180, 178, 172), trimColor = Color3.fromRGB(246, 242, 234),
+		roofUnit = true,
+	})
+	makeSign("GAS STATION", Vector3.new(170, 13.5, 6), 18)
+	makeTable(170, -3, 10, 3.5, 2.3)
+	makeFood(Vector3.new(167.5, 2.55, -3), "soda")
+	makeFood(Vector3.new(170, 2.9, -3), "burger")
+	makeFood(Vector3.new(172.5, 2.5, -3), "beans")
+	newPart({
+		Name = "Forecourt",
+		Size = Vector3.new(38, 0.11, 22),
+		CFrame = CFrame.new(170, 0.065, 19),
+		Color = Color3.fromRGB(174, 176, 180),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	for _, x in ipairs({ 157, 183 }) do
 		newPart({
-			Name = "WarehouseCrate",
-			Size = Vector3.new(5, 5, 5),
-			CFrame = CFrame.new(spot.X, 2.5, spot.Y),
-			Color = Color3.fromRGB(104, 78, 50),
-			Material = Enum.Material.Wood,
-			CanCollide = true,
+			Name = "CanopyPost",
+			Size = Vector3.new(0.6, 6, 0.6),
+			CFrame = CFrame.new(x, 3.1, 19),
+			Color = Color3.fromRGB(236, 236, 234),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
 		}, workspace)
 	end
-	makeLamp(Vector3.new(165, 10, 138), 1.8, 34)
+	newPart({
+		Name = "CanopyRoof",
+		Size = Vector3.new(34, 0.6, 16),
+		CFrame = CFrame.new(170, 6.3, 19),
+		Color = Color3.fromRGB(238, 238, 235),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
+	}, workspace)
+	newPart({
+		Name = "CanopyTrim",
+		Size = Vector3.new(34.4, 0.5, 16.4),
+		CFrame = CFrame.new(170, 5.95, 19),
+		Color = Color3.fromRGB(214, 94, 78),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	for _, x in ipairs({ 162, 178 }) do
+		newPart({
+			Name = "GasPump",
+			Size = Vector3.new(1.8, 3.2, 1.3),
+			CFrame = CFrame.new(x, 1.75, 19),
+			Color = Color3.fromRGB(214, 94, 78),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "GasPumpTop",
+			Size = Vector3.new(2.0, 0.3, 1.5),
+			CFrame = CFrame.new(x, 3.45, 19),
+			Color = Color3.fromRGB(240, 240, 238),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		}, workspace)
+	end
+	makeLamp(Vector3.new(170, 8, -6), 1.5, 28)
+
+	-- House B (214, 8)
+	buildBuilding(214, 8, 36, 28, 10, Color3.fromRGB(216, 202, 178), Color3.fromRGB(84, 78, 74), {
+		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(168, 158, 144), trimColor = Color3.fromRGB(246, 242, 234),
+		chimney = true, rails = true, chimneyColor = Color3.fromRGB(158, 142, 128),
+	})
+	makeSign("ABANDONED HOUSE", Vector3.new(214, 14.5, 22), 20)
+	furnishHouse(214, 8, 36, 28, { "medkit", "soda" }, true, 55, "houseB_cash")
+	makeLamp(Vector3.new(214, 8, 8), 1.4, 28)
+
+	-- Row B fixed buildings (facing south onto Main Street, front wall z = 58) --
+	-- House C (-115, 71) 34 x 26
+	buildBuilding(-115, 71, 34, 26, 10, Color3.fromRGB(178, 192, 174), Color3.fromRGB(80, 84, 82), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(168, 160, 148), trimColor = Color3.fromRGB(244, 244, 240),
+		chimney = true, rails = true, chimneyColor = Color3.fromRGB(152, 142, 132),
+	})
+	makeSign("ABANDONED HOUSE", Vector3.new(-115, 14.5, 58), 20)
+	furnishHouse(-115, 71, 34, 26, { "burger", "beans" }, false, 45, "houseC_cash")
+	makeLamp(Vector3.new(-115, 8, 71), 1.4, 28)
+
+	-- Gun Shop (96, 73) 42 x 30
+	buildBuilding(96, 73, 42, 30, 11, Color3.fromRGB(146, 160, 180), Color3.fromRGB(74, 80, 92), {
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(178, 180, 184), trimColor = Color3.fromRGB(242, 244, 248),
+		windowColor = Color3.fromRGB(132, 172, 206), roofUnit = true,
+	})
+	makeSign("GUN SHOP", Vector3.new(96, 14.5, 58), 18)
+	makeGunRack("smg", Vector3.new(80.5, 0, 66))
+	makeGunRack("magnum", Vector3.new(80.5, 0, 70))
+	makeGunRack("viper", Vector3.new(80.5, 0, 74))
+	makeGunRack("shotgun", Vector3.new(80.5, 0, 78))
+	makeGunRack("rifle", Vector3.new(80.5, 0, 82))
+	makeGunRack("sniper", Vector3.new(111.5, 0, 68))
+	makeGunRack("carbine", Vector3.new(111.5, 0, 74))
+	makeGunRack("autoshotgun", Vector3.new(111.5, 0, 80))
+	makeTable(96, 84, 14, 4, 2.4)
+	makeCashStash(Vector3.new(96, 2.3, 84), 70, "gunshop_cash")
+	makeLamp(Vector3.new(96, 8.5, 73), 1.7, 32)
 
 	----------------------------------------------------------------
-	-- MILITARY CHECKPOINT (RPG)
+	-- 15 RANDOM BUILDINGS ON NEIGHBOURHOOD LOTS (Row B + Row C)
 	----------------------------------------------------------------
-	makeSign("CHECKPOINT", Vector3.new(36, 9, 124), 16)
-	makeTent(36, 138)
-	makeGunRack("rpg", Vector3.new(36, 0, 138))
-	makeGunRack("plasma", Vector3.new(26, 0, 132))
-	makeGunRack("rocketpod", Vector3.new(46, 0, 132))
+	-- Slots 1..15 match the NEW_TOWN order; every server does random valid swaps
+	-- so the town changes while every building always fits and never overlaps.
+	-- Row B faces Main Street (front wall z = 58); Row C faces Second Street
+	-- (front wall z = 158).
+	local slotDefs = {
+		{ x = -33, front = 58, w = 30, d = 24 },   -- 1 cabin
+		{ x = -73, front = 58, w = 36, d = 30 },   -- 2 two-story
+		{ x = -114, front = 158, w = 34, d = 20 }, -- 3 trailer
+		{ x = -212, front = 58, w = 44, d = 36 },  -- 4 farmhouse
+		{ x = 41, front = 58, w = 50, d = 36 },    -- 5 mansion
+		{ x = -162, front = 58, w = 44, d = 32 },  -- 6 grocery
+		{ x = -159, front = 158, w = 38, d = 28 }, -- 7 pharmacy
+		{ x = 147, front = 58, w = 44, d = 32 },   -- 8 hardware
+		{ x = 135, front = 158, w = 36, d = 26 },  -- 9 liquor
+		{ x = 86, front = 158, w = 38, d = 28 },   -- 10 clothing
+		{ x = 199, front = 58, w = 46, d = 32 },   -- 11 police station
+		{ x = 35, front = 158, w = 38, d = 30 },   -- 12 hunting
+		{ x = -210, front = 158, w = 46, d = 32 }, -- 13 surplus
+		{ x = 182, front = 158, w = 34, d = 26 },  -- 14 black market
+		{ x = -69, front = 158, w = 36, d = 28 },  -- 15 pawn
+	}
+	local slotOrder = {}
+	for index = 1, #NEW_TOWN do
+		slotOrder[index] = index
+	end
+	for _ = 1, 300 do
+		local i = math.random(#NEW_TOWN)
+		local j = math.random(#NEW_TOWN)
+		if i ~= j then
+			local defI, defJ = NEW_TOWN[i], NEW_TOWN[j]
+			local slotI, slotJ = slotDefs[slotOrder[i]], slotDefs[slotOrder[j]]
+			if defI.w <= slotJ.w and defI.d <= slotJ.d and defJ.w <= slotI.w and defJ.d <= slotI.d then
+				slotOrder[i], slotOrder[j] = slotOrder[j], slotOrder[i]
+			end
+		end
+	end
+	for index, def in ipairs(NEW_TOWN) do
+		local slot = slotDefs[slotOrder[index]]
+		def.place(slot.x, slot.front + def.d * 0.5)
+	end
+
+	----------------------------------------------------------------
+	-- PARK + MILITARY CHECKPOINT (open fighting space between the streets)
+	----------------------------------------------------------------
+	-- paved plaza path across the middle of the park
+	newPart({
+		Name = "ParkPath",
+		Size = Vector3.new(224, 0.1, 7),
+		CFrame = CFrame.new(-128, 0.05, 110),
+		Color = sidewalkColor,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "ParkPath",
+		Size = Vector3.new(224, 0.1, 7),
+		CFrame = CFrame.new(128, 0.05, 110),
+		Color = sidewalkColor,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	makeSign("CHECKPOINT", Vector3.new(-150, 9.5, 95), 16)
+	makeTent(-150, 106)
+	makeGunRack("rpg", Vector3.new(-150, 0, 106))
+	makeGunRack("plasma", Vector3.new(-162, 0, 100))
+	makeGunRack("rocketpod", Vector3.new(-138, 0, 100))
 	for _, offset in ipairs({
-		Vector2.new(16, 130), Vector2.new(16, 134),
-		Vector2.new(56, 130), Vector2.new(56, 134),
+		Vector2.new(-172, 99), Vector2.new(-172, 103),
+		Vector2.new(-128, 99), Vector2.new(-128, 103),
 	}) do
 		newPart({
 			Name = "CheckpointSandbag",
-			Size = Vector3.new(3, 1.05, 1.5),
+			Size = Vector3.new(3.4, 1.1, 1.6),
 			CFrame = CFrame.new(offset.X, 0.55, offset.Y),
-			Color = Color3.fromRGB(140, 128, 96),
-			Material = Enum.Material.Fabric,
+			Color = Color3.fromRGB(198, 186, 156),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
-	for _, spot in ipairs({ Vector2.new(24, 144), Vector2.new(48, 144) }) do
+	for _, spot in ipairs({ Vector2.new(-162, 114), Vector2.new(-138, 114) }) do
 		newPart({
 			Name = "AmmoCrate",
-			Size = Vector3.new(4, 3, 3),
-			CFrame = CFrame.new(spot.X, 1.5, spot.Y),
-			Color = Color3.fromRGB(76, 88, 60),
-			Material = Enum.Material.Metal,
+			Size = Vector3.new(4.4, 3.2, 3.2),
+			CFrame = CFrame.new(spot.X, 1.6, spot.Y),
+			Color = Color3.fromRGB(154, 168, 132),
+			Material = Enum.Material.SmoothPlastic,
 			CanCollide = true,
 		}, workspace)
 	end
-	makeFood(Vector3.new(24, 3.0, 144), "medkit")
+	makeFood(Vector3.new(-162, 3.2, 114), "medkit")
 
 	----------------------------------------------------------------
-	-- MERCY HOSPITAL (mutant zone)
+	-- MERCY HOSPITAL (south of the fort, bigger 84 x 56)
 	----------------------------------------------------------------
 	local hospitalX, hospitalZ = 0, -260
-	buildBuilding(hospitalX, hospitalZ, 64, 44, 14, Color3.fromRGB(198, 202, 202), Color3.fromRGB(72, 80, 84), {
+	buildBuilding(hospitalX, hospitalZ, 84, 56, 17, Color3.fromRGB(234, 238, 240), Color3.fromRGB(82, 92, 98), {
 		doorNorth = true,
 		mutant = true,
 		population = 14,
-		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.Pavement,
-		floorColor = Color3.fromRGB(156, 162, 166), roofMaterial = Enum.Material.Metal,
-		trimColor = Color3.fromRGB(116, 126, 132), trimMaterial = Enum.Material.Concrete,
-		foundationColor = Color3.fromRGB(96, 100, 104), foundationMaterial = Enum.Material.Concrete,
-		windowColor = Color3.fromRGB(110, 170, 190), roofUnit = true,
+		roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(192, 196, 200), trimColor = Color3.fromRGB(246, 248, 250),
+		windowColor = Color3.fromRGB(142, 196, 218), roofUnit = true,
 	})
-	makeSign("MERCY HOSPITAL", Vector3.new(hospitalX, 18, hospitalZ + 22), 22)
+	makeSign("MERCY HOSPITAL", Vector3.new(hospitalX, 21, hospitalZ + 28), 28)
 	State.hospitalCenter = Vector3.new(hospitalX, 0, hospitalZ)
 
-	-- red cross over the north entrance
 	newPart({
 		Name = "HospitalCrossV",
-		Size = Vector3.new(2.4, 7, 0.5),
-		CFrame = CFrame.new(hospitalX, 9.5, hospitalZ + 22.3),
-		Color = Color3.fromRGB(220, 50, 50),
-		Material = Enum.Material.Neon,
+		Size = Vector3.new(3.2, 9, 0.5),
+		CFrame = CFrame.new(hospitalX, 13, hospitalZ + 28.3),
+		Color = Color3.fromRGB(226, 74, 70),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 	newPart({
 		Name = "HospitalCrossH",
-		Size = Vector3.new(7, 2.4, 0.5),
-		CFrame = CFrame.new(hospitalX, 9.5, hospitalZ + 22.3),
-		Color = Color3.fromRGB(220, 50, 50),
-		Material = Enum.Material.Neon,
+		Size = Vector3.new(9, 3.2, 0.5),
+		CFrame = CFrame.new(hospitalX, 13, hospitalZ + 28.3),
+		Color = Color3.fromRGB(226, 74, 70),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 
-	-- reception and loot
-	makeTable(hospitalX, hospitalZ + 12, 22, 3, 2.4)
-	makeFoodOnTable("medkit", hospitalX - 7, hospitalZ + 12, 2.4)
-	makeFoodOnTable("medkit", hospitalX + 7, hospitalZ + 12, 2.4)
-	makeTable(hospitalX + 26, hospitalZ + 14, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(hospitalX + 26, 1.825, hospitalZ + 14))
+	-- reception and loot (desk sits behind the elevator pad)
+	makeTable(hospitalX, hospitalZ + 10, 30, 4, 2.4)
+	makeFoodOnTable("medkit", hospitalX - 10, hospitalZ + 10, 2.4)
+	makeFoodOnTable("medkit", hospitalX + 10, hospitalZ + 10, 2.4)
+	makeTable(hospitalX + 32, hospitalZ + 14, 7, 4, 1.8)
+	makeFlashlightPickup(Vector3.new(hospitalX + 32, 1.825, hospitalZ + 14))
+	makeCashStash(Vector3.new(hospitalX - 35, 0, hospitalZ + 18), 100, "hospital_cash")
+	makeGunRack("smg", Vector3.new(hospitalX + 34, 0, hospitalZ + 2))
 
 	-- beds
-	for _, x in ipairs({ -24, -14, 14, 24 }) do
-		for _, z in ipairs({ hospitalZ - 8, hospitalZ - 16 }) do
+	for _, x in ipairs({ -32, -21, 21, 32 }) do
+		for _, z in ipairs({ hospitalZ - 10, hospitalZ - 19 }) do
 			newPart({
 				Name = "HospitalBedFrame",
-				Size = Vector3.new(3.4, 0.8, 6.2),
+				Size = Vector3.new(4.2, 0.8, 7),
 				CFrame = CFrame.new(x, 0.7, z),
-				Color = Color3.fromRGB(120, 130, 135),
-				Material = Enum.Material.Metal,
+				Color = Color3.fromRGB(154, 164, 170),
+				Material = Enum.Material.SmoothPlastic,
 				CanCollide = true,
 			}, workspace)
 			newPart({
 				Name = "HospitalMattress",
-				Size = Vector3.new(3.0, 0.45, 5.6),
-				CFrame = CFrame.new(x, 1.3, z),
-				Color = Color3.fromRGB(225, 225, 220),
-				Material = Enum.Material.Fabric,
+				Size = Vector3.new(3.8, 0.5, 6.4),
+				CFrame = CFrame.new(x, 1.35, z),
+				Color = Color3.fromRGB(238, 238, 234),
+				Material = Enum.Material.SmoothPlastic,
 				CanCollide = true,
 			}, workspace)
 		end
 	end
-	makeFoodOnTop("medkit", -24, hospitalZ - 8, 1.525)
-	makeFoodOnTop("medkit", 24, hospitalZ - 16, 1.525)
+	makeFoodOnTop("medkit", -32, hospitalZ - 10, 1.6)
+	makeFoodOnTop("medkit", 32, hospitalZ - 19, 1.6)
 
 	-- operating area
 	newPart({
 		Name = "OperatingTable",
-		Size = Vector3.new(8, 1.4, 4),
-		CFrame = CFrame.new(hospitalX, 0.7, hospitalZ - 18),
-		Color = Color3.fromRGB(150, 160, 165),
-		Material = Enum.Material.Metal,
+		Size = Vector3.new(12, 1.4, 5),
+		CFrame = CFrame.new(hospitalX, 0.7, hospitalZ - 22),
+		Color = Color3.fromRGB(172, 182, 188),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = true,
 	}, workspace)
-	makeFoodOnTop("medkit", hospitalX - 1.5, hospitalZ - 18, 1.4)
-	makeLamp(Vector3.new(hospitalX, 8.5, hospitalZ - 18), 1.5, 26)
-	makeCashStash(Vector3.new(hospitalX - 28, 0, hospitalZ + 16), 100, "hospital_cash")
-	makeGunRack("smg", Vector3.new(hospitalX + 24, 0, hospitalZ + 4))
-	makeLamp(Vector3.new(hospitalX - 16, 8, hospitalZ + 6), 1.4, 28)
+	makeFoodOnTop("medkit", hospitalX - 2, hospitalZ - 22, 1.4)
+	makeLamp(Vector3.new(hospitalX, 11, hospitalZ - 22), 1.8, 34)
+	makeLamp(Vector3.new(hospitalX - 20, 11, hospitalZ + 8), 1.6, 34)
+	makeLamp(Vector3.new(hospitalX + 20, 11, hospitalZ + 8), 1.6, 34)
 
-	-- blood
+	-- blood on the hospital floor
 	for _, offset in ipairs({
-		Vector2.new(-18, 2), Vector2.new(12, -2), Vector2.new(4, -12), Vector2.new(20, -14),
+		Vector2.new(-24, 4), Vector2.new(16, -4), Vector2.new(6, -16),
+		Vector2.new(26, -18), Vector2.new(-26, -12), Vector2.new(-8, 18),
 	}) do
 		newPart({
 			Name = "Blood",
-			Size = Vector3.new(math.random(3, 6), 0.06, math.random(2, 5)),
-			CFrame = CFrame.new(hospitalX + offset.X, 0.33, hospitalZ + offset.Y),
-			Color = Color3.fromRGB(90, 18, 18),
+			Size = Vector3.new(math.random(4, 7), 0.04, math.random(3, 5)),
+			CFrame = CFrame.new(hospitalX + offset.X, 0.33, hospitalZ + offset.Y)
+				* CFrame.Angles(0, math.random() * 3, 0),
+			Color = Color3.fromRGB(82, 14, 14),
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 			CanQuery = false,
+			CastShadow = false,
 		}, workspace)
 	end
 
 	----------------------------------------------------------------
-	-- INFECTED HIGH SCHOOL (north-west, food jackpot)
+	-- MAP SIGN OUTSIDE THE FORT GATE
 	----------------------------------------------------------------
-	local function placeSchool(cx, cz)
-		buildBuilding(cx, cz, 46, 28, 11, Color3.fromRGB(150, 132, 94), Color3.fromRGB(58, 50, 44), {
-			population = 16,
-			wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
-			floorColor = Color3.fromRGB(118, 100, 78), roofMaterial = Enum.Material.Slate,
-			trimColor = Color3.fromRGB(70, 86, 110), trimMaterial = Enum.Material.Concrete,
-			foundationColor = Color3.fromRGB(96, 94, 90), foundationMaterial = Enum.Material.Concrete,
-			windowColor = Color3.fromRGB(120, 150, 190), roofUnit = true,
-		})
-		addAwning(cx, cz, 28, 11, Color3.fromRGB(60, 90, 150))
-		makeSign("INFECTED HIGH SCHOOL", Vector3.new(cx, 14.5, cz - 14), 24)
-		-- cafeteria: two long tables packed with food
-		makeTable(cx - 11, cz - 5, 18, 4, 2.2)
-		makeFoodOnTable("burger", cx - 17, cz - 5, 2.2)
-		makeFoodOnTable("burger", cx - 13, cz - 5, 2.2)
-		makeFoodOnTable("soda", cx - 9, cz - 5, 2.2)
-		makeFoodOnTable("soda", cx - 5, cz - 5, 2.2)
-		makeTable(cx + 11, cz - 5, 18, 4, 2.2)
-		makeFoodOnTable("beans", cx + 4, cz - 5, 2.2)
-		makeFoodOnTable("burger", cx + 8, cz - 5, 2.2)
-		makeFoodOnTable("soda", cx + 12, cz - 5, 2.2)
-		makeFoodOnTable("beans", cx + 16, cz - 5, 2.2)
-		-- nurse's office: medkits
-		makeTable(cx - 14, cz + 7, 7, 3, 1.8)
-		makeFoodOnTable("medkit", cx - 16, cz + 7, 1.8)
-		makeFoodOnTable("medkit", cx - 12, cz + 7, 1.8)
-		-- principal's office: cash + flashlight
-		makeTable(cx + 13, cz + 7, 8, 3, 2.2)
-		makeCashStash(Vector3.new(cx + 15, 2.1, cz + 7), 95, "school_cash")
-		makeFlashlightPickup(Vector3.new(cx + 11, 2.225, cz + 7))
-		makeLamp(Vector3.new(cx - 11, 8.2, cz), 1.5, 30)
-		makeLamp(Vector3.new(cx + 11, 8.2, cz), 1.5, 30)
-	end
-	placeSchool(-178, 140)
-
-	----------------------------------------------------------------
-	-- POLICE HQ (south-east, armory)
-	----------------------------------------------------------------
-	local function placePoliceHQ(cx, cz)
-		buildBuilding(cx, cz, 44, 28, 11, Color3.fromRGB(66, 84, 122), Color3.fromRGB(34, 40, 52), {
-			doorNorth = true,
-			population = 14,
-			wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Pavement,
-			floorColor = Color3.fromRGB(122, 126, 134), roofMaterial = Enum.Material.Slate,
-			trimColor = Color3.fromRGB(30, 36, 50), trimMaterial = Enum.Material.Metal,
-			foundationColor = Color3.fromRGB(84, 86, 92), foundationMaterial = Enum.Material.Concrete,
-			windowColor = Color3.fromRGB(96, 140, 190), roofUnit = true,
-		})
-		addAwning(cx, cz, 28, 11, Color3.fromRGB(40, 58, 96), true)
-		makeSign("POLICE HQ", Vector3.new(cx, 14.5, cz + 14), 20)
-		-- evidence lockup: four gun racks
-		makeGunRack("viper", Vector3.new(cx - 19, 0, cz - 7))
-		makeGunRack("carbine", Vector3.new(cx - 19, 0, cz - 1))
-		makeGunRack("autoshotgun", Vector3.new(cx - 19, 0, cz + 5))
-		makeGunRack("lmg", Vector3.new(cx + 19, 0, cz - 4))
-		-- confiscated cash + medkits on the back desk (south wall, away from the door)
-		makeTable(cx + 8, cz - 8, 12, 3, 2.4)
-		makeCashStash(Vector3.new(cx + 10, 2.3, cz - 8), 130, "policehq_cash")
-		makeFoodOnTable("medkit", cx + 4, cz - 8, 2.4)
-		makeFoodOnTable("medkit", cx + 6, cz - 8, 2.4)
-		makeTable(cx - 12, cz - 8, 6, 3, 1.8)
-		makeFlashlightPickup(Vector3.new(cx - 12, 1.825, cz - 8))
-		makeLamp(Vector3.new(cx - 11, 8.4, cz), 1.6, 30)
-		makeLamp(Vector3.new(cx + 11, 8.4, cz), 1.6, 30)
-	end
-	placePoliceHQ(150, -160)
-
-	----------------------------------------------------------------
-	-- RANDOM TOWN: 15 extra buildings placed fresh every server
-	----------------------------------------------------------------
-	-- Building lots. Each lot is a rectangle that never overlaps a landmark,
-	-- road or another lot; w/d is the largest building footprint the lot holds
-	-- with a 6-stud grassy margin all around. Every server shuffles which 15 of
-	-- the 16 lots are used and which building goes on which lot, so the town
-	-- changes every server but every building always fits.
-	local TOWN_LOTS = {
-		{ x = -170, z = -7, w = 48, d = 34 },   -- far south-west of the gate
-		{ x = -173, z = 36, w = 42, d = 26 },   -- west of the gate, behind the first row
-		{ x = 170, z = -7, w = 48, d = 34 },    -- far south-east of the gate
-		{ x = 173, z = 36, w = 42, d = 26 },    -- east of the gate, behind the first row
-		{ x = -37, z = 0, w = 34, d = 24 },     -- front row, left of the main road
-		{ x = -37, z = 37, w = 34, d = 24 },    -- front row, left of the main road (back)
-		{ x = 37, z = 0, w = 34, d = 24 },      -- front row, right of the main road
-		{ x = 37, z = 37, w = 34, d = 24 },     -- front row, right of the main road (back)
-		{ x = -165, z = 95, w = 40, d = 18 },   -- small lot west of House B
-		{ x = 165, z = 95, w = 40, d = 18 },    -- small lot east of the Gun Shop
-		{ x = -118, z = 138, w = 38, d = 30 },  -- between the School and the Gas Station
-		{ x = -101, z = -199, w = 38, d = 34 }, -- south-west flank (far)
-		{ x = -101, z = -149, w = 38, d = 34 }, -- south-west flank (near the fort)
-		{ x = 150, z = -215, w = 48, d = 34 },  -- south-east flank, behind Police HQ
-		{ x = 98, z = -202, w = 28, d = 32 },   -- south-east flank, west of Police HQ
-		{ x = 98, z = -146, w = 28, d = 32 },   -- south-east flank, near the fort
-	}
-	local blockers = {
-		{ minX = -76, maxX = 76, minZ = -116, maxZ = -18 },      -- fort + signs
-		{ minX = -42, maxX = 42, minZ = -292, maxZ = -228 },     -- hospital + porch
-		{ minX = MAP.minX, maxX = MAP.maxX, minZ = 55, maxZ = 80 }, -- cross road
-		{ minX = -14, maxX = 14, minZ = MAP.minZ, maxZ = MAP.maxZ }, -- main road
-		{ minX = 8, maxX = 66, minZ = 112, maxZ = 158 },         -- checkpoint
-		{ minX = -92, maxX = -48, minZ = 104, maxZ = 132 },      -- gas forecourt
-		{ minX = -196, maxX = -166, minZ = -180, maxZ = -146 },  -- graveyard
-		{ minX = -194, maxX = -138, minZ = -232, maxZ = -194 },  -- lake
-	}
-	for _, box in ipairs(State.buildings) do
-		table.insert(blockers, {
-			minX = box.minX - 8, maxX = box.maxX + 8,
-			minZ = box.minZ - 8, maxZ = box.maxZ + 8,
-		})
-	end
-	for _, lot in ipairs(TOWN_LOTS) do
-		table.insert(blockers, {
-			minX = lot.x - lot.w * 0.5 - 6, maxX = lot.x + lot.w * 0.5 + 6,
-			minZ = lot.z - lot.d * 0.5 - 6, maxZ = lot.z + lot.d * 0.5 + 6,
-		})
-	end
-
-	local function overlaps(a, b)
-		return a.minX < b.maxX and a.maxX > b.minX and a.minZ < b.maxZ and a.maxZ > b.minZ
-	end
-
-	-- Biggest buildings pick first so the mansion, farmhouse, police station and
-	-- military surplus always get one of the few large lots. 15 of the 16 lots
-	-- are used, chosen and filled fresh every server.
-	local defs = {}
-	for _, def in ipairs(NEW_TOWN) do
-		table.insert(defs, def)
-	end
-	table.sort(defs, function(a, b)
-		return a.w * a.d > b.w * b.d
-	end)
-	local freeLots = {}
-	for _, lot in ipairs(TOWN_LOTS) do
-		table.insert(freeLots, lot)
-	end
-	for _, def in ipairs(defs) do
-		local choices = {}
-		for _, lot in ipairs(freeLots) do
-			if def.w <= lot.w and def.d <= lot.d then
-				table.insert(choices, lot)
-			end
-		end
-		if #choices > 0 then
-			local lot = choices[math.random(#choices)]
-			for index = #freeLots, 1, -1 do
-				if freeLots[index] == lot then
-					table.remove(freeLots, index)
-					break
-				end
-			end
-			def.place(lot.x, lot.z)
-		end
-	end
-
-	-- map sign outside the gate
 	newPart({
 		Name = "MapSignPost",
 		Size = Vector3.new(0.5, 5, 0.5),
-		CFrame = CFrame.new(18, 2.5, -20),
-		Color = Color3.fromRGB(70, 52, 36),
-		Material = Enum.Material.Wood,
+		CFrame = CFrame.new(20, 2.5, -20),
+		Color = Color3.fromRGB(84, 90, 104),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("TOWN MAP - HOSPITAL + POLICE HQ SOUTH - SCHOOL + GAS STATION WEST - CHECKPOINT + WAREHOUSE NORTH", Vector3.new(18, 5.6, -20), 16, true)
+	makeSign("NEIGHBOURHOOD MAP - MAIN STREET + PARK + SECOND STREET - SHOPS AND HOUSES ON EVERY STREET - HOSPITAL SOUTH", Vector3.new(20, 5.6, -20), 16, true)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
-		CFrame = CFrame.new(18, 6.8, -20),
+		CFrame = CFrame.new(20, 6.8, -20),
 		Color = Color3.fromRGB(255, 214, 150),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -10113,13 +10135,36 @@ end
 	lampLight.Parent = mapLight
 
 	----------------------------------------------------------------
-	-- RANDOM NATURE
+	-- RANDOM NATURE (trees, bushes, rocks)
 	----------------------------------------------------------------
+	local function overlaps(a, b)
+		return a.minX < b.maxX and a.maxX > b.minX and a.minZ < b.maxZ and a.maxZ > b.minZ
+	end
+	local blockers = {
+		{ minX = -70, maxX = 70, minZ = -116, maxZ = -18 },       -- fort
+		{ minX = -52, maxX = 52, minZ = -294, maxZ = -224 },      -- hospital + porch
+		{ minX = -164, maxX = -118, minZ = -62, maxZ = -30 },     -- graveyard
+		{ minX = -176, maxX = -124, minZ = 92, maxZ = 118 },      -- checkpoint
+		{ minX = -196, maxX = -136, minZ = -234, maxZ = -192 },   -- lake
+		{ minX = -240, maxX = 240, minZ = 30, maxZ = 56 },        -- Main Street + curbs
+		{ minX = -240, maxX = 240, minZ = 124, maxZ = 156 },      -- Second Street + curbs
+		{ minX = -18, maxX = 18, minZ = -35, maxZ = 196 },        -- Fort Road + curbs
+		{ minX = 150, maxX = 190, minZ = 4, maxZ = 32 },          -- gas forecourt
+		{ minX = -8, maxX = 8, minZ = -230, maxZ = -104 },        -- hospital walkway
+		{ minX = -240, maxX = -16, minZ = 106, maxZ = 114 },      -- park path west
+		{ minX = 16, maxX = 240, minZ = 106, maxZ = 114 },        -- park path east
+	}
+	for _, box in ipairs(State.buildings) do
+		table.insert(blockers, {
+			minX = box.minX - 6, maxX = box.maxX + 6,
+			minZ = box.minZ - 6, maxZ = box.maxZ + 6,
+		})
+	end
 	local natureRects = {}
 	local function findNatureSpot(size)
-		for _ = 1, 120 do
-			local x = math.random(MAP.minX + 12, MAP.maxX - 12)
-			local z = math.random(MAP.minZ + 12, MAP.maxZ - 12)
+		for _ = 1, 160 do
+			local x = math.random(MAP.minX + 10, MAP.maxX - 10)
+			local z = math.random(MAP.minZ + 10, MAP.maxZ - 10)
 			local rect = {
 				minX = x - size, maxX = x + size,
 				minZ = z - size, maxZ = z + size,
@@ -10147,55 +10192,78 @@ end
 		return nil
 	end
 
-	for _ = 1, 16 do
+	for _ = 1, 30 do
 		local x, z = findNatureSpot(4)
 		if x then
 			makeTree(x, z)
 		end
 	end
-	for _ = 1, 9 do
+	for _ = 1, 16 do
 		local x, z = findNatureSpot(2.5)
 		if x then
 			makeBush(x, z)
 		end
 	end
-	for _ = 1, 7 do
+	for _ = 1, 10 do
 		local x, z = findNatureSpot(3)
 		if x then
 			makeRock(x, z)
 		end
 	end
 
-	-- lake (small pond south-west of the church)
+	-- lake (clean flat pond south-west of the church)
 	newPart({
 		Name = "Lake",
 		Size = Vector3.new(54, 0.25, 34),
 		CFrame = CFrame.new(-166, 0.12, -213),
-		Color = Color3.fromRGB(42, 76, 96),
-		Material = Enum.Material.Glass,
-		Transparency = 0.2,
+		Color = Color3.fromRGB(98, 140, 166),
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = 0.12,
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
 
 	----------------------------------------------------------------
-	-- ZOMBIE SPAWNS
+	-- BLOODSTAINS ON STREETS, SIDEWALKS, YARDS AND THE PARK
+	----------------------------------------------------------------
+	for _, spec in ipairs({
+		{ 0, 14, 0.16, 2.4, 0.4 }, { 34, 42, 0.16, 2.6, 1.2 }, { -70, 37, 0.16, 2.0, 0.7 },
+		{ 92, 45, 0.16, 2.2, 2.0 }, { -140, 141, 0.16, 2.5, 0.3 }, { 110, 136, 0.16, 2.0, 1.7 },
+		{ 0, 102, 0.16, 1.8, 0.9 }, { 0, 172, 0.16, 1.7, 2.4 }, { 60, 106, 0.03, 2.4, 0.5 },
+		{ 150, 106, 0.03, 2.0, 1.1 }, { 118, 118, 0.03, 1.6, 2.6 }, { 210, 112, 0.03, 2.1, 0.2 },
+		{ -205, 112, 0.03, 2.2, 1.5 }, { -96, 108, 0.03, 1.7, 0.8 }, { 44, 119, 0.03, 1.5, 2.2 },
+		{ 46, -24, 0.03, 2.0, 0.6 }, { 115, -24, 0.03, 1.8, 1.9 }, { -90, -12, 0.03, 1.6, 2.8 },
+		{ 214, -11, 0.03, 1.5, 1.0 }, { 30, 27, 0.12, 1.7, 0.4 }, { 112, 27, 0.12, 1.5, 1.1 },
+		{ -120, 27, 0.12, 1.6, 2.0 }, { -160, 51, 0.12, 1.9, 0.4 }, { -40, 51, 0.12, 1.6, 2.1 },
+		{ 90, 51, 0.12, 1.8, 1.3 }, { 180, 51, 0.12, 1.5, 0.1 }, { -150, 151, 0.12, 1.7, 0.9 },
+		{ -50, 151, 0.12, 1.5, 2.3 }, { 60, 151, 0.12, 1.8, 1.2 }, { 180, 151, 0.12, 1.6, 0.5 },
+		{ 10, -46, 0.10, 2.0, 0.8 }, { -22, -62, 0.10, 1.6, 2.2 }, { -4, -80, 0.10, 1.5, 1.4 },
+		{ 2, -150, 0.12, 1.8, 0.2 }, { 1, -205, 0.12, 1.6, 1.8 }, { -22, -222, 0.03, 2.2, 0.5 },
+		{ 20, -214, 0.03, 1.9, 1.6 }, { -6, -188, 0.03, 1.6, 2.5 }, { 170, 14, 0.14, 1.8, 0.9 },
+		{ 168, 25, 0.14, 1.5, 2.1 }, { 50, 98, 0.03, 1.8, 2.8 }, { -190, 116, 0.03, 1.6, 1.0 },
+		{ 160, 113, 0.03, 1.7, 0.3 }, { 190, 103, 0.03, 1.5, 1.9 },
+	}) do
+		stain(spec[1], spec[2], spec[3], spec[4], spec[5])
+	end
+
+	----------------------------------------------------------------
+	-- ZOMBIE SPAWN POINTS
 	----------------------------------------------------------------
 	State.spawnPoints = {
-		Vector3.new(0, 0, 20),
-		Vector3.new(0, 0, 100),
-		Vector3.new(0, 0, 150),
-		Vector3.new(-60, 0, 68),
-		Vector3.new(60, 0, 68),
-		Vector3.new(-150, 0, 68),
-		Vector3.new(150, 0, 68),
-		Vector3.new(150, 0, -80),
-		Vector3.new(-150, 0, -80),
-		Vector3.new(-90, 0, -90),
-		Vector3.new(90, 0, -90),
+		Vector3.new(0, 0, 12),
+		Vector3.new(0, 0, 40),
+		Vector3.new(0, 0, 80),
+		Vector3.new(0, 0, 110),
+		Vector3.new(0, 0, 140),
+		Vector3.new(0, 0, 178),
+		Vector3.new(-120, 0, 40),
+		Vector3.new(120, 0, 40),
+		Vector3.new(-120, 0, 140),
+		Vector3.new(120, 0, 140),
+		Vector3.new(110, 0, 106),
+		Vector3.new(-205, 0, 110),
 	}
 end
-
 
 ----------------------------------------------------------------
 -- PLAYERS
@@ -11443,7 +11511,7 @@ local DAY_LIGHTING = {
 	OutdoorAmbient = Color3.fromRGB(124, 126, 128),
 	FogColor = Color3.fromRGB(150, 152, 150),
 	FogStart = 110,
-	FogEnd = 720,
+	FogEnd = 760,
 }
 
 local NIGHT_LIGHTING = {

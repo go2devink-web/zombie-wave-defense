@@ -8,7 +8,7 @@ No waves. The horde starts small and **grows the longer you survive without dyin
 
 ![genre](https://img.shields.io/badge/genre-open--world%20survival-ff6b52)
 ![players](https://img.shields.io/badge/players-1--8-ff6b52)
-![map](https://img.shields.io/badge/map-430%20x%20470-6ffadd)
+![map](https://img.shields.io/badge/map-480%20x%20496-6ffadd)
 
 ---
 
@@ -79,27 +79,31 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 
   Click the gold **DAILY BOUNTIES** pad at the fort (left side of the spawn path, opposite the notice board) to claim every finished bounty at once; if none are done yet it tells you your progress. A toast appears the moment each bounty is completed. Bounty progress and claims are **saved**.
 
-## The town map (430 × 470, 27 buildings)
+## The neighbourhood map (480 × 496, bigger buildings)
 
-**Every server rolls a new town.** The twelve landmarks below stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint, the mutant hospital, the Infected High School and Police HQ. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)**, plus a handful of trees, bushes and rocks, are placed fresh at server start from **16 pre-built lots**, so nothing ever overlaps and every building always fits. The black market is never in the same place twice. The whole map is **430 × 470 studs** (down from 1000 × 1000) with light haze, so almost every landmark is in view from the fort.
+**It is laid out like a suburban neighbourhood, not a scattering of buildings.** A central **Fort Road** runs straight from the fort gate up between two rows of houses to **Main Street** (east-west), then a **park** with the Military Checkpoint, then **Second Street** (east-west) and one last row of buildings. Every building faces a street and every street has clean sidewalks and dashed centre lines, so the whole town is compact, two rows deep, with the wide open park in the middle for fighting.
 
-- **Doors you can walk through:** every doorway is 7 × 7 studs — tall and wide enough for an avatar — and the fort's front wall has an open **16-stud gate** in the middle. Regular zombies chase you through doorways and walk around buildings corner by corner to reach you (interior zombies will follow you out); bosses and spitters still stay outside.
-- **No more floating name labels:** building name boards are plain wooden sign boards over the door with no floating text drawn through walls. The only lettered boards are the info signs: FORT ZOMBIE, HOW TO PLAY, the TOWN MAP sign outside the gate and the lobby sign — plus the glowing shop/loot/pad labels you walk up to.
+**Every server rolls a new town.** The fixed landmarks stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint, the mutant hospital, the Infected High School and Police HQ. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)** are placed fresh at server start on **15 neighbourhood lots** (random valid swaps every server, so the black market is never in the same place twice and nothing ever overlaps). The whole map is **480 × 496 studs** with light haze, so almost every landmark is in view from the fort.
+
+- **Bigger buildings:** every house, shop, landmark and the hospital was enlarged (for example the hospital is now 84 × 56 studs, the school 60 × 36, the warehouse 60 × 42, the mansion 50 × 36, the farmhouse 40 × 32, the diner 44 × 30, the gun shop 42 × 30; houses are 34–36 wide, shops 34–44 wide). Interiors were re-furnished to fit the bigger rooms.
+- **Clean look:** walls, roofs, trim, roads, sidewalks, furniture, trees and cars all use flat **smooth plastic/concrete/glass** colours instead of noisy plank/slate/corrugated/cobblestone textures — everything reads clean and normal, with **bloodstains scattered on the streets, sidewalks, yards, park, inside every building and all over the hospital floors**.
+- **Doors you can walk through:** every doorway is **8 × 7.2 studs** — tall and wide enough for an avatar — and the fort's front wall has an open **16-stud gate** in the middle. Regular zombies chase you through doorways and walk around buildings corner by corner to reach you (interior zombies will follow you out); bosses and spitters still stay outside.
+- **No floating name labels:** building name boards are plain sign boards over the door with no floating text drawn through walls. The only lettered boards are the info signs: FORT ZOMBIE, HOW TO PLAY, the NEIGHBOURHOOD MAP sign outside the gate and the lobby sign — plus the glowing shop/loot/pad labels you walk up to.
 
 | Landmark | Where | What's inside |
 |---|---|---|
-| **Diner** | Just east of the fort gate | 2 burgers, 2 sodas, lit interior |
-| **Abandoned House A** | West of the fort gate | canned food, flashlight, 45-coin stash |
-| **Abandoned House B** | North-west | medkit, soda, flashlight, 55-coin stash |
-| **Abandoned House C** | North-east | burger, canned food, 45-coin stash |
-| **Gun Shop** | North (east side of the main road) | free Magnum, SMG, Viper SMG, Shotgun, Battle Rifle, Assault Carbine, Auto Shotgun and Sniper racks, 70-coin stash |
-| **Gas Station** | North-west | sodas, burger, canned food, pumps and canopy |
-| **Church** | South-west (door faces north) | 2 medkits, flashlight, pews, steeple, graveyard |
-| **Warehouse** | North-east | free Minigun and Flamethrower racks, medkit, 80-coin stash |
-| **Military Checkpoint** | North, beside the main road | **free RPG, Plasma Rifle and Rocket Pod racks**, medkit, tents and sandbags |
-| **Mercy Hospital** | South | **14 mutants**, 5 medkits, flashlight, free SMG, 100 coins |
-| **Infected High School** | North-west | **16-zombie food jackpot**: 3 burgers, 3 sodas, 2 canned food, 2 medkits, flashlight, 95-coin stash |
-| **Police HQ** | South-east | **14-zombie armory**: free Viper SMG, Assault Carbine, Auto Shotgun and LMG racks, 2 medkits, flashlight, 130-coin stash |
+| **Diner** | Row A (south of Main Street), west of Fort Road | 2 burgers, 2 sodas, lit interior |
+| **Abandoned House A** | Row A, just west of Fort Road | canned food, flashlight, 45-coin stash |
+| **Abandoned House B** | Row A, east end | medkit, soda, flashlight, 55-coin stash |
+| **Abandoned House C** | Row B (north of Main Street), west of Fort Road | burger, canned food, 45-coin stash |
+| **Gun Shop** | Row B, east of Fort Road | free Magnum, SMG, Viper SMG, Shotgun, Battle Rifle, Assault Carbine, Auto Shotgun and Sniper racks, 70-coin stash |
+| **Gas Station** | Row A, east side — pumps + canopy forecourt on Main Street | sodas, burger, canned food |
+| **Church** | Row A, far west (graveyard to its south) | 2 medkits, flashlight, pews, steeple, graveyard |
+| **Warehouse** | Row A, far west end | free Minigun and Flamethrower racks, medkit, 80-coin stash |
+| **Military Checkpoint** | In the park, west side (between Main Street and Second Street) | **free RPG, Plasma Rifle and Rocket Pod racks**, medkit, tent and sandbags |
+| **Mercy Hospital** | South of the fort, at the end of the paved walkway | **14 mutants**, 5 medkits, flashlight, free SMG, 100 coins |
+| **Infected High School** | Row A, east of Fort Road | **16-zombie food jackpot**: 3 burgers, 3 sodas, 2 canned food, 2 medkits, flashlight, 95-coin stash |
+| **Police HQ** | Row A, east side (next to the school) | **14-zombie armory**: free Viper SMG, Assault Carbine, Auto Shotgun and LMG racks, 2 medkits, flashlight, 130-coin stash |
 
 ### 5 random house types
 
@@ -109,7 +113,7 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Two-Story House** | soda downstairs; medkit, soda, flashlight and 55 coins upstairs (climb the ladder) |
 | **Old Trailer** | soda, burger, 35-coin stash, wheels |
 | **Farmhouse** | canned food, medkit, flashlight, 50-coin stash, porch columns |
-| **Ruined Mansion** | medkit, flashlight, 60-coin stash, rubble and broken columns |
+| **Ruined Mansion** | medkit, flashlight, 60-coin stash |
 
 ### 5 random shop types
 
@@ -131,20 +135,22 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 | **Black Market** | **Railgun, Tesla Rifle, Doomsday Launcher** | 80-coin stash |
 | **Pawn Shop** | SMG, **Magnum**, Shotgun | 65-coin stash |
 
-All 15 extra buildings have interiors, framed windows, awnings or peaked roofs and a wooden sign board over the door (the floating building-name text has been removed). They move between the town's 16 lots every server — follow the main road, the cross road and the dirt paths to find them.
+All 15 extra buildings have interiors, framed windows, awnings or peaked roofs and a plain sign board over the door (no floating building-name text). They shuffle between the Row B (Main Street) and Row C (Second Street) lots every server — follow Fort Road, Main Street and Second Street to find them.
 
-### Building styles and textures
+### Clean building style + bloodstains
 
-Buildings are no longer one flat look. Each type uses real Roblox materials and extra facade parts:
+Buildings are clean, normal-looking and **much bigger**:
 
-- **Wall materials:** painted wood planks (cabins, farmhouse, hunting store), brick (two-story, shops, police, pawn, diner, houses), concrete (pharmacy, clothing, gun shop, hospital), marble/granite (mansion, church), corrugated metal (trailer, surplus, gas station, warehouse) and diamond plate trim.
-- **Facade details:** concrete/stone foundation skirt, corner trim posts, door frame and lintel, a warm **porch lamp** above every door, **framed windows with mullions**, shutters on houses, striped fabric awnings with valance and posts, roof fascia, rooftop AC units, chimneys, gabled roof ridges and porch railings.
+- **Clean materials:** walls, roofs, trims, window frames, porch decks, foundations and awnings are flat **SmoothPlastic / Concrete / Glass** (no more noisy wood-plank, slate, brick, cobblestone, corrugated-metal or diamond-plate textures). Houses come in soft grey-blue, cream, beige, sage and warm-grey colours with dark flat or peaked roofs; shops have clean pastel walls and simple striped awnings.
+- **Facade details:** concrete foundation skirt, corner trim posts, door frame and lintel, a warm **porch lamp** above every door, **framed windows with mullions** all along the side walls, roof fascia, rooftop AC units, chimneys, clean gabled roofs, porch railings and porch columns on the farmhouse.
+- **Bloodstains everywhere:** every building has a dark-red blood pool + drop on its floor, plus ~40 more stains on Main Street, Second Street, Fort Road, the sidewalks, front yards, the park, around the fort and the hospital, and extra pools across the hospital floor.
 - **Zombies (classic look):** every common zombie is a **smooth, plain zombie in torn clothes**: smooth-plastic skin, a torn grey-blue shirt with rips and ragged hems, torn dark trousers, dark eyes and no neon, armour or bone bits. **Colours by type:** regular, crawler, spitter, bloater, 4-arm brute, the big tank (Armored Juggernaut) and the Hive Mother are **green**; the 3-legged runner is **yellow**; the sprinter is the **same size as the regular zombie but red**; and **only the Nightstalker is fully black** (skin, clothes and eyes). Shape still tells them apart (4 arms, 3 legs, crawler body, big tank, etc.). Bosses, The Doctor and the Zombie Mech keep their special boss designs.
+- **Clean props:** trees (trunk + round crown), bushes, rocks, tombstones, the checkpoint tent, cars, streetlights, gun racks and tables are all flat smooth-plastic colours too.
 - **Guns:** every gun is built from multiple parts — slide, barrel, muzzle, grip, trigger guard, magazine, stock, scope and glow lenses.
 
 ## Mercy Hospital (the mutant zone)
 
-A huge fixed hospital **south of the fort**, reached by the dirt path running south from the base. Its door faces north, and the red cross is visible from the road.
+A huge fixed hospital **south of the fort**, reached by the paved walkway running south from the base. Its door faces north, and the red cross is visible from the road.
 
 - **14 mutants guard the interior** instead of normal zombies.
 - Loot: **5 medkits**, a flashlight, a **free SMG rack**, and a **100-coin cash stash**.
@@ -429,7 +435,7 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 ## Day / night cycle
 
 - **Day lasts 5 minutes, night lasts 6 minutes**, forever.
-- **Day: overcast grey wasteland.** No sun, moon or stars — a full grey cloud deck covers the sky, the light is dim and diffuse (`Brightness 1.6`, desaturated 22%), and dusty grey haze closes in around **720 studs** (starting at 110), light enough to see the whole compact town from the fort. The world looks flat, abandoned and cloudy rather than sunny.
+- **Day: overcast grey wasteland.** No sun, moon or stars — a full grey cloud deck covers the sky, the light is dim and diffuse (`Brightness 1.6`, desaturated 22%), and dusty grey haze closes in around **760 studs** (starting at 110), light enough to see the whole compact neighbourhood from the fort. The world looks flat, abandoned and cloudy rather than sunny.
 - **Night:** the same cloud deck turns near-black, ambient light drops to almost nothing and fog closes in to ~130 studs. Your flashlight lights the area around you, but beyond that you can barely see. Torches, streetlights and the lobby stay lit.
 - **Zombies keep spawning and fighting at night** — darkness is atmosphere, not a pause.
 - The HUD top-centre shows `DAY 1 - 4:32` / `NIGHT 1 - 5:59` and counts down.
@@ -627,7 +633,7 @@ Four live top-5 panels are painted on a **physical Leaderboard board** inside th
 
 ## Tips that actually work
 
-1. **Explore the compact town.** Every landmark is within view of the fort, and the 15 extra buildings — including the black market's Tesla Rifle, Railgun and Doomsday Launcher — move around the town's lots every server. Check the TOWN MAP sign outside the gate and follow the roads and dirt paths.
+1. **Explore the neighbourhood.** Every landmark is on one of the three streets, and the 15 extra buildings — including the black market's Tesla Rifle, Railgun and Doomsday Launcher — shuffle between the Row B and Row C lots every server. Check the NEIGHBOURHOOD MAP sign outside the gate, then follow Fort Road, Main Street and Second Street.
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
 3. **Grab the free guns early.** You start with a pistol and 2 slots - an SMG, Viper SMG, shotgun or Assault Carbine is a big step up.
 4. **Q swaps your carried guns.** The best one auto-equips on pickup; if every slot is full, the worst drops.
@@ -661,7 +667,7 @@ Four live top-5 panels are painted on a **physical Leaderboard board** inside th
 32. **Go high-tier:** the Military Checkpoint now has the **Plasma Rifle** (pierces 3, violet beam) and **Rocket Pod** (rapid rockets); the Black Market has the **Tesla Rifle** (pierces 5), **Railgun** and **Doomsday Launcher** (22-stud, 320-damage blast). The Doomsday Launcher also rarely drops from supply crates.
 33. **Juggernauts are walking tanks.** They only take 55% of every hit, so don't waste one rocket per Juggernaut — sustained fire from an LMG, Minigun or turret line (or a Railgun/Doomsday) gets through their armor.
 34. **Kill Hive Mothers first.** Every 9 seconds she births 2 brood zombies (crawlers and runners, up to 4 alive), and on death she always bursts into 2 crawlers. Drop her from range before the room fills up.
-35. **The two fixed corners are the best loot runs.** The **Infected High School** (north-west) is the food jackpot — 3 burgers, 3 sodas, 2 canned food, 2 medkits, a flashlight and 95 coins — while **Police HQ** (south-east) has four free gun racks (Viper, Carbine, Auto Shotgun and LMG), medkits, a flashlight and 130 coins. Both are packed with zombies (16 and 14 at full size).
+35. **The school and Police HQ are the best loot runs.** The **Infected High School** (Row A, east of Fort Road) is the food jackpot — 3 burgers, 3 sodas, 2 canned food, 2 medkits, a flashlight and 95 coins — while **Police HQ** (Row A, right next to it) has four free gun racks (Viper, Carbine, Auto Shotgun and LMG), medkits, a flashlight and 130 coins. Both are packed with zombies (16 and 14 at full size).
 36. **On a phone or tablet, use the FIRE, SWAP and RUN buttons.** Drag the screen to look around, hold **FIRE** to shoot, tap **SWAP** to change guns, hold **RUN** to sprint — tapping elsewhere no longer shoots by accident.
 37. **Leaving is safe — dying is not.** If you leave while alive (even mid-fight), rejoin and you respawn where you stood with the same HP and the survival timer continuing. If you die, the run ends: the next run starts with only the pistol.
 38. **Watch the TIME SURVIVED bar.** The gold bar at the top-centre is your current run timer (it fills once per minute), and the **TIME SURVIVED** board ranks who has stayed alive the longest right now.
@@ -684,9 +690,9 @@ Content and numbers live at the top of
 - `WEAPON_RANKS` — auto-equip / drop order for all 21 guns.
 - `SFX` — all sound-effect IDs (26 verified public Roblox audio assets under `IDS`), `playAt` positional playback, `GUN_SOUNDS` (per-gun sound, volume, pitch, throttle interval, max distance, lifetime) and the `SFX.gun` / `SFX.explosion` / `SFX.slam` / `SFX.bossRoar` / `SFX.zombieGrowl` / `SFX.coin` / `SFX.levelUp` / `SFX.turret` / `SFX.poisonFire` / `SFX.atPlayer` helpers. Hooks live in `shoot()`, `explode()`, `slamShockwave()`, `spawnBoss()`, `spawnMechBoss()`, `startBunkerEncounter()`, the Mech horde/poison moves, turret firing, loot/supply pickups, purchases and upgrades, and the ambient zombie growl loop near the bottom of the script.
 - `FOOD_DEFS` — food names and heal amounts.
-- `NEW_TOWN` / `TOWN_LOTS` — the 15 random buildings and their sizes, and the 16 non-overlapping building lots inside `buildWorld()` (largest buildings pick first, 15 of 16 lots are used each server).
-- `buildWorld()` — the compact **430 × 470** map (`MAP` bounds), main road + cross road + dirt paths, fixed landmarks, the hospital, random lot placement, the physical leaderboard board, random nature and loot. The two new fixed landmarks are local helpers inside it: `placeSchool()` (north-west, `-178, 140`) and `placePoliceHQ()` (south-east, `150, -160`, door faces north toward the fort).
-- `buildBuilding()` — wall/floor material styles, foundation, door frames (7 × 7 stud openings so avatars fit), windows, shutters, porch lamps, roofs and chimneys; records each building's `doorX` / `doorZ` / `doorOut` so zombies can route through the doorway. `makeSign()` only draws floating text on info signs (FORT ZOMBIE, HOW TO PLAY, TOWN MAP, lobby); building name boards stay blank.
+- `NEW_TOWN` / `slotDefs` — the 15 random buildings (new bigger sizes) and the 15 neighbourhood building lots inside `buildWorld()` (Row B facing Main Street, Row C facing Second Street; every server does 300 random valid swaps that fit both lots, so the town changes and never overlaps).
+- `buildWorld()` — the compact **480 x 496** neighbourhood map (`MAP` bounds): Fort Road, Main Street, Second Street, sidewalk curbs, dashed centre lines, parked cars, streetlights, Row A fixed landmarks, Row B/C fixed buildings, the 15 random building lots, the park with the Military Checkpoint, the physical leaderboard board, the bigger 84 x 56 hospital, random nature, the pond, ~45 outdoor bloodstains and spawn points. The two landmark helpers are local functions inside it: `placeSchool()` (Row A, `46, 4`) and `placePoliceHQ()` (Row A, `115, 4`).
+- `buildBuilding()` — clean SmoothPlastic/Concrete/Glass walls, floors and roofs, foundation, door frames (**8 x 7.2 stud openings** so avatars fit), framed windows all along the side walls, porch lamps, flat roofs with fascia, optional chimney/porch rails, and one blood pool + drop on every building floor; records each building's `doorX` / `doorZ` / `doorOut` so zombies can route through the doorway. `makeSign()` only draws floating text on info signs (FORT ZOMBIE, HOW TO PLAY, NEIGHBOURHOOD MAP, lobby); building name boards stay blank.
 - `spawnZombieAt()` — normal/brute/runner/bloater/stalker/juggernaut/hive-mother stats and coin values, plus per-variant fields like `armor` (Juggernaut) and `brood` / `nextSummon` (Hive Mother). The Hive Mother's brood loop lives in the zombie heartbeat section, and the Juggernaut's 55% damage multiplier is applied in `damageZombie()`.
 - `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `permDamage`, `level`, `xp`, `dailyDay`, `dailyStreak`, `bountyDay`, `bountyKills`, `bountySpecials`, `bountyBest`, `bountyClaimed`, `loadout`, `weapon`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS panels on the physical fort leaderboard (`buildLeaderboardBoard()` inside `buildWorld()`, `State.leaderboard` holds the four SurfaceGui labels); `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.
 - Polish hooks: `State.updateSpeed(player)` centralises walk speed (aim 0.55×, sprint 1.35×) and is called by the `Sprint` and `Aim` RemoteEvents (both created inside `task.spawn` functions so they add no top-level locals) and by `applyPermanentStats()`; `equipWeapon()` writes the `EquippedWeapon` player attribute the client uses to pick the ADS zoom FOV; `shoot()` multiplies `weapon.spread` by `CONFIG.aimSpreadMultiplier` while aiming and adds `(State.permDamage[player] or 0) * CONFIG.permDamagePerLevel` to the damage multiplier; `spawnZombieAt()` tags every zombie model with the `Zombie` attribute and builds the 136x34 `SpecialHealthBar` BillboardGui on Juggernaut/Hive Mother torsos (its fill is updated in `damageZombie()`); `buildWorld()` places the HOW TO PLAY notice board posts + sign at (20, 5.6, -76); `Client.client.luau` reads `Zombie` for the red crosshair, sends `Sprint` on Shift / RUN and `Aim` on right click / AIM, lerps `Camera.FieldOfView` toward per-gun `AIM_FOV` while aiming, shows the `AimReticle` scope overlay, and builds the mobile FIRE / SWAP / RUN / AIM buttons.
@@ -697,7 +703,7 @@ Content and numbers live at the top of
 - `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
 - `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.
 - `MECH_POISON` / `MECH_HORDE_MOVE` / `MECH_STOMP`, `startMechPoison()`, `startMechHorde()`, `startMechStomp()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight, horde portal timings (horde mix in `MECH_HORDE_MIX`, 10 per call) and slow Crushing Stomp march (below 25% HP; speed, step timing, radius 8, 15 damage, 10–14s cooldown).
-- `DAY_LIGHTING` / `NIGHT_LIGHTING` / `BLOOD_NIGHT_LIGHTING` / `MECH_FOG_BY_PHASE` + `tweenLighting()` / `startDayNight()` — the day table is the grey wasteland look (ClockTime 13, Brightness 1.6, grey fog 110–720); `buildWorld()` creates the `WastelandSky` Sky (`CelestialBodiesShown = false` — no sun, moon or stars) and the `WastelandClouds` Clouds layer under Terrain (Cover 1, Density 0.95, grey 104/108/112), while `tweenLighting()` recolours the clouds for night (dark) and Blood Moon (dark red) and drives the Atmosphere / ColorCorrection (day: Saturation −0.22, Tint 236); `startDayNight()` flips day/night and picks Blood Moons (`State.dayNumber % 2 == 0`).
+- `DAY_LIGHTING` / `NIGHT_LIGHTING` / `BLOOD_NIGHT_LIGHTING` / `MECH_FOG_BY_PHASE` + `tweenLighting()` / `startDayNight()` — the day table is the grey wasteland look (ClockTime 13, Brightness 1.6, grey fog 110–760); `buildWorld()` creates the `WastelandSky` Sky (`CelestialBodiesShown = false` — no sun, moon or stars) and the `WastelandClouds` Clouds layer under Terrain (Cover 1, Density 0.95, grey 104/108/112), while `tweenLighting()` recolours the clouds for night (dark) and Blood Moon (dark red) and drives the Atmosphere / ColorCorrection (day: Saturation −0.22, Tint 236); `startDayNight()` flips day/night and picks Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
 - `SUPPLY_*` constants, `SUPPLY_GUNS` (33-entry pool covering all 20 non-pistol guns), `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
 - `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig (including the Mech's arm-following hands/cannon and the poison hand pose).
