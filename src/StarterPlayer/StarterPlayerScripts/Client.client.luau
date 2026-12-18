@@ -18,6 +18,13 @@ local shootEvent = ReplicatedStorage:WaitForChild("Shoot")
 local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
 local aimEvent = ReplicatedStorage:WaitForChild("Aim")
+local placeEvent = ReplicatedStorage:WaitForChild("PlaceWood")
+
+-- Build mode state (toggled with B or the mobile BUILD button).
+local buildMode = false
+local rotSteps = 0
+local lastPlace = 0
+local ghost = nil
 
 -- Phones and tablets get big on-screen FIRE / SWAP / RUN / AIM buttons instead
 -- of tapping anywhere on the screen (which would fight with the camera).
@@ -121,6 +128,9 @@ local function aimPoint()
 end
 
 local function tryFire()
+	if buildMode then
+		return
+	end
 	if not holding or not toolEquipped() then
 		return
 	end
@@ -141,8 +151,84 @@ local function tryFire()
 	shootEvent:FireServer(point)
 end
 
+-- Build mode: a translucent wooden plank follows the camera aim point and
+-- snaps flat to whatever surface you look at. R (or SWAP on touch) rotates it
+-- in 45 degree steps; clicking fires PlaceWood with the hit point + normal and
+-- the server does all the validation and creates the real anchored plank.
+local function ensureGhost()
+	if ghost and ghost.Parent then
+		return ghost
+	end
+	local g = Instance.new("Part")
+	g.Name = "BuildGhost"
+	g.Size = Vector3.new(6, 1.3, 0.45)
+	g.Anchored = true
+	g.CanCollide = false
+	g.CanQuery = false
+	g.CastShadow = false
+	g.Material = Enum.Material.SmoothPlastic
+	g.Color = Color3.fromRGB(198, 164, 116)
+	g.Transparency = 0.5
+	g.Parent = workspace
+	ghost = g
+	return g
+end
+
+local function computeBuildHit()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local viewport = camera.ViewportSize
+	local ray = camera:ScreenPointToRay(viewport.X * 0.5, viewport.Y * 0.5)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclusions = {}
+	local character = player.Character
+	if character then
+		table.insert(exclusions, character)
+	end
+	if ghost then
+		table.insert(exclusions, ghost)
+	end
+	params.FilterDescendantsInstances = exclusions
+	local result = workspace:Raycast(ray.Origin, ray.Direction * 22, params)
+	if not result then
+		return nil
+	end
+	return result.Position, result.Normal
+end
+
+local function attemptPlace()
+	if not buildMode then
+		return
+	end
+	local now = os.clock()
+	if now - lastPlace < 0.25 then
+		return
+	end
+	local hitPos, hitNormal = computeBuildHit()
+	if not hitPos or not hitNormal then
+		return
+	end
+	lastPlace = now
+	placeEvent:FireServer(hitPos, hitNormal, rotSteps)
+end
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.B then
+		buildMode = not buildMode
+		rotSteps = 0
+		if not buildMode and ghost then
+			ghost.Transparency = 1
+		end
+		return
+	end
+	if buildMode and input.KeyCode == Enum.KeyCode.R then
+		rotSteps = (rotSteps + 1) % 8
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
@@ -161,6 +247,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
+		if buildMode then
+			attemptPlace()
+			return
+		end
 		holding = true
 		tryFire()
 	end
@@ -285,6 +375,21 @@ if isTouchDevice then
 		UDim2.new(1, -192, 1, -164),
 		Color3.fromRGB(205, 150, 50)
 	)
+	local buildButton = makeRoundButton(
+		gui,
+		"BuildButton",
+		"BUILD",
+		UDim2.fromOffset(84, 84),
+		UDim2.new(1, -292, 1, -164),
+		Color3.fromRGB(160, 132, 92)
+	)
+	buildButton.Activated:Connect(function()
+		buildMode = not buildMode
+		rotSteps = 0
+		if not buildMode and ghost then
+			ghost.Transparency = 1
+		end
+	end)
 
 	local function releaseFire()
 		holding = false
@@ -293,6 +398,10 @@ if isTouchDevice then
 
 	fireButton.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if buildMode then
+				attemptPlace()
+				return
+			end
 			holding = true
 			fireButton.BackgroundTransparency = 0.08
 			tryFire()
@@ -305,6 +414,10 @@ if isTouchDevice then
 	end)
 	fireButton.MouseLeave:Connect(releaseFire)
 	swapButton.Activated:Connect(function()
+		if buildMode then
+			rotSteps = (rotSteps + 1) % 8
+			return
+		end
 		swapEvent:FireServer()
 	end)
 
@@ -348,7 +461,7 @@ if isTouchDevice then
 
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE  -  TAP SWAP  -  HOLD RUN  -  HOLD AIM"
+		hint.Text = "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES)"
 	end
 end
 
@@ -429,6 +542,48 @@ local function updateAimCamera(delta)
 	end
 end
 RunService.RenderStepped:Connect(updateAimCamera)
+
+-- Build mode preview: keep the ghost plank glued to the aimed surface.
+RunService.RenderStepped:Connect(function()
+	if not buildMode then
+		if ghost and ghost.Transparency ~= 1 then
+			ghost.Transparency = 1
+		end
+		return
+	end
+	local g = ensureGhost()
+	local hitPos, hitNormal = computeBuildHit()
+	if not hitPos or not hitNormal then
+		g.Transparency = 1
+		return
+	end
+	local n = hitNormal
+	if n.Magnitude < 0.1 then
+		n = Vector3.new(0, 1, 0)
+	end
+	n = n.Unit
+	local base
+	if math.abs(n.Y) > 0.7 then
+		local xAxis = Vector3.new(1, 0, 0) - n * n.X
+		if xAxis.Magnitude < 0.1 then
+			xAxis = Vector3.new(0, 0, 1) - n * n.Z
+		end
+		xAxis = xAxis.Unit
+		local yAxis = n:Cross(xAxis).Unit
+		base = CFrame.fromMatrix(hitPos + n * 0.24, xAxis, yAxis, n)
+	else
+		local up = Vector3.new(0, 1, 0)
+		local yAxis = up - n * up:Dot(n)
+		if yAxis.Magnitude < 0.05 then
+			yAxis = Vector3.new(0, 0, 1) - n * n.Z
+		end
+		yAxis = yAxis.Unit
+		local xAxis = yAxis:Cross(n).Unit
+		base = CFrame.fromMatrix(hitPos + n * 0.24, xAxis, yAxis, n)
+	end
+	g.CFrame = base * CFrame.Angles(0, 0, math.rad(rotSteps * 45))
+	g.Transparency = 0.5
+end)
 
 -- Crosshair turns red and slightly larger when aimed at a zombie, and hides
 -- while the scope reticle is up. Zombie models carry the "Zombie" attribute.

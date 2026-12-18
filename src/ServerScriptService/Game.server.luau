@@ -191,6 +191,22 @@ local CONFIG = {
 	starveMinHealth = 1,
 	jeepGunCap = 4,
 	jeepFoodCap = 10,
+
+	-- Building, resources and vehicles.
+	woodRespawn = 40,
+	fuelRespawn = 45,
+	woodPerPickup = 2,
+	maxWood = 60,
+	maxFuelCans = 6,
+	fuelPerCan = 40,
+	fuelTankMax = 100,
+	fuelUsePerSecond = 1.5,
+	plankHP = 100,
+	doorHP = 160,
+	doorRespawnSeconds = 120,
+	maxBarricades = 450,
+	maxBarricadesPerPlayer = 70,
+	buildRange = 20,
 }
 
 -- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
@@ -1075,6 +1091,15 @@ local State = {
 	starveTick = {},
 	streetLights = {},
 	jeeps = {},
+	vehicles = {},
+	doors = {},
+	wood = {},
+	fuelCans = {},
+	barricades = {},
+	barricadeGrid = {},
+	barricadeCount = {},
+	barricadeTotal = 0,
+	buildCooldown = {},
 
 	loadout = {},
 	weapon = {},
@@ -1453,6 +1478,63 @@ State.routeGoal = function(zombie, position, goal, now)
 	return Vector3.new(bestX, 0, bestZ)
 end
 
+-- Small in-world health bar used on barricades and doors. Hidden while the
+-- object is at full health; appears and shifts green -> yellow -> red as it
+-- takes damage so destruction is easy to read.
+State.attachHealthBar = function(part, maxHP, yOffset, alwaysOnTop)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HealthBar"
+	gui.Size = UDim2.fromOffset(130, 20)
+	-- StudsOffset is camera-relative, so the bar always sits on screen above
+	-- the object's centre whatever way a plank is rotated.
+	gui.StudsOffset = Vector3.new(0, yOffset or 3.4, 0)
+	gui.AlwaysOnTop = alwaysOnTop == true
+	gui.MaxDistance = alwaysOnTop and 60 or 55
+	gui.Enabled = false
+	gui.Parent = part
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	back.BackgroundTransparency = 0.2
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local backCorner = Instance.new("UICorner")
+	backCorner.CornerRadius = UDim.new(0, 4)
+	backCorner.Parent = back
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(110, 220, 120)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0, 4)
+	fillCorner.Parent = fill
+	return { gui = gui, fill = fill }
+end
+
+State.updateHealthBar = function(entry, hp, maxHP)
+	if not entry or not entry.gui then
+		return
+	end
+	local fraction = math.clamp(hp / maxHP, 0, 1)
+	if fraction < 0.999 then
+		entry.gui.Enabled = true
+		entry.fill.Size = UDim2.fromScale(fraction, 1)
+		if fraction > 0.6 then
+			entry.fill.BackgroundColor3 = Color3.fromRGB(110, 220, 120)
+		elseif fraction > 0.3 then
+			entry.fill.BackgroundColor3 = Color3.fromRGB(240, 200, 90)
+		else
+			entry.fill.BackgroundColor3 = Color3.fromRGB(240, 96, 80)
+		end
+	else
+		entry.gui.Enabled = false
+		entry.fill.Size = UDim2.fromScale(1, 1)
+	end
+end
+
 local function rotateFlat(direction, angle)
 	local cos, sin = math.cos(angle), math.sin(angle)
 	return Vector3.new(direction.X * cos - direction.Z * sin, 0, direction.X * sin + direction.Z * cos)
@@ -1723,6 +1805,15 @@ local function makeHUD(player)
 	local hungerBar = makeStatBar("HUNGER", 0.195, Color3.fromRGB(236, 160, 70))
 	local thirstBar = makeStatBar("THIRST", 0.242, Color3.fromRGB(96, 172, 236))
 
+	local materials = makeHUDLabel(
+		gui, "Materials",
+		UDim2.fromScale(0.015, 0.296), UDim2.new(0.34, 0, 0.036, 0),
+		15, Enum.TextXAlignment.Left
+	)
+	materials.BackgroundTransparency = 1
+	materials.TextColor3 = Color3.fromRGB(226, 214, 190)
+	materials.Text = "WOOD 0  -  FUEL CANS 0"
+
 	local coins = makeHUDLabel(
 		gui, "Coins",
 		UDim2.fromScale(0.985, 0.015), UDim2.new(0.26, 0, 0.05, 0),
@@ -1793,7 +1884,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -2035,6 +2126,7 @@ local function makeHUD(player)
 		wire = wire,
 		hungerBar = hungerBar,
 		thirstBar = thirstBar,
+		materials = materials,
 		coins = coins,
 		weapon = weaponLabel,
 		skin = skinLabel,
@@ -2232,6 +2324,13 @@ local function updateHUD()
 				hud.thirstBar.fill.Size = UDim2.fromScale(thirst / 100, 1)
 				hud.thirstBar.fill.BackgroundColor3 = thirst <= 25 and RED
 					or (thirst <= 50 and YELLOW or hud.thirstBar.baseColor)
+			end
+			if hud.materials then
+				hud.materials.Text = string.format(
+					"WOOD %d  -  FUEL CANS %d  -  BUILD: TAP B",
+					State.wood[player] or 0,
+					State.fuelCans[player] or 0
+				)
 			end
 		end
 	end
@@ -7292,7 +7391,32 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		CastShadow = false,
 	}, workspace)
 
-	table.insert(State.buildings, {
+	-- Physical door in the doorway. It slides open for nearby players, blocks
+	-- zombies until they smash it down, and respawns after a while.
+	local doorPanel = newPart({
+		Name = "Door",
+		Size = Vector3.new(doorWidth - 0.35, doorHeight - 0.35, 0.35),
+		CFrame = CFrame.new(cx, 0.3 + (doorHeight - 0.35) * 0.5, doorZ),
+		Color = Color3.fromRGB(152, 114, 76),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
+	}, workspace)
+	doorPanel:SetAttribute("DoorPart", true)
+	local door = {
+		part = doorPanel,
+		hp = CONFIG.doorHP,
+		maxHP = CONFIG.doorHP,
+		closedCF = doorPanel.CFrame,
+		slide = doorWidth + 0.3,
+		open = 0,
+		dead = false,
+		respawnAt = nil,
+		baseColor = Color3.fromRGB(152, 114, 76),
+		-- AlwaysOnTop: the bar sits in front of the wall above the doorway so
+		-- it reads from both outside and inside while zombies are bashing it.
+		bar = State.attachHealthBar(doorPanel, CONFIG.doorHP, 4.2, true),
+	}
+	local buildingBox = {
 		cx = cx,
 		cz = cz,
 		doorX = cx,
@@ -7308,7 +7432,11 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		innerMaxZ = cz + halfD - 1.4,
 		mutant = opts.mutant == true,
 		population = opts.population,
-	})
+		door = door,
+	}
+	door.building = buildingBox
+	table.insert(State.buildings, buildingBox)
+	table.insert(State.doors, door)
 end
 
 local function makeStreetlight(x, z, broken)
@@ -8078,6 +8206,9 @@ local function furnishHouse(cx, cz, w, d, foods, flashlight, cashAmount, cashId)
 	if cashAmount and cashAmount > 0 then
 		makeCashStash(Vector3.new(cx + w * 0.3, 0, cz + d * 0.22), cashAmount, cashId)
 	end
+	if State.makeWoodPickup then
+		State.makeWoodPickup(cx - w * 0.3, cz - d * 0.26, 0.3)
+	end
 end
 
 local function furnishShop(cx, cz, w, d, items, cashAmount, cashId)
@@ -8235,6 +8366,10 @@ local function placeHardware(cx, cz)
 	makeFlashlightPickup(Vector3.new(cx - 10, 1.825, tableZ))
 	makeTable(cx + 9, tableZ, 5, 3.5, 1.8)
 	makeFlashlightPickup(Vector3.new(cx + 9, 1.825, tableZ))
+	if State.makeWoodPickup then
+		State.makeWoodPickup(cx - 17, cz + 10.5, 0.3)
+		State.makeWoodPickup(cx + 16.5, cz + 10.8, 0.3)
+	end
 end
 
 local function placeLiquor(cx, cz)
@@ -9836,14 +9971,13 @@ local function buildWorld()
 		makeStreetlight(spot[1], spot[2], spot[3])
 	end
 
-	-- Vehicles: regular parked cars + jeeps that double as storage (click a jeep
-	-- to stash excess guns/food or take them back).
+	----------------------------------------------------------------
+	-- VEHICLES: regular cars + jeeps (drivable, burn fuel, jeeps store items)
+	----------------------------------------------------------------
+	State.vehicles = {}
 	State.jeeps = {}
 	State.refreshJeepCargo = function(jeep)
-		jeep.sub.Text = string.format(
-			"GUNS %d/%d  -  FOOD %d/%d  -  CLICK TO USE",
-			#jeep.cargo.guns, CONFIG.jeepGunCap, #jeep.cargo.foods, CONFIG.jeepFoodCap
-		)
+		State.refreshVehicleLabel(jeep)
 	end
 	State.nearestJeep = function(position, radius)
 		local best, bestDist = nil, radius or 24
@@ -9858,239 +9992,528 @@ local function buildWorld()
 		return best
 	end
 
-	local function makeJeep(x, z, angle, color)
+	local function makeVehicle(kind, x, z, angle, color)
+		local isJeep = kind == "jeep"
+		local model = Instance.new("Model")
+		model.Name = isJeep and "Jeep" or "Car"
 		local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(angle), 0)
-		local darkColor = color:Lerp(Color3.fromRGB(24, 26, 30), 0.45)
-		local body = newPart({
-			Name = "JeepBody",
-			Size = Vector3.new(8.2, 1.5, 3.6),
-			CFrame = base * CFrame.new(0, 1.5, 0),
-			Color = color,
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = true,
-		}, workspace)
-		newPart({
-			Name = "JeepCabin", Size = Vector3.new(3.6, 1.5, 3.3),
-			CFrame = base * CFrame.new(0.9, 3.0, 0),
-			Color = color, Material = Enum.Material.SmoothPlastic, CanCollide = true,
-		}, workspace)
-		newPart({
-			Name = "JeepWindow", Size = Vector3.new(3.66, 0.6, 3.36),
-			CFrame = base * CFrame.new(0.9, 3.12, 0),
-			Color = Color3.fromRGB(150, 190, 214), Material = Enum.Material.Glass,
-			Transparency = 0.2, CanCollide = false, CanQuery = false,
-		}, workspace)
-		newPart({
-			Name = "JeepRoof", Size = Vector3.new(3.9, 0.22, 3.45),
-			CFrame = base * CFrame.new(0.9, 3.86, 0),
-			Color = color, Material = Enum.Material.SmoothPlastic, CanCollide = true,
-		}, workspace)
-		newPart({
-			Name = "JeepBumperFront", Size = Vector3.new(0.4, 0.6, 3.8),
-			CFrame = base * CFrame.new(4.25, 1.0, 0),
-			Color = darkColor, Material = Enum.Material.SmoothPlastic, CanCollide = false,
-		}, workspace)
-		newPart({
-			Name = "JeepBumperRear", Size = Vector3.new(0.4, 0.6, 3.8),
-			CFrame = base * CFrame.new(-4.25, 1.0, 0),
-			Color = darkColor, Material = Enum.Material.SmoothPlastic, CanCollide = false,
-		}, workspace)
-		local crate = newPart({
-			Name = "JeepCargoBox", Size = Vector3.new(2.6, 1.15, 3.0),
-			CFrame = base * CFrame.new(-2.5, 2.83, 0),
-			Color = Color3.fromRGB(156, 136, 108), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false, CanQuery = false,
-		}, workspace)
-		newPart({
-			Name = "JeepSpareTire", Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.42, 1.7, 1.7),
-			CFrame = base * CFrame.new(-4.45, 2.35, 0),
-			Color = Color3.fromRGB(42, 42, 46), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false, CanQuery = false,
-		}, workspace)
-		for _, offset in ipairs({
-			Vector3.new(2.75, 0.85, -1.86), Vector3.new(2.75, 0.85, 1.86),
-			Vector3.new(-2.75, 0.85, -1.86), Vector3.new(-2.75, 0.85, 1.86),
-		}) do
-			newPart({
-				Name = "JeepWheel", Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(1.7, 1.7, 0.55),
-				CFrame = base * CFrame.new(offset),
-				Color = Color3.fromRGB(42, 42, 46), Material = Enum.Material.SmoothPlastic,
-				CanCollide = false,
-			}, workspace)
+		local darkColor = color:Lerp(Color3.fromRGB(24, 26, 30), 0.5)
+		local parts = {}
+		local function vp(name, size, localCF, col, opts)
+			opts = opts or {}
+			local p = newPart({
+				Name = name,
+				Size = size,
+				CFrame = base * localCF,
+				Color = col,
+				Material = opts.material or Enum.Material.SmoothPlastic,
+				Transparency = opts.transparency or 0,
+				Shape = opts.shape or Enum.PartType.Block,
+				CanCollide = opts.collide == true,
+				CanQuery = opts.query == true,
+			}, model)
+			table.insert(parts, p)
+			return p
 		end
 
+		local body, localBody, crate
+		if isJeep then
+			body = vp("JeepBody", Vector3.new(8.2, 1.5, 3.6), CFrame.new(0, 1.5, 0), color, { collide = true, query = true })
+			localBody = CFrame.new(0, 1.5, 0)
+			vp("JeepBumperFront", Vector3.new(0.4, 0.6, 3.8), CFrame.new(4.25, 1.0, 0), darkColor)
+			vp("JeepBumperRear", Vector3.new(0.4, 0.6, 3.8), CFrame.new(-4.25, 1.0, 0), darkColor)
+			vp(
+				"JeepWindshield",
+				Vector3.new(0.18, 1.25, 3.15),
+				CFrame.new(1.35, 2.85, 0) * CFrame.Angles(0, 0, math.rad(-8)),
+				Color3.fromRGB(160, 198, 220),
+				{ material = Enum.Material.Glass, transparency = 0.25 }
+			)
+			for _, side in ipairs({ -1, 1 }) do
+				vp("JeepRollBar", Vector3.new(0.24, 1.8, 0.24), CFrame.new(0.1, 3.2, side * 1.55), darkColor)
+				vp("JeepHeadlight", Vector3.new(0.22, 0.5, 0.55), CFrame.new(4.08, 1.8, side * 1.1), Color3.fromRGB(255, 240, 200))
+			end
+			vp("JeepRollTop", Vector3.new(0.24, 0.24, 3.3), CFrame.new(0.1, 4.05, 0), darkColor)
+			crate = vp(
+				"JeepCargoBox",
+				Vector3.new(2.6, 1.15, 3.0),
+				CFrame.new(-2.5, 2.83, 0),
+				Color3.fromRGB(156, 136, 108),
+				{ query = true }
+			)
+			vp(
+				"JeepSpareTire",
+				Vector3.new(0.42, 1.7, 1.7),
+				CFrame.new(-4.45, 2.35, 0),
+				Color3.fromRGB(42, 42, 46),
+				{ shape = Enum.PartType.Cylinder }
+			)
+			for _, offset in ipairs({
+				Vector3.new(2.75, 0.85, -1.86), Vector3.new(2.75, 0.85, 1.86),
+				Vector3.new(-2.75, 0.85, -1.86), Vector3.new(-2.75, 0.85, 1.86),
+			}) do
+				vp(
+					"JeepWheel",
+					Vector3.new(0.55, 1.7, 1.7),
+					CFrame.new(offset) * CFrame.Angles(0, math.rad(90), 0),
+					Color3.fromRGB(42, 42, 46),
+					{ shape = Enum.PartType.Cylinder }
+				)
+			end
+		else
+			body = vp("CarBody", Vector3.new(7, 1.6, 3), CFrame.new(0, 1.2, 0), color, { collide = true, query = true })
+			localBody = CFrame.new(0, 1.2, 0)
+			vp("CarBumperFront", Vector3.new(0.35, 0.5, 3.3), CFrame.new(3.5, 0.95, 0), darkColor)
+			vp("CarBumperRear", Vector3.new(0.35, 0.5, 3.3), CFrame.new(-3.5, 0.95, 0), darkColor)
+			vp(
+				"CarWindshield",
+				Vector3.new(0.2, 1.2, 2.6),
+				CFrame.new(1.0, 2.55, 0) * CFrame.Angles(0, 0, math.rad(-14)),
+				Color3.fromRGB(160, 198, 220),
+				{ material = Enum.Material.Glass, transparency = 0.25 }
+			)
+			vp(
+				"CarRearWindow",
+				Vector3.new(0.2, 0.95, 2.4),
+				CFrame.new(-1.5, 2.4, 0) * CFrame.Angles(0, 0, math.rad(12)),
+				Color3.fromRGB(160, 198, 220),
+				{ material = Enum.Material.Glass, transparency = 0.25 }
+			)
+			for _, side in ipairs({ -1, 1 }) do
+				vp("CarHeadlight", Vector3.new(0.2, 0.42, 0.6), CFrame.new(3.48, 1.45, side * 0.95), Color3.fromRGB(255, 240, 200))
+				vp("CarTaillight", Vector3.new(0.16, 0.34, 0.55), CFrame.new(-3.48, 1.5, side * 0.95), Color3.fromRGB(200, 64, 58))
+			end
+			for _, offset in ipairs({
+				Vector3.new(-2.2, 0.7, -1.6), Vector3.new(2.2, 0.7, -1.6),
+				Vector3.new(-2.2, 0.7, 1.6), Vector3.new(2.2, 0.7, 1.6),
+			}) do
+				vp(
+					"CarWheel",
+					Vector3.new(0.5, 1.3, 1.3),
+					CFrame.new(offset) * CFrame.Angles(0, math.rad(90), 0),
+					Color3.fromRGB(42, 42, 46),
+					{ shape = Enum.PartType.Cylinder }
+				)
+			end
+		end
+		model.PrimaryPart = body
+		model.Parent = workspace
+
+		-- Invisible VehicleSeat: sitting in it turns WASD into Throttle / Steer.
+		local seat = Instance.new("VehicleSeat")
+		seat.Name = "DriverSeat"
+		seat.Size = Vector3.new(1.4, 0.35, 1.4)
+		seat.CFrame = base * (isJeep and CFrame.new(0.45, 2.45, 0.45) or CFrame.new(0.15, 2.35, 0.55))
+		seat.Color = Color3.fromRGB(44, 46, 54)
+		seat.Material = Enum.Material.SmoothPlastic
+		seat.TopSurface = Enum.SurfaceType.Smooth
+		seat.BottomSurface = Enum.SurfaceType.Smooth
+		seat.Anchored = true
+		seat.CanCollide = false
+		seat.CanQuery = false
+		seat.Transparency = 1
+		seat.Parent = model
+
+		local startFuel = 30 + (math.floor(math.abs(x * 7 + z * 13)) % 35)
+		local vehicle = {
+			kind = kind,
+			model = model,
+			body = body,
+			seat = seat,
+			position = Vector3.new(x, 0, z),
+			yaw = math.rad(angle),
+			localBody = localBody,
+			speed = 0,
+			maxSpeed = isJeep and 30 or 34,
+			accel = 14,
+			brake = 28,
+			turnRate = isJeep and 1.75 or 1.85,
+			fuel = startFuel,
+			fuelMax = CONFIG.fuelTankMax,
+			frontHalf = isJeep and 4.5 or 3.9,
+			labelAt = 0,
+			cargo = isJeep and { guns = {}, foods = {} } or nil,
+		}
+
 		local billboard = Instance.new("BillboardGui")
-		billboard.Name = "JeepSign"
-		billboard.Size = UDim2.fromOffset(220, 54)
-		billboard.StudsOffset = Vector3.new(0, 4.9, 0)
+		billboard.Name = "VehicleSign"
+		billboard.Size = UDim2.fromOffset(250, isJeep and 76 or 60)
+		billboard.StudsOffset = Vector3.new(0, isJeep and 4.2 or 3.5, 0)
 		billboard.AlwaysOnTop = true
-		billboard.MaxDistance = 30
-		billboard.Parent = crate
+		billboard.MaxDistance = 34
+		billboard.Parent = body
 		local title = Instance.new("TextLabel")
-		title.Size = UDim2.new(1, 0, 0.5, 0)
+		title.Size = UDim2.new(1, 0, isJeep and 0.34 or 0.48, 0)
 		title.BackgroundTransparency = 1
 		title.Font = Enum.Font.GothamBlack
 		title.TextScaled = true
-		title.TextColor3 = Color3.fromRGB(255, 226, 160)
+		title.TextColor3 = Color3.fromRGB(255, 232, 176)
 		title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 		title.TextStrokeTransparency = 0.25
-		title.Text = "JEEP STORAGE"
+		title.Text = ""
 		title.Parent = billboard
 		local titleLimit = Instance.new("UITextSizeConstraint")
 		titleLimit.MaxTextSize = 16
 		titleLimit.Parent = title
+		local cargoLine = nil
+		if isJeep then
+			cargoLine = Instance.new("TextLabel")
+			cargoLine.Size = UDim2.new(1, 0, 0.3, 0)
+			cargoLine.Position = UDim2.fromScale(0, 0.36)
+			cargoLine.BackgroundTransparency = 1
+			cargoLine.Font = Enum.Font.GothamBold
+			cargoLine.TextScaled = true
+			cargoLine.TextColor3 = Color3.fromRGB(232, 236, 244)
+			cargoLine.Text = ""
+			cargoLine.Parent = billboard
+			local cargoLimit = Instance.new("UITextSizeConstraint")
+			cargoLimit.MaxTextSize = 12
+			cargoLimit.Parent = cargoLine
+		end
+		local hintLabel = Instance.new("TextLabel")
+		hintLabel.Size = UDim2.new(1, 0, 0.3, 0)
+		hintLabel.Position = UDim2.fromScale(0, isJeep and 0.68 or 0.5)
+		hintLabel.BackgroundTransparency = 1
+		hintLabel.Font = Enum.Font.GothamBold
+		hintLabel.TextScaled = true
+		hintLabel.TextColor3 = Color3.fromRGB(206, 214, 224)
+		hintLabel.Text = isJeep
+			and "BODY: DRIVE  -  CARGO BOX: STORE  -  FUEL TANK: REFUEL"
+			or "BODY: DRIVE  -  FUEL TANK: REFUEL (NEEDS FUEL CAN)"
+		hintLabel.Parent = billboard
+		local hintLimit = Instance.new("UITextSizeConstraint")
+		hintLimit.MaxTextSize = 11
+		hintLimit.Parent = hintLabel
+
+		vehicle.title = title
+		vehicle.cargoLine = cargoLine
+		table.insert(State.vehicles, vehicle)
+		if isJeep then
+			table.insert(State.jeeps, vehicle)
+		end
+		State.refreshVehicleLabel(vehicle)
+
+		-- 1) Body / door click: sit in the driver seat.
+		local driveClick = Instance.new("ClickDetector")
+		driveClick.MaxActivationDistance = 15
+		driveClick.Parent = body
+		driveClick.MouseClick:Connect(function(player)
+			local ch = player.Character
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			if not hum or hum.Health <= 0 then
+				return
+			end
+			if vehicle.seat.Occupant then
+				if vehicle.seat.Occupant == hum then
+					return
+				end
+				notify(player, "SOMEONE IS ALREADY DRIVING")
+				return
+			end
+			if vehicle.seat:Sit(hum) then
+				if vehicle.fuel <= 0 then
+					notify(player, "OUT OF FUEL - REFUEL AT THE FUEL TANK WITH A FUEL CAN")
+				else
+					notify(player, "DRIVING - W/S GO + REVERSE, A/D STEER, SPACE TO HOP OUT")
+				end
+			end
+		end)
+
+		-- 2) Fuel tank / filler cap click: refuel with one collected fuel can.
+		local tankLocal = isJeep and CFrame.new(-3.55, 1.78, 1.84) or CFrame.new(-3.15, 1.42, 1.54)
+		local fuelTank = vp(
+			"FuelTank",
+			Vector3.new(isJeep and 0.7 or 0.55, 0.8, isJeep and 0.5 or 0.4),
+			tankLocal,
+			Color3.fromRGB(196, 70, 58),
+			{ query = true }
+		)
+		local refuelClick = Instance.new("ClickDetector")
+		refuelClick.MaxActivationDistance = 15
+		refuelClick.Parent = fuelTank
+		refuelClick.MouseClick:Connect(function(player)
+			State.refuelVehicle(player, vehicle)
+		end)
+
+		-- 3) Jeep cargo box click: eat/drink stored food, store/take guns.
+		if isJeep and crate then
+			local cargo = vehicle.cargo
+			local crateClick = Instance.new("ClickDetector")
+			crateClick.MaxActivationDistance = 15
+			crateClick.Parent = crate
+			crateClick.MouseClick:Connect(function(player)
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if not humanoid or humanoid.Health <= 0 then
+					return
+				end
+				local hunger = State.hunger[player] or 100
+				local thirst = State.thirst[player] or 100
+				local missingHealth = humanoid.MaxHealth - humanoid.Health
+				-- 1) Eat/drink the most useful stored item when it actually helps.
+				if #cargo.foods > 0 then
+					local bestIndex, bestGain = nil, 0
+					for index, foodKind in ipairs(cargo.foods) do
+						local def = FOOD_DEFS[foodKind]
+						if def then
+							local gain = math.min(def.heal or 0, missingHealth)
+								+ math.min(def.hunger or 0, 100 - hunger)
+								+ math.min(def.thirst or 0, 100 - thirst)
+							if gain > bestGain then
+								bestIndex, bestGain = index, gain
+							end
+						end
+					end
+					if bestIndex and bestGain >= 8 then
+						local foodKind = table.remove(cargo.foods, bestIndex)
+						local def = FOOD_DEFS[foodKind]
+						local gained = {}
+						if missingHealth > 0 and (def.heal or 0) > 0 then
+							humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
+							table.insert(gained, "+" .. def.heal .. " HP")
+						end
+						if (def.hunger or 0) > 0 then
+							State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
+							if State.hunger[player] >= 35 then
+								State.hungerWarned[player] = nil
+							end
+							table.insert(gained, "+" .. def.hunger .. " FOOD")
+						end
+						if (def.thirst or 0) > 0 then
+							State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
+							if State.thirst[player] >= 35 then
+								State.thirstWarned[player] = nil
+							end
+							table.insert(gained, "+" .. def.thirst .. " THIRST")
+						end
+						State.refreshJeepCargo(vehicle)
+						notify(
+							player,
+							(foodKind == "water" and "DRANK " or "ATE ") .. def.name .. " FROM THE JEEP  "
+								.. table.concat(gained, "  ")
+						)
+						return
+					end
+				end
+				-- 2) Store the equipped excess gun (only when carrying more than one).
+				local loadout = State.loadout[player] or { "pistol" }
+				if #loadout > 1 then
+					if #cargo.guns >= CONFIG.jeepGunCap then
+						notify(player, "JEEP GUN STORAGE IS FULL")
+						return
+					end
+					local weaponId = State.weapon[player] or loadout[#loadout]
+					local remaining = {}
+					local removed = false
+					for _, id in ipairs(loadout) do
+						if not removed and id == weaponId then
+							removed = true
+						else
+							table.insert(remaining, id)
+						end
+					end
+					if #remaining == 0 then
+						remaining = { "pistol" }
+					end
+					State.loadout[player] = remaining
+					table.insert(cargo.guns, weaponId)
+					State.weapon[player] = bestCarried(remaining)
+					equipWeapon(player, State.weapon[player])
+					State.refreshJeepCargo(vehicle)
+					local weapon = WEAPON_BY_ID[weaponId]
+					notify(player, "STORED " .. (weapon and weapon.name or weaponId) .. " ON THE JEEP")
+					return
+				end
+				-- 3) Take the best stored gun when you have a free gun slot.
+				if #cargo.guns > 0 then
+					local maxSlots = State.maxSlots[player] or 2
+					if #loadout >= maxSlots then
+						notify(player, "GUN SLOTS FULL - CAN'T TAKE A STORED GUN")
+						return
+					end
+					local bestIndex = 1
+					for index, id in ipairs(cargo.guns) do
+						if (WEAPON_RANKS[id] or 0) > (WEAPON_RANKS[cargo.guns[bestIndex]] or 0) then
+							bestIndex = index
+						end
+					end
+					local weaponId = table.remove(cargo.guns, bestIndex)
+					table.insert(State.loadout[player], weaponId)
+					if (WEAPON_RANKS[weaponId] or 0) > (WEAPON_RANKS[State.weapon[player] or "pistol"] or 0) then
+						State.weapon[player] = weaponId
+					end
+					equipWeapon(player, State.weapon[player])
+					State.refreshJeepCargo(vehicle)
+					local weapon = WEAPON_BY_ID[weaponId]
+					notify(player, "TOOK " .. (weapon and weapon.name or weaponId) .. " FROM THE JEEP")
+					return
+				end
+				if #cargo.foods > 0 then
+					notify(player, "JEEP HAS FOOD - YOU'RE NOT HUNGRY, THIRSTY OR HURT")
+				else
+					notify(player, "JEEP EMPTY - CARRY AN EXCESS GUN OR STORE FOOD WHEN FULL")
+				end
+			end)
+		end
+		return vehicle
+	end
+
+	----------------------------------------------------------------
+	-- WOOD + FUEL PICKUPS (respawn over time)
+	----------------------------------------------------------------
+	State.makePickup = function(kind, x, z, topY)
+		local isWood = kind == "wood"
+		local model = Instance.new("Model")
+		model.Name = isWood and "WoodPickup" or "FuelCanPickup"
+		local parts = {}
+		local function pp(name, size, cframe, col, opts)
+			opts = opts or {}
+			local p = newPart({
+				Name = name,
+				Size = size,
+				CFrame = cframe,
+				Color = col,
+				Material = Enum.Material.SmoothPlastic,
+				Shape = opts.shape or Enum.PartType.Block,
+				CanCollide = false,
+				CanQuery = opts.query == true,
+			}, model)
+			table.insert(parts, p)
+			return p
+		end
+		local main
+		if isWood then
+			local woodA = Color3.fromRGB(186, 152, 104)
+			local woodB = Color3.fromRGB(170, 136, 92)
+			main = pp("WoodPlank", Vector3.new(3.4, 0.24, 0.9), CFrame.new(x, topY + 0.12, z), woodA, { query = true })
+			pp("WoodPlank2", Vector3.new(3.4, 0.24, 0.9), CFrame.new(x + 0.15, topY + 0.37, z) * CFrame.Angles(0, 0.18, 0), woodB)
+			pp("WoodPlank3", Vector3.new(3.0, 0.24, 0.8), CFrame.new(x - 0.1, topY + 0.62, z) * CFrame.Angles(0, -0.22, 0), woodA)
+		else
+			local red = Color3.fromRGB(198, 68, 56)
+			main = pp("FuelCan", Vector3.new(1.05, 1.4, 0.72), CFrame.new(x, topY + 0.7, z), red, { query = true })
+			pp("FuelHandle", Vector3.new(0.72, 0.2, 0.2), CFrame.new(x, topY + 1.5, z), Color3.fromRGB(60, 60, 66))
+			pp("FuelCap", Vector3.new(0.26, 0.26, 0.34), CFrame.new(x + 0.32, topY + 1.52, z), Color3.fromRGB(52, 54, 60))
+			pp("FuelLabel", Vector3.new(0.46, 0.36, 0.76), CFrame.new(x, topY + 0.78, z), Color3.fromRGB(238, 236, 228))
+		end
+		model.PrimaryPart = main
+		model.Parent = workspace
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.fromOffset(180, 50)
+		billboard.StudsOffset = Vector3.new(0, isWood and 1.9 or 2.3, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 30
+		billboard.Parent = main
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, 0, 0.52, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = isWood and Color3.fromRGB(238, 208, 160) or Color3.fromRGB(255, 176, 156)
+		title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		title.TextStrokeTransparency = 0.25
+		title.Text = isWood and "WOOD PLANKS" or "FUEL CAN"
+		title.Parent = billboard
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 15
+		titleLimit.Parent = title
 		local sub = Instance.new("TextLabel")
-		sub.Size = UDim2.new(1, 0, 0.44, 0)
-		sub.Position = UDim2.fromScale(0, 0.53)
+		sub.Size = UDim2.new(1, 0, 0.42, 0)
+		sub.Position = UDim2.fromScale(0, 0.54)
 		sub.BackgroundTransparency = 1
 		sub.Font = Enum.Font.GothamBold
 		sub.TextScaled = true
-		sub.TextColor3 = Color3.fromRGB(228, 234, 242)
-		sub.Text = ""
+		sub.TextColor3 = Color3.fromRGB(230, 236, 244)
+		sub.Text = isWood and "+2 WOOD - CLICK TO COLLECT" or "+1 FUEL CAN - CLICK TO COLLECT"
 		sub.Parent = billboard
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 12
+		subLimit.MaxTextSize = 11
 		subLimit.Parent = sub
 
-		local jeep = {
-			position = Vector3.new(x, 0, z),
-			cargo = { guns = {}, foods = {} },
-			sub = sub,
-			billboard = billboard,
-		}
-		table.insert(State.jeeps, jeep)
-		State.refreshJeepCargo(jeep)
-
 		local click = Instance.new("ClickDetector")
-		click.MaxActivationDistance = 15
-		click.Parent = body
+		click.MaxActivationDistance = 12
+		click.Parent = main
+		local item = { ready = true }
+		local respawn = isWood and CONFIG.woodRespawn or CONFIG.fuelRespawn
 		click.MouseClick:Connect(function(player)
-			local cargo = jeep.cargo
+			if not item.ready then
+				return
+			end
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if not humanoid or humanoid.Health <= 0 then
 				return
 			end
-			local hunger = State.hunger[player] or 100
-			local thirst = State.thirst[player] or 100
-			local missingHealth = humanoid.MaxHealth - humanoid.Health
-			-- 1) Eat/drink the most useful stored item when it actually helps.
-			if #cargo.foods > 0 then
-				local bestIndex, bestGain = nil, 0
-				for index, kind in ipairs(cargo.foods) do
-					local def = FOOD_DEFS[kind]
-					if def then
-						local gain = math.min(def.heal or 0, missingHealth)
-							+ math.min(def.hunger or 0, 100 - hunger)
-							+ math.min(def.thirst or 0, 100 - thirst)
-						if gain > bestGain then
-							bestIndex, bestGain = index, gain
-						end
-					end
-				end
-				if bestIndex and bestGain >= 8 then
-					local kind = table.remove(cargo.foods, bestIndex)
-					local def = FOOD_DEFS[kind]
-					local gained = {}
-					if missingHealth > 0 and (def.heal or 0) > 0 then
-						humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
-						table.insert(gained, "+" .. def.heal .. " HP")
-					end
-					if (def.hunger or 0) > 0 then
-						State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
-						if State.hunger[player] >= 35 then
-							State.hungerWarned[player] = nil
-						end
-						table.insert(gained, "+" .. def.hunger .. " FOOD")
-					end
-					if (def.thirst or 0) > 0 then
-						State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
-						if State.thirst[player] >= 35 then
-							State.thirstWarned[player] = nil
-						end
-						table.insert(gained, "+" .. def.thirst .. " THIRST")
-					end
-					State.refreshJeepCargo(jeep)
-					notify(
-						player,
-						(kind == "water" and "DRANK " or "ATE ") .. def.name .. " FROM THE JEEP  "
-							.. table.concat(gained, "  ")
-					)
+			if isWood then
+				local have = State.wood[player] or 0
+				if have >= CONFIG.maxWood then
+					notify(player, "WOOD FULL (" .. CONFIG.maxWood .. ")")
 					return
 				end
-			end
-			-- 2) Store your equipped excess gun (only when carrying more than one).
-			local loadout = State.loadout[player] or { "pistol" }
-			if #loadout > 1 then
-				if #cargo.guns >= CONFIG.jeepGunCap then
-					notify(player, "JEEP GUN STORAGE IS FULL")
-					return
-				end
-				local weaponId = State.weapon[player] or loadout[#loadout]
-				local remaining = {}
-				local removed = false
-				for _, id in ipairs(loadout) do
-					if not removed and id == weaponId then
-						removed = true
-					else
-						table.insert(remaining, id)
-					end
-				end
-				if #remaining == 0 then
-					remaining = { "pistol" }
-				end
-				State.loadout[player] = remaining
-				table.insert(cargo.guns, weaponId)
-				State.weapon[player] = bestCarried(remaining)
-				equipWeapon(player, State.weapon[player])
-				State.refreshJeepCargo(jeep)
-				local weapon = WEAPON_BY_ID[weaponId]
-				notify(player, "STORED " .. (weapon and weapon.name or weaponId) .. " ON THE JEEP")
-				return
-			end
-			-- 3) Take the best stored gun when you have a free gun slot.
-			if #cargo.guns > 0 then
-				local maxSlots = State.maxSlots[player] or 2
-				if #loadout >= maxSlots then
-					notify(player, "GUN SLOTS FULL - CAN'T TAKE A STORED GUN")
-					return
-				end
-				local bestIndex = 1
-				for index, id in ipairs(cargo.guns) do
-					if (WEAPON_RANKS[id] or 0) > (WEAPON_RANKS[cargo.guns[bestIndex]] or 0) then
-						bestIndex = index
-					end
-				end
-				local weaponId = table.remove(cargo.guns, bestIndex)
-				table.insert(State.loadout[player], weaponId)
-				if (WEAPON_RANKS[weaponId] or 0) > (WEAPON_RANKS[State.weapon[player] or "pistol"] or 0) then
-					State.weapon[player] = weaponId
-				end
-				equipWeapon(player, State.weapon[player])
-				State.refreshJeepCargo(jeep)
-				local weapon = WEAPON_BY_ID[weaponId]
-				notify(player, "TOOK " .. (weapon and weapon.name or weaponId) .. " FROM THE JEEP")
-				return
-			end
-			if #cargo.foods > 0 then
-				notify(player, "JEEP HAS FOOD - YOU'RE NOT HUNGRY, THIRSTY OR HURT")
+				State.wood[player] = math.min(CONFIG.maxWood, have + CONFIG.woodPerPickup)
+				notify(player, "COLLECTED WOOD PLANKS (+" .. CONFIG.woodPerPickup .. ")")
 			else
-				notify(player, "JEEP EMPTY - CARRY AN EXCESS GUN OR STORE FOOD WHEN FULL")
+				local have = State.fuelCans[player] or 0
+				if have >= CONFIG.maxFuelCans then
+					notify(player, "FUEL CANS FULL (" .. CONFIG.maxFuelCans .. ")")
+					return
+				end
+				State.fuelCans[player] = have + 1
+				notify(player, "COLLECTED A FUEL CAN (+1)")
 			end
+			item.ready = false
+			for _, part in ipairs(parts) do
+				part.Transparency = 1
+			end
+			billboard.Enabled = false
+			click.MaxActivationDistance = 0
+			task.delay(respawn, function()
+				if not item.ready then
+					item.ready = true
+					for _, part in ipairs(parts) do
+						part.Transparency = 0
+					end
+					billboard.Enabled = true
+					click.MaxActivationDistance = 12
+				end
+			end)
 		end)
+		return model
+	end
+	State.makeWoodPickup = function(x, z, topY)
+		return State.makePickup("wood", x, z, topY or 0.03)
+	end
+	State.makeFuelPickup = function(x, z, topY)
+		return State.makePickup("fuel", x, z, topY or 0.03)
 	end
 
-	makeCar(60, 35, 0, Color3.fromRGB(156, 98, 92))
-	makeCar(-100, 45.5, 180, Color3.fromRGB(112, 136, 160))
-	makeCar(120, 135, 0, Color3.fromRGB(170, 166, 128))
-	makeCar(-60, 145.5, 180, Color3.fromRGB(132, 140, 146))
-	makeCar(6.5, 10, 90, Color3.fromRGB(146, 128, 150))
-	makeJeep(-6.3, 24, 90, Color3.fromRGB(112, 134, 106))
-	makeJeep(205, 35.2, 180, Color3.fromRGB(124, 142, 128))
-	makeJeep(170, 135.2, 0, Color3.fromRGB(148, 132, 110))
-	makeJeep(-30, 45.2, 180, Color3.fromRGB(106, 124, 146))
+	makeVehicle("car", 60, 35, 0, Color3.fromRGB(156, 98, 92))
+	makeVehicle("car", -100, 45.5, 180, Color3.fromRGB(112, 136, 160))
+	makeVehicle("car", 120, 135, 0, Color3.fromRGB(170, 166, 128))
+	makeVehicle("car", -60, 145.5, 180, Color3.fromRGB(132, 140, 146))
+	makeVehicle("car", 6.5, 10, 90, Color3.fromRGB(146, 128, 150))
+	makeVehicle("jeep", -6.3, 24, 90, Color3.fromRGB(112, 134, 106))
+	makeVehicle("jeep", 205, 35.2, 180, Color3.fromRGB(124, 142, 128))
+	makeVehicle("jeep", 170, 135.2, 0, Color3.fromRGB(148, 132, 110))
+	makeVehicle("jeep", -30, 45.2, 180, Color3.fromRGB(106, 124, 146))
+
+	-- Fixed resource pickups: fuel cans (petrol station / forecourt, houses,
+	-- warehouse, checkpoint, fort yard) and wood piles (construction spots).
+	State.makeFuelPickup(154.8, 12, 0.12)
+	State.makeFuelPickup(185.2, 13, 0.12)
+	State.makeFuelPickup(158, 0, 0.3)
+	State.makeFuelPickup(-166, 112, 0.1)
+	State.makeFuelPickup(-134, 108, 0.1)
+	State.makeFuelPickup(-179, 18.5, 0.3)
+	State.makeFuelPickup(-36, -62, 0.08)
+	State.makeFuelPickup(30, -22, 0.03)
+	State.makeFuelPickup(-55.2, 3, 0.3)
+	State.makeFuelPickup(226.5, 2.5, 0.3)
+	State.makeWoodPickup(100, 118, 0.03)
+	State.makeWoodPickup(112, 118, 0.03)
+	State.makeWoodPickup(-132, 111, 0.1)
+	State.makeWoodPickup(-196, 17, 0.3)
+	State.makeWoodPickup(-30, -62, 0.08)
+
 
 	----------------------------------------------------------------
 	-- NEIGHBOURHOOD LANDMARKS (bigger, cleaner buildings)
@@ -10628,6 +11051,7 @@ local function buildWorld()
 		{ minX = -8, maxX = 8, minZ = -230, maxZ = -104 },        -- hospital walkway
 		{ minX = -240, maxX = -16, minZ = 106, maxZ = 114 },      -- park path west
 		{ minX = 16, maxX = 240, minZ = 106, maxZ = 114 },        -- park path east
+		{ minX = 90, maxX = 122, minZ = 115, maxZ = 125 },        -- wood piles in the east park
 	}
 	for _, box in ipairs(State.buildings) do
 		table.insert(blockers, {
@@ -10888,6 +11312,8 @@ local function setupPlayer(player)
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
 	State.hunger[player] = State.hunger[player] or 100
 	State.thirst[player] = State.thirst[player] or 100
+	State.wood[player] = State.wood[player] or 0
+	State.fuelCans[player] = State.fuelCans[player] or 0
 
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
@@ -11486,6 +11912,8 @@ savePlayer = function(player)
 		dailyStreak = State.dailyStreak[player] or 0,
 		hunger = math.floor(State.hunger[player] or 100),
 		thirst = math.floor(State.thirst[player] or 100),
+		wood = math.floor(State.wood[player] or 0),
+		fuelCans = math.floor(State.fuelCans[player] or 0),
 		bountyDay = State.bountyDay[player] or 0,
 		bountyKills = State.bountyKillCount[player] or 0,
 		bountySpecials = State.bountySpecialCount[player] or 0,
@@ -11589,6 +12017,12 @@ local function loadPlayer(player)
 		end
 		if type(data.thirst) == "number" then
 			State.thirst[player] = math.clamp(data.thirst, 0, 100)
+		end
+		if type(data.wood) == "number" then
+			State.wood[player] = math.clamp(math.floor(data.wood), 0, CONFIG.maxWood)
+		end
+		if type(data.fuelCans) == "number" then
+			State.fuelCans[player] = math.clamp(math.floor(data.fuelCans), 0, CONFIG.maxFuelCans)
 		end
 		if type(data.bountyDay) == "number" then
 			State.bountyDay[player] = math.clamp(math.floor(data.bountyDay), 0, 100000000)
@@ -12125,6 +12559,343 @@ local function startDayNight()
 end
 
 ----------------------------------------------------------------
+-- BUILDING, RESOURCES, DOORS, VEHICLE FUEL
+----------------------------------------------------------------
+State.gridKey = function(x, z)
+	return math.floor(x / 12) .. ":" .. math.floor(z / 12)
+end
+
+State.addBarricade = function(part, owner, kind)
+	-- Floor planks lie with their local Z pointing straight up; wall planks
+	-- (even rotated 90 degrees to stand tall) have a horizontal normal. Lift
+	-- the bar clear of whichever silhouette the plank has on screen.
+	local flat = math.abs(part.CFrame.ZVector.Y) > 0.7
+	local bar = State.attachHealthBar(part, CONFIG.plankHP, flat and 2.2 or 3.9)
+	local b = {
+		part = part,
+		hp = CONFIG.plankHP,
+		maxHP = CONFIG.plankHP,
+		owner = owner,
+		kind = kind or "plank",
+		dead = false,
+		baseColor = part.Color,
+		half = part.Size * 0.5,
+		bar = bar,
+	}
+	table.insert(State.barricades, b)
+	State.barricadeTotal += 1
+	State.barricadeCount[owner] = (State.barricadeCount[owner] or 0) + 1
+	local key = State.gridKey(part.Position.X, part.Position.Z)
+	local bucket = State.barricadeGrid[key]
+	if not bucket then
+		bucket = {}
+		State.barricadeGrid[key] = bucket
+	end
+	table.insert(bucket, b)
+	b.gridKey = key
+	State.updateHealthBar(b.bar, b.hp, b.maxHP)
+	return b
+end
+
+State.removeBarricade = function(b, poof)
+	if not b or b.dead then
+		return
+	end
+	b.dead = true
+	local bucket = State.barricadeGrid[b.gridKey]
+	if bucket then
+		for index = #bucket, 1, -1 do
+			if bucket[index] == b then
+				table.remove(bucket, index)
+				break
+			end
+		end
+	end
+	for index = #State.barricades, 1, -1 do
+		if State.barricades[index] == b then
+			table.remove(State.barricades, index)
+			break
+		end
+	end
+	State.barricadeTotal = math.max(0, State.barricadeTotal - 1)
+	if b.owner then
+		State.barricadeCount[b.owner] = math.max(0, (State.barricadeCount[b.owner] or 1) - 1)
+	end
+	if poof and b.part and b.part.Parent then
+		popEffect(b.part.Position)
+	end
+	if b.bar and b.bar.gui then
+		b.bar.gui:Destroy()
+	end
+	if b.part then
+		b.part:Destroy()
+	end
+end
+
+State.damageBarricade = function(b, amount, attacker)
+	if not b or b.dead or not b.part or not b.part.Parent then
+		return
+	end
+	b.hp -= amount
+	State.updateHealthBar(b.bar, b.hp, b.maxHP)
+	if b.hp <= 0 then
+		State.removeBarricade(b, true)
+		return
+	end
+	local frac = math.clamp(b.hp / b.maxHP, 0, 1)
+	b.part.Color = b.baseColor:Lerp(Color3.fromRGB(64, 34, 26), 1 - frac)
+end
+
+State.barricadeBlock = function(position, radius)
+	local cx = math.floor(position.X / 12)
+	local cz = math.floor(position.Z / 12)
+	for gx = cx - 1, cx + 1 do
+		for gz = cz - 1, cz + 1 do
+			local bucket = State.barricadeGrid[gx .. ":" .. gz]
+			if bucket then
+				for _, b in ipairs(bucket) do
+					if not b.dead and b.part and b.part.Parent then
+						local localPoint = b.part.CFrame:PointToObjectSpace(position)
+						local r = radius or 0.7
+						if math.abs(localPoint.X) <= b.half.X + r
+							and math.abs(localPoint.Z) <= b.half.Z + r
+							and math.abs(localPoint.Y) <= b.half.Y + r then
+							return b
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+State.nearestBarricade = function(position, radius)
+	local best, bestDist = nil, radius or 4.5
+	local cx = math.floor(position.X / 12)
+	local cz = math.floor(position.Z / 12)
+	for gx = cx - 1, cx + 1 do
+		for gz = cz - 1, cz + 1 do
+			local bucket = State.barricadeGrid[gx .. ":" .. gz]
+			if bucket then
+				for _, b in ipairs(bucket) do
+					if not b.dead and b.part and b.part.Parent then
+						local bp = b.part.Position
+						local dx = bp.X - position.X
+						local dz = bp.Z - position.Z
+						local dy = bp.Y - position.Y
+						if math.abs(dy) < 5 then
+							local d = math.sqrt(dx * dx + dz * dz)
+							if d <= bestDist then
+								best, bestDist = b, d
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+State.placePlank = function(player, position, normal, rotSteps)
+	local now = os.clock()
+	-- One attempt per 0.22s no matter what was sent: every validation below
+	-- (overlap queries, player checks) is therefore rate-limited too.
+	if (State.buildCooldown[player] or 0) > now then
+		return
+	end
+	State.buildCooldown[player] = now + 0.22
+	if typeof(position) ~= "Vector3" or typeof(normal) ~= "Vector3" then
+		return
+	end
+	local rawSteps = tonumber(rotSteps) or 0
+	if rawSteps ~= rawSteps or math.abs(rawSteps) == math.huge then
+		return
+	end
+	if position.X ~= position.X or position.Y ~= position.Y or position.Z ~= position.Z
+		or normal.X ~= normal.X or normal.Y ~= normal.Y or normal.Z ~= normal.Z then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health <= 0 or not root then
+		return
+	end
+	if (State.wood[player] or 0) < 1 then
+		notify(player, "NO WOOD - COLLECT WOOD PLANKS FIRST")
+		return
+	end
+	if State.barricadeTotal >= CONFIG.maxBarricades then
+		notify(player, "TOWN BUILD LIMIT REACHED - WAIT FOR SOME TO BREAK")
+		return
+	end
+	if (State.barricadeCount[player] or 0) >= CONFIG.maxBarricadesPerPlayer then
+		notify(player, "YOU HIT YOUR BUILD LIMIT - BREAK SOME FIRST")
+		return
+	end
+	if normal.Magnitude < 0.5 then
+		return
+	end
+	if position.X < MAP.minX + 6 or position.X > MAP.maxX - 6
+		or position.Z < MAP.minZ + 6 or position.Z > MAP.maxZ - 6
+		or position.Y < -2 or position.Y > 60 then
+		return
+	end
+	if (root.Position - position).Magnitude > CONFIG.buildRange + 4 then
+		notify(player, "TOO FAR - MOVE CLOSER TO BUILD")
+		return
+	end
+	local n = normal.Unit
+	if math.abs(n.Y) > 0.7 and n.Y < 0 then
+		notify(player, "CAN'T BUILD ON CEILINGS")
+		return
+	end
+	local base
+	if math.abs(n.Y) > 0.7 then
+		local xAxis = Vector3.new(1, 0, 0) - n * n.X
+		if xAxis.Magnitude < 0.1 then
+			xAxis = Vector3.new(0, 0, 1) - n * n.Z
+		end
+		xAxis = xAxis.Unit
+		local yAxis = n:Cross(xAxis).Unit
+		base = CFrame.fromMatrix(position + n * 0.24, xAxis, yAxis, n)
+	else
+		local up = Vector3.new(0, 1, 0)
+		local yAxis = up - n * up:Dot(n)
+		if yAxis.Magnitude < 0.05 then
+			yAxis = Vector3.new(0, 0, 1) - n * n.Z
+		end
+		yAxis = yAxis.Unit
+		local xAxis = yAxis:Cross(n).Unit
+		base = CFrame.fromMatrix(position + n * 0.24, xAxis, yAxis, n)
+	end
+	local steps = math.floor(rawSteps) % 8
+	local cf = base * CFrame.Angles(0, 0, math.rad(steps * 45))
+	local size = Vector3.new(6, 1.3, 0.45)
+
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.MaxParts = 24
+	local hits = workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.18, 0.18, 0.18), params)
+	for _, part in ipairs(hits) do
+		if part:GetAttribute("DoorPart") then
+			notify(player, "CAN'T BUILD ON A DOOR - PLANK THE WALLS OR FLOOR AROUND IT")
+			return
+		end
+		if part.CanCollide then
+			notify(player, "CAN'T PLACE THERE - SOMETHING IS IN THE WAY")
+			return
+		end
+	end
+	for _, other in ipairs(Players:GetPlayers()) do
+		local och = other.Character
+		local oroot = och and och:FindFirstChild("HumanoidRootPart")
+		if oroot then
+			local localPoint = cf:PointToObjectSpace(oroot.Position)
+			if math.abs(localPoint.X) <= size.X * 0.5 + 1.6
+				and math.abs(localPoint.Y) <= size.Y * 0.5 + 2.4
+				and math.abs(localPoint.Z) <= size.Z * 0.5 + 1.6 then
+				notify(player, "CAN'T PLACE ON A PLAYER")
+				return
+			end
+		end
+	end
+
+	State.wood[player] = (State.wood[player] or 0) - 1
+	local part = newPart({
+		Name = "WoodBarricade",
+		Size = size,
+		CFrame = cf,
+		Color = Color3.fromRGB(182, 148, 102),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
+		CanQuery = true,
+	}, workspace)
+	part:SetAttribute("Barricade", true)
+	State.addBarricade(part, player, "plank")
+end
+
+State.damageDoor = function(door, amount, attacker)
+	if not door or door.dead or not door.part or not door.part.Parent then
+		return
+	end
+	door.hp -= amount
+	State.updateHealthBar(door.bar, door.hp, door.maxHP)
+	if door.hp <= 0 then
+		door.hp = 0
+		door.dead = true
+		door.respawnAt = os.clock() + CONFIG.doorRespawnSeconds
+		door.part.Transparency = 1
+		door.part.CanCollide = false
+		door.part.CanQuery = false
+		if door.bar and door.bar.gui then
+			door.bar.gui.Enabled = false
+		end
+		popEffect(door.closedCF.Position + Vector3.new(0, 2, 0))
+		return
+	end
+	local frac = math.clamp(door.hp / door.maxHP, 0, 1)
+	door.part.Color = door.baseColor:Lerp(Color3.fromRGB(70, 38, 28), 1 - frac)
+end
+
+State.respawnDoor = function(door)
+	door.dead = false
+	door.hp = door.maxHP
+	door.respawnAt = nil
+	door.open = 0
+	door.part.Transparency = 0
+	door.part.CanCollide = true
+	door.part.CanQuery = true
+	door.part.Color = door.baseColor
+	door.part.CFrame = door.closedCF
+	State.updateHealthBar(door.bar, door.hp, door.maxHP)
+end
+
+State.refreshVehicleLabel = function(vehicle)
+	local fuel = math.clamp(math.floor((vehicle.fuel or 0) + 0.5), 0, 100)
+	vehicle.title.Text = string.format(
+		"%s - FUEL %d%%%s",
+		vehicle.kind == "jeep" and "JEEP" or "CAR",
+		fuel,
+		fuel <= 0 and " (EMPTY)" or ""
+	)
+	if vehicle.kind == "jeep" and vehicle.cargo and vehicle.cargoLine then
+		vehicle.cargoLine.Text = string.format(
+			"CARGO: GUNS %d/%d  -  FOOD %d/%d",
+			#vehicle.cargo.guns, CONFIG.jeepGunCap, #vehicle.cargo.foods, CONFIG.jeepFoodCap
+		)
+	end
+end
+
+State.refuelVehicle = function(player, vehicle)
+	if vehicle.fuel >= CONFIG.fuelTankMax - 0.5 then
+		notify(player, "TANK IS ALREADY FULL")
+		return
+	end
+	local cans = State.fuelCans[player] or 0
+	if cans <= 0 then
+		notify(player, "NEED A FUEL CAN - COLLECT ONE FROM TOWN")
+		return
+	end
+	State.fuelCans[player] = cans - 1
+	vehicle.fuel = math.min(CONFIG.fuelTankMax, vehicle.fuel + CONFIG.fuelPerCan)
+	State.refreshVehicleLabel(vehicle)
+	notify(player, string.format("REFUELLED - TANK %d%% (FUEL CANS LEFT %d)", math.floor(vehicle.fuel + 0.5), cans - 1))
+end
+
+-- Build remote: the client sends the surface point, its normal and rotation.
+task.spawn(function(placeEvent)
+	placeEvent.Name = "PlaceWood"
+	placeEvent.Parent = ReplicatedStorage
+	placeEvent.OnServerEvent:Connect(function(player, position, normal, rotSteps)
+		State.placePlank(player, position, normal, rotSteps)
+	end)
+end, Instance.new("RemoteEvent"))
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -12309,6 +13080,9 @@ Players.PlayerRemoving:Connect(function(player)
 	State.hungerWarned[player] = nil
 	State.thirstWarned[player] = nil
 	State.starveTick[player] = nil
+	State.wood[player] = nil
+	State.fuelCans[player] = nil
+	State.buildCooldown[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
@@ -12419,6 +13193,123 @@ end)
 RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
 	local buildingAt = State.buildingAt
+
+	-- Doors slide open for nearby players; smashed doors respawn on a timer.
+	for _, door in ipairs(State.doors) do
+		if door.dead then
+			if door.respawnAt and now >= door.respawnAt then
+				State.respawnDoor(door)
+			end
+		else
+			local dpos = door.closedCF.Position
+			local near = false
+			for _, pl in ipairs(Players:GetPlayers()) do
+				local ch = pl.Character
+				local root = ch and ch:FindFirstChild("HumanoidRootPart")
+				if root then
+					local dx = root.Position.X - dpos.X
+					local dz = root.Position.Z - dpos.Z
+					if dx * dx + dz * dz < 42 then
+						near = true
+						break
+					end
+				end
+			end
+			local target = near and 1 or 0
+			if math.abs(door.open - target) > 0.002 then
+				door.open += (target - door.open) * math.min(1, delta * 9)
+				if math.abs(door.open - target) < 0.01 then
+					door.open = target
+				end
+				door.part.CFrame = door.closedCF + Vector3.new(door.slide * door.open, 0, 0)
+				door.part.CanCollide = door.open < 0.45
+			end
+		end
+	end
+
+	-- Vehicles: arcade driving from each VehicleSeat's Throttle / Steer input.
+	for _, vehicle in ipairs(State.vehicles) do
+		local seat = vehicle.seat
+		local occupant = seat.Occupant
+		local driver = nil
+		if occupant and occupant.Parent then
+			driver = Players:GetPlayerFromCharacter(occupant.Parent)
+		end
+		local throttle = 0
+		local steer = 0
+		if driver then
+			throttle = seat.Throttle or 0
+			steer = seat.Steer or 0
+		end
+		local fuelOk = vehicle.fuel > 0
+		local targetSpeed = 0
+		if driver and fuelOk then
+			targetSpeed = throttle * vehicle.maxSpeed
+			if throttle < -0.05 then
+				targetSpeed = throttle * vehicle.maxSpeed * 0.5
+			end
+		end
+		local dv = targetSpeed - vehicle.speed
+		local rate = (targetSpeed ~= 0) and vehicle.accel or vehicle.brake
+		vehicle.speed += math.clamp(dv, -rate * delta, rate * delta)
+		if math.abs(vehicle.speed) < 0.08 and targetSpeed == 0 then
+			vehicle.speed = 0
+		end
+		local yawChanged = false
+		if math.abs(vehicle.speed) > 0.3 and steer ~= 0 then
+			local beforeYaw = vehicle.yaw
+			vehicle.yaw -= steer * vehicle.turnRate * delta
+				* math.min(1, math.abs(vehicle.speed) / 12)
+				* (vehicle.speed >= 0 and 1 or -1)
+			yawChanged = beforeYaw ~= vehicle.yaw
+		end
+		local moved = false
+		if math.abs(vehicle.speed) > 0.15 then
+			local forward = Vector3.new(math.cos(vehicle.yaw), 0, -math.sin(vehicle.yaw))
+			local stepDist = vehicle.speed * delta
+			local dirSign = stepDist >= 0 and 1 or -1
+			local ray = RaycastParams.new()
+			ray.FilterType = Enum.RaycastFilterType.Exclude
+			ray.FilterDescendantsInstances = { vehicle.model }
+			local origin = vehicle.position + Vector3.new(0, 1.35, 0) + forward * (vehicle.frontHalf * dirSign)
+			local result = workspace:Raycast(origin, forward * (math.abs(stepDist) + 2.2) * dirSign, ray)
+			local blocked = false
+			if result then
+				local inst = result.Instance
+				if inst and inst.CanCollide then
+					local anc = inst:FindFirstAncestorOfClass("Model")
+					if not (anc and (anc:GetAttribute("Zombie") or anc:FindFirstChildOfClass("Humanoid"))) then
+						blocked = true
+					end
+				end
+			end
+			local newPos = vehicle.position + forward * stepDist
+			if blocked
+				or newPos.X < MAP.minX + 8 or newPos.X > MAP.maxX - 8
+				or newPos.Z < MAP.minZ + 8 or newPos.Z > MAP.maxZ - 4 then
+				vehicle.speed = 0
+			else
+				vehicle.position = newPos
+				moved = true
+				local useRate = (0.35 + 0.65 * math.min(1, math.abs(vehicle.speed) / vehicle.maxSpeed))
+					* CONFIG.fuelUsePerSecond
+				local beforeFuel = vehicle.fuel
+				vehicle.fuel = math.max(0, vehicle.fuel - useRate * delta)
+				if (beforeFuel > 0) ~= (vehicle.fuel > 0)
+					or math.abs(vehicle.fuel - (vehicle.labelFuel or -1)) >= 1 then
+					vehicle.labelFuel = vehicle.fuel
+					State.refreshVehicleLabel(vehicle)
+				end
+			end
+		end
+		if moved or yawChanged then
+			vehicle.model:PivotTo(
+				CFrame.new(vehicle.position.X, 0, vehicle.position.Z)
+					* CFrame.Angles(0, vehicle.yaw, 0)
+					* vehicle.localBody
+			)
+		end
+	end
 
 	updateBunkerEncounter(now)
 	updateSupplyDrops(now)
@@ -12722,12 +13613,65 @@ RunService.Heartbeat:Connect(function(delta)
 			zombie.routeX = nil
 			zombie.routeZ = nil
 		end
+		-- Doors + barricades: zombies smash them gradually instead of walking
+		-- through them. Doors block a building until their HP hits 0.
+		local attackDoorRef = nil
+		if doorMode == "enter" and targetBuilding.door and not targetBuilding.door.dead then
+			local dp = targetBuilding.door.closedCF.Position
+			local ddx = position.X - dp.X
+			local ddz = position.Z - dp.Z
+			if ddx * ddx + ddz * ddz < 26 then
+				attackDoorRef = targetBuilding.door
+			end
+		elseif doorMode == "exit" and zombieBuilding and zombieBuilding.door and not zombieBuilding.door.dead then
+			local dp = zombieBuilding.door.closedCF.Position
+			local ddx = position.X - dp.X
+			local ddz = position.Z - dp.Z
+			if ddx * ddx + ddz * ddz < 26 then
+				attackDoorRef = zombieBuilding.door
+			end
+		end
+		-- Barricades are tested around waist height (not the model's pivot
+		-- height, which is up at the torso for regular zombies and much higher
+		-- for bosses) so floor planks, low wall planks and tall vertical planks
+		-- all stop zombies while a board high up on a wall can be walked under.
+		local probeY = (zombie.floorY or 0) + 0.9
+		local attackBar = nil
+		if not inBunker then
+			local aimFlat = Vector3.new(moveGoal.X - position.X, 0, moveGoal.Z - position.Z)
+			if aimFlat.Magnitude > 0.4 then
+				local aimDir = aimFlat.Unit
+				local probe = position + aimDir * 1.9
+				local hitBar = State.barricadeBlock(Vector3.new(probe.X, probeY, probe.Z), 1.0)
+					or (zombie.barricadeStuck and not zombie.barricadeStuck.dead and zombie.barricadeStuck) or nil
+				if hitBar then
+					local bp = hitBar.part.Position
+					local bdx = bp.X - position.X
+					local bdz = bp.Z - position.Z
+					if bdx * bdx + bdz * bdz < 34 and math.abs(bp.Y - probeY) < 6 then
+						attackBar = hitBar
+					end
+				end
+			end
+		end
 		local moveFlat = Vector3.new(moveGoal.X - position.X, 0, moveGoal.Z - position.Z)
 		local moveDistance = moveFlat.Magnitude
 		local canMove = (doorMode == "inside" and distance > 0.5)
 			or (doorMode ~= "inside" and moveDistance > 0.35)
 
-		if targetKind == "wire" and targetWire and not targetWire.dead and distance < 3.5 then
+		if attackDoorRef then
+			if now - zombie.lastAttack > 1.2 then
+				zombie.lastAttack = now
+				zombie.attackAt = now
+				State.damageDoor(attackDoorRef, math.max(6, zombie.damage or 8), zombie)
+			end
+		elseif attackBar then
+			if now - zombie.lastAttack > 1.2 then
+				zombie.lastAttack = now
+				zombie.attackAt = now
+				State.damageBarricade(attackBar, math.max(5, zombie.damage or 8), zombie)
+			end
+		elseif targetKind == "wire" and targetWire and not targetWire.dead and distance < 3.5 then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
 				damageWire(targetWire, zombie.structureDamage or CONFIG.zombieWireDamage)
@@ -12763,6 +13707,7 @@ RunService.Heartbeat:Connect(function(delta)
 
 			local newPosition = nil
 			local moveDirection = direction
+			zombie.barricadeStuck = nil
 			if inBunker then
 				local newX = math.clamp(position.X + direction.X * step, BUNKER.minX - 1.5, BUNKER.maxX + 1.5)
 				local newZ = math.clamp(position.Z + direction.Z * step, BUNKER.minZ - 1.5, BUNKER.maxZ + 1.5)
@@ -12777,7 +13722,12 @@ RunService.Heartbeat:Connect(function(delta)
 					and (position.Z - b.doorZ) * b.doorOut > -3.4 then
 					newZ = position.Z + direction.Z * step
 				end
-				newPosition = Vector3.new(newX, position.Y, newZ)
+				local blockB = State.barricadeBlock(Vector3.new(newX, probeY, newZ), 0.8)
+				if blockB then
+					zombie.barricadeStuck = blockB
+				else
+					newPosition = Vector3.new(newX, position.Y, newZ)
+				end
 			else
 				for _, angle in ipairs({ 0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.1, -2.1 }) do
 					local candidateDirection = angle == 0 and direction or rotateFlat(direction, angle)
@@ -12791,9 +13741,18 @@ RunService.Heartbeat:Connect(function(delta)
 							allowed = true
 						elseif building == targetBuilding then
 							allowed = math.abs(candidate.X - targetBuilding.doorX) < 3.2
+								and (not targetBuilding.door or targetBuilding.door.dead)
 						end
 					elseif doorMode == "exit" then
-						allowed = building == nil or building == doorRef
+						allowed = building == doorRef
+							or (building == nil and (not doorRef.door or doorRef.door.dead))
+					end
+					if allowed then
+						local blockB = State.barricadeBlock(Vector3.new(candidate.X, probeY, candidate.Z), 0.8)
+						if blockB then
+							zombie.barricadeStuck = blockB
+							allowed = false
+						end
 					end
 					if allowed then
 						newPosition = candidate

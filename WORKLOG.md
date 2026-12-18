@@ -1935,3 +1935,120 @@ drink for thirst.
 
 - Playtest v42 in Studio; tune drain rates / starvation damage / flicker
   frequency if needed.
+
+## 2026-12-18 - Fuel, wood, custom barricade building, zombie door/barricade smashing, drivable vehicles (v43)
+
+Requested: fuel containers + refuelling + vehicles burn fuel and stop when
+empty; wood pickups stored in inventory; free-form wood barricade/building
+with anti-overlap and easy controls; zombies gradually smash wooden barricades
+and doors with clear damage visuals; consistent respawning resources,
+multiplayer-safe and integrated with inventory/HUD.
+
+- **Config**: `woodRespawn 40`, `fuelRespawn 45`, `woodPerPickup 2`, `maxWood 60`,
+  `maxFuelCans 6`, `fuelPerCan 40`, `fuelTankMax 100`, `fuelUsePerSecond 1.5`,
+  `plankHP 100`, `doorHP 160`, `doorRespawnSeconds 120`, `maxBarricades 450`,
+  `maxBarricadesPerPlayer 70`, `buildRange 20`. State: `wood`, `fuelCans`,
+  `barricades`, `barricadeGrid`, `barricadeCount`, `barricadeTotal`,
+  `buildCooldown`, `doors`, `vehicles`, `streetLights` already there.
+  `wood` / `fuelCans` save + load in DataStore, init in setupPlayer, cleared on
+  leave.
+- **Drivable vehicles** (replaced the static car/jeep builders inside
+  `buildWorld` with nested `makeVehicle(kind, x, z, angle, color)`):
+  - Both cars (5) and jeeps (4) are now Models with a body, glass, bumpers,
+    lights, cylinder wheels, and an invisible anchored `VehicleSeat`.
+  - Clicking the body seats the player (`VehicleSeat:Sit`); Heartbeat reads
+    `seat.Throttle` / `seat.Steer` to accelerate (14/s²), brake (28/s²), turn
+    (yaw) and move with raycast collision against solid parts (ignores
+    characters/zombies), clamped to MAP bounds.
+  - Fuel: starts 30-64%, burns ~1.5/s scaled by speed while moving; at 0 HP
+    the engine refuses throttle until refuelled. Label `CAR/JEEP - FUEL n%`
+    updates live. Red `FuelTank` part on each vehicle + ClickDetector ->
+    `State.refuelVehicle` consumes 1 fuel can for +40 fuel.
+  - Jeeps keep storage (now on the cargo box ClickDetector): eat/drink stored
+    food, store equipped excess gun, take best stored gun; labels show
+    `CARGO: GUNS n/4 - FOOD n/10` + control hints.
+- **Fuel cans + wood pickups** (`State.makePickup` inside buildWorld):
+  - Red jerry can model -> +1 fuel can (max 6); wood plank bundle -> +2 wood
+    (max 60); click billboards; both hide on collect and respawn (45s / 40s).
+  - Fuel cans placed: gas forecourt x2, gas station inside, checkpoint x2,
+    warehouse, fort yard, outside fort near map sign, House A, House B
+    (10 total). Wood: 1 in every house via `furnishHouse`, 2 in Hardware Store,
+    1 in Warehouse, 1 at Checkpoint, 1 fort yard, 2 at the park construction
+    spot (100/112, 118).
+- **Free-form building system**:
+  - Shared helpers placed before `-- BOOT`: `State.gridKey`, `addBarricade`,
+    `removeBarricade`, `damageBarricade`, `barricadeBlock` (OBB point test over
+    3x3 grid cells of 12 studs), `nearestBarricade`, `placePlank`,
+    `attachHealthBar` / `updateHealthBar` (in-world billboard bar, appears when
+    damaged, green/yellow/red).
+  - `PlaceWood` RemoteEvent (task.spawn pattern, no new top-level locals).
+  - Server `State.placePlank`: validates Vector3s, range <= 24, wood >= 1,
+    cooldown 0.22s, caps 70/player & 450 total, inside map, normal sane (no
+    ceilings), rebuilds the plank CFrame itself (wall vs floor branch +
+    45-degree rotation steps), rejects via `GetPartBoundsInBox` (shrunken box)
+    if anything CanCollide or a DoorPart is in the way, rejects overlaps with
+    any player, then spends 1 wood and spawns an anchored 6 x 1.3 x 0.45
+    SmoothPlastic WoodBarricade with 100 HP, health bar and grid registration.
+  - Client (`Client.client.luau`): `B` toggles build mode, `R` rotates 45 deg
+    (8 steps), translucent ghost plank follows camera centre raycast (wall or
+    floor orientation matching the server), left click fires PlaceWood;
+    shooting is suppressed in build mode. Mobile: BUILD button toggles,
+    FIRE places, SWAP rotates. HUD materials line shows wood + fuel cans.
+- **Doors + zombie destruction**:
+  - `buildBuilding` adds a wooden door panel (doorWidth-0.35 x doorHeight-0.35
+    x 0.35) in every doorway (`Door` attribute `DoorPart`), stored in
+    `State.doors` and `building.door` (HP 160, closedCF, slide = 8.3,
+    health bar at +4.2).
+  - Heartbeat: doors slide sideways into the wall when a player is within
+    ~6.5 studs (CanCollide off once open > 0.45) and slide back when clear;
+    dead doors respawn after 120s with full HP.
+  - `State.damageDoor`: HP loss, color darkens toward dark brown, health bar
+    updates; at 0 HP door hides (dead), popEffect, respawn timer.
+  - Zombie AI (Heartbeat): enter/exit routing is blocked while the building
+    door is alive (candidate rules check `door.dead`); zombies within ~5 studs
+    of the door slam it every 1.2s for max(6, zombie.damage); interior zombies
+    bash the door from inside to get out. Barricades: each frame an aim probe
+    (`State.barricadeBlock` 1.9 studs ahead + stuck fallback) makes zombies
+    attack a blocking plank every 1.2s for max(5, zombie.damage); movement
+    candidates (outside + inside modes) reject positions inside a barricade so
+    zombies never walk through planks; planks darken + health bar, break with
+    popEffect.
+  - `hidden` logic unchanged (bosses/spitters ignore indoor players, regular
+    zombies now walk to the door and smash it).
+- **HUD**: HUNGER/THIRST bars + `WOOD n - FUEL CANS n - BUILD: TAP B` line;
+  desktop hint line now mentions B BUILD / R ROTATE.
+- README: controls table rows, new "Vehicles, fuel, wood, building and doors"
+  section, tuning bullet; CONFIG docs updated.
+- **Self-review fixes (same pass):**
+  - Plank placement now takes its 0.22s cooldown *before* validation, so
+    rejected/spammed requests never run overlap queries; added NaN/inf and
+    rotation guards, "TOO FAR" / "CAN'T BUILD ON CEILINGS" notices; client
+    waits 0.25s between requests so jitter never eats a valid click.
+  - Zombie barricade probes now test at waist height (`floorY + 0.9`) instead
+    of the model pivot height (`zombie.baseY`, which is +2.6 for normal
+    zombies and +5.7..+34 for bosses). Floor planks and tall vertical planks
+    block zombies; boards high on a wall can be walked under.
+  - Health bars: `attachHealthBar` accepts `alwaysOnTop`. Building doors use
+    an AlwaysOnTop bar above the doorway (visible from inside and outside the
+    wall); plank bars sit clear of the plank silhouette (camera-space
+    StudsOffset 2.2 for flat floor planks, 3.9 for wall planks) and stay
+    occluded by the world.
+  - Pickup heights fixed on the checkpoint park path (topY 0.1) and a nature
+    blocker added around the two east-park wood piles so trees/rocks cannot
+    spawn on them.
+
+**Verification**
+
+- Server and client compile cleanly with `luau-compile`; `luau-analyze` shows
+  no accidental globals.
+- Place rebuilt: `ZombieWaveDefense.rbxlx` (~498 KB).
+- Not playtested in Studio. Worth checking: sit in a car (W/S/A/D, Space to
+  exit), tank drains and engine dies at 0, refuel at the red tank with a
+  jerry can; collect wood (B, R, click) and confirm overlapping placements are
+  rejected; watch zombies smash a door / planks with visible damage bars;
+  pickups respawn; wood/fuel counts persist after rejoin.
+
+**Next**
+
+- Playtest v43 in Studio; tune fuel burn, door/plank HP, vehicle handling or
+  build limits if needed.

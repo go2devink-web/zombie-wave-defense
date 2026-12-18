@@ -34,6 +34,13 @@ Nothing else to install. No models or assets to import.
 | Swap carried gun | **Q** | Tap **SWAP** |
 | Sprint (**+35% speed**) | Hold **Shift** | Hold **RUN** |
 | Loot / eat / buy / take a gun | Click it | Tap it |
+| Build mode on/off | **B** | Tap **BUILD** |
+| Rotate the plank preview (45 steps) | **R** | Tap **SWAP** while in build mode |
+| Place a plank (build mode) | Left click | Tap **FIRE** while in build mode |
+| Drive a car / jeep | Click the vehicle body, then **W/S** + **A/D**, **Space** hops out | Tap the vehicle body, use the joystick, jump button hops out |
+| Refuel a vehicle | Click its **fuel tank** while carrying a fuel can | Same tap |
+| Use jeep storage | Click the jeep's **cargo box** | Same tap |
+| Collect wood / fuel can | Click the wood pile / jerry can | Same tap |
 
 - **Crosshair:** the centre dot turns **red and slightly bigger** when it is over a zombie — if it isn't red, your shots are hitting scenery. While aiming, the dot is replaced by a white scope reticle.
 - **Aiming (ADS):** hold right click (or **AIM** on touch) to smoothly zoom the camera toward your gun's scope FOV — Sniper 26°, Railgun 30°, Crossbow 34°, rifles ~40–44°, pistol/SMG ~52° — cut spread by **55%** and slow your walk to **55%**. Aiming overrides sprint while held, and the zoom does not apply in the third-person lobby.
@@ -484,12 +491,32 @@ Food and water respawn after 45 seconds. You only consume an item when it helps 
 - **At zero:** when a bar hits empty you start losing health — hunger costs 2 HP every 2 seconds, thirst 3 HP every 2 seconds (it stops at 1 HP, so you get weakened but not killed by it). Bars turn yellow under 50% and red under 25%, with a one-time warning message.
 - **Water:** water bottles are **blue bottles** found in every house, shop and gun shop, plus the diner, gas station, school, warehouse and hospital reception. A **WATER COOLER** stands right next to the fort spawn (click it to refill your thirst bar to full). Soda also helps thirst a bit.
 - **Hunger/thirst save** with your player data (they restore when you rejoin).
-- **Jeeps = storage:** four army-green **jeeps** are parked around the streets (two on Main Street, one on Fort Road near the fort, one on Second Street) alongside the regular parked cars. Click a jeep:
+- **Jeeps = storage (and they drive too):** four army-green **jeeps** are parked around the streets (two on Main Street, one on Fort Road near the fort, one on Second Street) alongside five regular drivable cars. Click a jeep's **cargo box**:
   - If you're hurt/hungry/thirsty and the jeep holds food, it feeds you the most useful stored item.
   - If you're carrying **more than one gun**, it stores your equipped gun on the jeep.
   - If you have a **free gun slot** and the jeep holds guns, it hands you the best stored gun back.
   - Caps: 4 guns and 10 food items per jeep; the floating "JEEP STORAGE" label shows the counts. Regular cars are just scenery.
 - **Broken streetlights:** of the 18 streetlights, 6 are broken — at night their lights flicker on and off randomly (and pulse while on); the other 12 stay steady, and all streetlights are off during the day.
+
+## Vehicles, fuel, wood, building and doors
+
+### Driving + fuel
+- **Every car and jeep is drivable.** Click the **body/door** to sit in the driver seat, then **W/S** drive/reverse, **A/D** steer, **Space** hops out. The vehicle is a clean arcade drive (accelerates, turns, brakes, stops when it hits walls, barricades, other vehicles or the map edge).
+- **Fuel:** every vehicle has a tank (0–100%). Its floating label shows `CAR - FUEL 42%` / `JEEP - FUEL 42%`. Driving burns fuel (about 1.5 per second at full throttle, less when slow). At **0% the engine dies** — it will not move until refuelled.
+- **Refuel:** collect **FUEL CANS** (red jerry cans, +1 each, max 6 carried) and click a vehicle's red **fuel tank** part. Each can adds **+40 fuel**. Fuel cans respawn after 45 seconds.
+- **Fuel can spawns:** 2 on the gas station forecourt + 1 inside the gas station, 2 at the Military Checkpoint, 1 in the Warehouse, 1 in the fort yard, 1 outside the fort near the map sign, and 1 each inside House A and House B.
+
+### Wood + custom building
+- **WOOD PLANKS** pickups give **+2 wood** each (max 60 carried) and respawn after 40 seconds. They spawn in every house, 2 in the Hardware Store, 1 in the Warehouse, 1 at the Military Checkpoint, 1 in the fort yard and 2 at the construction spot in the east park.
+- **Build mode:** press **B** (or tap **BUILD** on mobile). A translucent plank preview follows where you aim (up to ~22 studs); **R** (or **SWAP** on mobile) rotates it in 45° steps; **left click** (or **FIRE** on mobile) places a real 6 × 1.3 × 0.45 stud wooden plank for **1 wood**. It snaps flush to whatever surface you aim at — walls, doors' framing, floors, other planks — so you can place planks in **any pattern** (horizontal/vertical/diagonal boards across a doorway, stacked layers, walls, floors, zig-zags).
+- **Easy to use & safe:** the ghost preview shows exactly where it goes; the server re-computes the plank CFrame from the hit point + normal, checks it is within reach (20 studs), **not overlapping any solid object, building, vehicle, door or player**, enforces wood cost, a 0.22s placement cooldown and caps (70 planks per player, 450 total in town). Planks are real anchored, collidable Roblox parts — they block players, zombies and vehicles.
+- Planks have **100 HP**; once damaged, a health bar floats above the plank and shifts green -> yellow -> red as it breaks. Planks also darken as they get damaged.
+
+### Doors + zombie destruction
+- **Every building now has a physical wooden door** in its doorway. It **slides open automatically** when a player walks within ~6 studs and closes again when you leave — players pass freely.
+- **Zombies cannot pass a closed/intact door.** They walk up to it and **bash it down gradually** (one hit every 1.2s, damage = the zombie's melee damage — about 15–20 seconds for one normal zombie, faster with a horde or a Juggernaut/boss). The door darkens and a health bar appears above the doorway (readable from both inside and outside) as it takes damage; at 0 HP it breaks apart (pop effect) and the doorway is open. **Doors respawn after 120 seconds.**
+- **Zombies also smash player barricades:** a plank blocks zombie movement; zombies hit it gradually (same 1.2s cadence) until it breaks, then keep coming. Doors and barricades together let you seal a building or funnel the horde.
+- **HUD:** under the hunger/thirst bars a materials line shows `WOOD n - FUEL CANS n - BUILD: TAP B`. Wood and fuel cans are saved with your player data.
 
 ### Flashlights
 Found in the abandoned houses, hardware store, clothing store, church, hospital, Infected High School and Police HQ. A flashlight gives you a **permanent headlamp** that survives respawns — the best quality-of-life find in the game.
@@ -717,6 +744,7 @@ Content and numbers live at the top of
 - `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
 - `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.
 - `MECH_POISON` / `MECH_HORDE_MOVE` / `MECH_STOMP`, `startMechPoison()`, `startMechHorde()`, `startMechStomp()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight, horde portal timings (horde mix in `MECH_HORDE_MIX`, 10 per call) and slow Crushing Stomp march (below 25% HP; speed, step timing, radius 8, 15 damage, 10–14s cooldown).
+- Building + vehicles (in the block just before `-- BOOT`): `State.placePlank()` (server-validated plank placement with overlap/range/cap checks), `State.addBarricade` / `removeBarricade` / `damageBarricade` / `barricadeBlock` / `nearestBarricade` (plank HP 100, spatial grid buckets of 12 studs), `State.attachHealthBar` / `updateHealthBar` (damage bars), `State.damageDoor` / `respawnDoor` (building doors: HP 160, slide-open for players, respawn 120s), `State.refreshVehicleLabel` / `refuelVehicle`, the `PlaceWood` RemoteEvent, and inside `buildWorld` the nested `makeVehicle(kind, x, z, angle, color)` (car / jeep with invisible `VehicleSeat`, `State.vehicles`, `State.jeeps`, cargo + click handlers), `State.makePickup("wood" | "fuel", x, z, topY)` and `State.makeWoodPickup` / `State.makeFuelPickup`. `Client.client.luau` owns build mode (`B`, `R`, ghost preview, `PlaceWood:FireServer`), the mobile BUILD button, and blocks shooting while building.
 - `DAY_LIGHTING` / `NIGHT_LIGHTING` / `BLOOD_NIGHT_LIGHTING` / `MECH_FOG_BY_PHASE` + `tweenLighting()` / `startDayNight()` — the day table is the grey wasteland look (ClockTime 13, Brightness 1.6, grey fog 110–760); `buildWorld()` creates the `WastelandSky` Sky (`CelestialBodiesShown = false` — no sun, moon or stars) and the `WastelandClouds` Clouds layer under Terrain (Cover 1, Density 0.95, grey 104/108/112), while `tweenLighting()` recolours the clouds for night (dark) and Blood Moon (dark red) and drives the Atmosphere / ColorCorrection (day: Saturation −0.22, Tint 236); `startDayNight()` flips day/night and picks Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
 - `SUPPLY_*` constants, `SUPPLY_GUNS` (33-entry pool covering all 20 non-pistol guns), `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
