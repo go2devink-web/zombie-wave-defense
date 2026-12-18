@@ -436,7 +436,7 @@ When you die, you respawn in a floating **lobby** after 4 seconds instead of at 
 
 - **Day lasts 5 minutes, night lasts 6 minutes**, forever.
 - **Day: overcast grey wasteland.** No sun, moon or stars — a full grey cloud deck covers the sky, the light is dim and diffuse (`Brightness 1.6`, desaturated 22%), and dusty grey haze closes in around **760 studs** (starting at 110), light enough to see the whole compact neighbourhood from the fort. The world looks flat, abandoned and cloudy rather than sunny.
-- **Night:** the same cloud deck turns near-black, ambient light drops to almost nothing and fog closes in to ~130 studs. Your flashlight lights the area around you, but beyond that you can barely see. Torches, streetlights and the lobby stay lit.
+- **Night:** the same cloud deck turns near-black, ambient light drops to almost nothing and fog closes in to ~130 studs. Your flashlight lights the area around you, but beyond that you can barely see. Torches, streetlights and the lobby stay lit — the 18 streetlights turn on at night (12 steady, **6 broken ones flicker randomly**); they are all off during the day.
 - **Zombies keep spawning and fighting at night** — darkness is atmosphere, not a pause.
 - The HUD top-centre shows `DAY 1 - 4:32` / `NIGHT 1 - 5:59` and counts down.
 - The day number goes up after every night.
@@ -466,16 +466,30 @@ Starting **90 seconds** into a server, and then every **2.5 minutes**, a supply 
 
 ## Loot guide
 
-### Food (click to eat)
+### Food and water (click to eat / drink)
 
-| Food | Heal |
-|---|---|
-| Soda | +15 HP |
-| Canned food | +20 HP |
-| Burger | +30 HP |
-| Medkit | +60 HP |
+| Item | Health | Hunger | Thirst |
+|---|---|---|---|
+| Water bottle | +5 HP | — | **+45 thirst** |
+| Soda | +15 HP | +5 | +22 thirst |
+| Canned food | +20 HP | +30 hunger | — |
+| Burger | +30 HP | +30 hunger | — |
+| Medkit | +60 HP | — | — |
 
-Food respawns after 45 seconds. You can't eat at full health.
+Food and water respawn after 45 seconds. You only consume an item when it helps (hurt, hungry or thirsty); if you're full, clicking a food pickup near a jeep **stashes it on the jeep** instead of wasting it.
+
+## Hunger, thirst, water and jeeps
+
+- **Two bars on the HUD** (top-left, under WIRE): **HUNGER** (orange) and **THIRST** (blue). No numbers — just bars that slowly drain while you're alive in town. Hunger drains about 1 point every 8 seconds, thirst about 1 point every 5 seconds (thirst drains faster).
+- **At zero:** when a bar hits empty you start losing health — hunger costs 2 HP every 2 seconds, thirst 3 HP every 2 seconds (it stops at 1 HP, so you get weakened but not killed by it). Bars turn yellow under 50% and red under 25%, with a one-time warning message.
+- **Water:** water bottles are **blue bottles** found in every house, shop and gun shop, plus the diner, gas station, school, warehouse and hospital reception. A **WATER COOLER** stands right next to the fort spawn (click it to refill your thirst bar to full). Soda also helps thirst a bit.
+- **Hunger/thirst save** with your player data (they restore when you rejoin).
+- **Jeeps = storage:** four army-green **jeeps** are parked around the streets (two on Main Street, one on Fort Road near the fort, one on Second Street) alongside the regular parked cars. Click a jeep:
+  - If you're hurt/hungry/thirsty and the jeep holds food, it feeds you the most useful stored item.
+  - If you're carrying **more than one gun**, it stores your equipped gun on the jeep.
+  - If you have a **free gun slot** and the jeep holds guns, it hands you the best stored gun back.
+  - Caps: 4 guns and 10 food items per jeep; the floating "JEEP STORAGE" label shows the counts. Regular cars are just scenery.
+- **Broken streetlights:** of the 18 streetlights, 6 are broken — at night their lights flicker on and off randomly (and pulse while on); the other 12 stay steady, and all streetlights are off during the day.
 
 ### Flashlights
 Found in the abandoned houses, hardware store, clothing store, church, hospital, Infected High School and Police HQ. A flashlight gives you a **permanent headlamp** that survives respawns — the best quality-of-life find in the game.
@@ -637,7 +651,7 @@ Four live top-5 panels are painted on a **physical Leaderboard board** inside th
 2. **Clear buildings from the doorway.** Ten zombies in a room will surround you if you rush in.
 3. **Grab the free guns early.** You start with a pistol and 2 slots - an SMG, Viper SMG, shotgun or Assault Carbine is a big step up.
 4. **Q swaps your carried guns.** The best one auto-equips on pickup; if every slot is full, the worst drops.
-5. **Food is your health bar.** Every building has some; medkits are +60.
+5. **Food is your health bar — and your hunger bar.** Every building has some; medkits are +60 HP, burgers/canned food fill hunger, sodas and water bottles fill thirst. Refill at the fort's WATER COOLER if you run dry.
 6. **Don't visit the hospital with a pistol.** Bring the shotgun, rifle, sniper or minigun; the brutes are bullet sponges and hit for 20.
 7. **Runners are faster than they look.** Back into a doorway so only one can reach you at a time.
 8. **Watch for spitter pools.** The green circle hurts; sidestep it instead of fighting in it.
@@ -689,9 +703,9 @@ Content and numbers live at the top of
 - `WEAPONS` — all **21 guns**: stats, materials, colours, tracer/rocket fields and the `parts` list used to build each gun model (guns are found, not bought). New entries: `viper`, `carbine`, `autoshotgun`, `crossbow`, `frostcannon`, `lmg`, `tesla`, `plasma`, `rocketpod`, `doomsday`.
 - `WEAPON_RANKS` — auto-equip / drop order for all 21 guns.
 - `SFX` — all sound-effect IDs (26 verified public Roblox audio assets under `IDS`), `playAt` positional playback, `GUN_SOUNDS` (per-gun sound, volume, pitch, throttle interval, max distance, lifetime) and the `SFX.gun` / `SFX.explosion` / `SFX.slam` / `SFX.bossRoar` / `SFX.zombieGrowl` / `SFX.coin` / `SFX.levelUp` / `SFX.turret` / `SFX.poisonFire` / `SFX.atPlayer` helpers. Hooks live in `shoot()`, `explode()`, `slamShockwave()`, `spawnBoss()`, `spawnMechBoss()`, `startBunkerEncounter()`, the Mech horde/poison moves, turret firing, loot/supply pickups, purchases and upgrades, and the ambient zombie growl loop near the bottom of the script.
-- `FOOD_DEFS` — food names and heal amounts.
+- `FOOD_DEFS` - food/water names and their health, hunger and thirst values (`water` is the blue thirst bottle). `CONFIG.hungerDrainSeconds` / `thirstDrainSeconds` / `starveDamageEvery` / `starveMinHealth` tune the bars and the zero-bar health loss; `jeepGunCap` / `jeepFoodCap` cap jeep storage.
 - `NEW_TOWN` / `slotDefs` — the 15 random buildings (new bigger sizes) and the 15 neighbourhood building lots inside `buildWorld()` (Row B facing Main Street, Row C facing Second Street; every server does 300 random valid swaps that fit both lots, so the town changes and never overlaps).
-- `buildWorld()` — the compact **480 x 496** neighbourhood map (`MAP` bounds): Fort Road, Main Street, Second Street, sidewalk curbs, dashed centre lines, parked cars, streetlights, Row A fixed landmarks, Row B/C fixed buildings, the 15 random building lots, the park with the Military Checkpoint, the physical leaderboard board, the bigger 84 x 56 hospital, random nature, the pond, ~45 outdoor bloodstains and spawn points. The two landmark helpers are local functions inside it: `placeSchool()` (Row A, `46, 4`) and `placePoliceHQ()` (Row A, `115, 4`).
+- `buildWorld()` — the compact **480 x 496** neighbourhood map (`MAP` bounds): Fort Road, Main Street, Second Street, sidewalk curbs, dashed centre lines, 5 parked cars + **4 storage jeeps** (`makeJeep` with `State.jeeps` cargo and the click handler for storing/taking guns and food; `State.nearestJeep` / `State.refreshJeepCargo` are used by food pickups too), 18 streetlights (6 flagged broken), the fort's **WATER COOLER**, Row A fixed landmarks, Row B/C fixed buildings, the 15 random building lots, the park with the Military Checkpoint, the physical leaderboard board, the bigger 84 x 56 hospital, random nature, the pond, ~45 outdoor bloodstains and spawn points. The two landmark helpers are local functions inside it: `placeSchool()` (Row A, `46, 4`) and `placePoliceHQ()` (Row A, `115, 4`).
 - `buildBuilding()` — clean SmoothPlastic/Concrete/Glass walls, floors and roofs, foundation, door frames (**8 x 7.2 stud openings** so avatars fit), framed windows all along the side walls, porch lamps, flat roofs with fascia, optional chimney/porch rails, and one blood pool + drop on every building floor; records each building's `doorX` / `doorZ` / `doorOut` so zombies can route through the doorway. `makeSign()` only draws floating text on info signs (FORT ZOMBIE, HOW TO PLAY, NEIGHBOURHOOD MAP, lobby); building name boards stay blank.
 - `spawnZombieAt()` — normal/brute/runner/bloater/stalker/juggernaut/hive-mother stats and coin values, plus per-variant fields like `armor` (Juggernaut) and `brood` / `nextSummon` (Hive Mother). The Hive Mother's brood loop lives in the zombie heartbeat section, and the Juggernaut's 55% damage multiplier is applied in `damageZombie()`.
 - `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `permDamage`, `level`, `xp`, `dailyDay`, `dailyStreak`, `bountyDay`, `bountyKills`, `bountySpecials`, `bountyBest`, `bountyClaimed`, `loadout`, `weapon`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS panels on the physical fort leaderboard (`buildLeaderboardBoard()` inside `buildWorld()`, `State.leaderboard` holds the four SurfaceGui labels); `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.

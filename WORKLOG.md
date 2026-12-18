@@ -1860,3 +1860,78 @@ clean and less pixelated; add a few bloodstains everywhere.
 
 - Playtest v41 in Studio and report anything that feels off (building spacing,
   interiors, brightness, bloodstain density).
+
+## 2026-12-18 - Broken streetlights, jeeps as storage, hunger & thirst bars, water (v42)
+
+Requests: broken street lights that randomly flicker at night; cars like jeeps
+you can put excess food or guns on + regular cars; a hunger and thirst mechanic
+(slowly drains, at 0 you lose health, shown as bars, not numbers); water to
+drink for thirst.
+
+- **Hunger + thirst bars** (no numbers):
+  - `State.hunger` / `State.thirst` per player (0..100, default 100, saved as
+    `data.hunger` / `data.thirst` in savePlayer/loadPlayer and initialised in
+    setupPlayer; cleared on leave).
+  - HUD: two `makeStatBar` bars top-left under WIRE - "HUNGER" (orange fill)
+    and "THIRST" (blue fill), fill width = value/100, colours shift to yellow
+    <=50 and red <=25. `updateHUD()` writes the fill sizes/colours.
+  - Drain loop (new `task.spawn` beside updateHUD): while alive and not in the
+    lobby, hunger -1/`CONFIG.hungerDrainSeconds` (8s) and thirst
+    -1/`CONFIG.thirstDrainSeconds` (5s) per second. At <=25 a one-time warning
+    toast; at 0 health drains 2 HP (hunger) / 3 HP (thirst) every
+    `CONFIG.starveDamageEvery` (2s), clamped at `CONFIG.starveMinHealth` (1 HP).
+- **Food + water:**
+  - `FOOD_DEFS` gained `hunger` / `thirst` values:
+    burger 30 HP / +30 hunger; soda 15 HP / +5 hunger / +22 thirst; beans 20 HP
+    / +30 hunger; medkit 60 HP; new `water` = +5 HP / +45 thirst.
+  - `makeFood`: new blue water-bottle model (body + label band + cap); billboard
+    text lists actual effects (HP / FOOD / THIRST, "CLICK TO DRINK" for water).
+  - Food click: consumes only when it helps (hurt, hungry or thirsty) and
+    applies HP + hunger + thirst; when full it tries to stash the item on the
+    nearest jeep within 24 studs (else "no jeep nearby").
+  - Water bottles added to every house (`furnishHouse`), shop (`furnishShop`)
+    and gun shop (`furnishGunShop`), plus the diner (2), gas station, school
+    (2), warehouse and hospital reception (2).
+  - Fort **WATER COOLER** at (14, -58): clean cooler + blue water jug with
+    click detector - sets thirst to 100 ("DRANK WATER - THIRST FULL").
+- **Jeeps = storage + regular cars:**
+  - `State.jeeps`, `State.refreshJeepCargo(jeep)`, `State.nearestJeep(pos, r)`
+    are set up in `buildWorld`; nested `makeJeep(x, z, angle, color)` builds a
+    boxy 4x4 (body, cabin, glass band, roof, bumpers, cargo box, spare tire,
+    4 wheels) and a "JEEP STORAGE" BillboardGui showing GUNS n/4 FOOD n/10.
+  - Clicking a jeep: (1) if hurt/hungry/thirsty and cargo has food, eats/drinks
+    the best stored item; (2) with >1 gun carried, stores the equipped gun;
+    (3) with a free gun slot and stored guns, takes the best one back.
+    `CONFIG.jeepGunCap = 4`, `CONFIG.jeepFoodCap = 10`.
+  - 4 jeeps parked: (-6.3, 24) Fort Road, (205, 35.2) and (-30, 45.2) Main
+    Street, (170, 135.2) Second Street. The 5 existing regular cars stay as
+    clean scenery.
+- **Broken street lights:**
+  - `makeStreetlight(x, z, broken)` now builds the post + bulb + PointLight
+    and registers it in `State.streetLights` (broken flag, on state,
+    nextChange timer, seed).
+  - 6 of the 18 lights are broken: (-40, 27), (120, 53), (-150, 127),
+    (30, 153), (-13.5, 72), (13.5, 104).
+  - Heartbeat loop: at day all streetlights are off (brightness 0, dim bulb);
+    at night working lights are steady at 2.2 brightness while broken ones
+    randomly switch on for 0.03-0.15s bursts and stay dark for 0.04-0.42s
+    with brightness noise while on.
+- README updated: food/water table, new "Hunger, thirst, water and jeeps"
+  section, night streetlight note, tips, tuning bullets. CONFIG also gained
+  `hungerDrainSeconds`, `thirstDrainSeconds`, `starveDamageEvery`,
+  `starveMinHealth`, `jeepGunCap`, `jeepFoodCap`.
+
+**Verification**
+
+- Server and client compile cleanly with `luau-compile`; `luau-analyze` shows
+  no accidental globals.
+- Place rebuilt: `ZombieWaveDefense.rbxlx`.
+- Not playtested in Studio. Worth checking: bars drain slowly and turn
+  yellow/red; health drops at zero; water bottles + cooler refill thirst;
+  clicking a full-health food pickup near a jeep stores it; jeep click stores/
+  takes guns; broken streetlights flicker at night and steady ones don't.
+
+**Next**
+
+- Playtest v42 in Studio; tune drain rates / starvation damage / flicker
+  frequency if needed.

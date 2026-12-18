@@ -203,6 +203,14 @@ local CONFIG = {
 	rocketDamage = 170,
 
 	foodRespawn = 45,
+
+	-- Survival: hunger + thirst slowly drain while alive in town.
+	hungerDrainSeconds = 8,
+	thirstDrainSeconds = 5,
+	starveDamageEvery = 2,
+	starveMinHealth = 1,
+	jeepGunCap = 4,
+	jeepFoodCap = 10,
 }
 
 -- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
@@ -957,10 +965,11 @@ local BUNKER = {
 }
 
 local FOOD_DEFS = {
-	burger = { name = "BURGER", heal = 30 },
-	soda = { name = "SODA", heal = 15 },
-	beans = { name = "CANNED FOOD", heal = 20 },
-	medkit = { name = "MEDKIT", heal = 60 },
+	burger = { name = "BURGER", heal = 30, hunger = 30, thirst = 0 },
+	soda = { name = "SODA", heal = 15, hunger = 5, thirst = 22 },
+	beans = { name = "CANNED FOOD", heal = 20, hunger = 30, thirst = 0 },
+	medkit = { name = "MEDKIT", heal = 60, hunger = 0, thirst = 0 },
+	water = { name = "WATER", heal = 5, hunger = 0, thirst = 45 },
 }
 
 local SKINS = {
@@ -1079,6 +1088,13 @@ local State = {
 	ownedSkins = {},
 	bossKills = {},
 	resume = {},
+	hunger = {},
+	thirst = {},
+	hungerWarned = {},
+	thirstWarned = {},
+	starveTick = {},
+	streetLights = {},
+	jeeps = {},
 
 	loadout = {},
 	weapon = {},
@@ -1677,6 +1693,56 @@ local function makeHUD(player)
 	wire.BackgroundTransparency = 1
 	wire.Text = "WIRE 0 / 5"
 
+	-- Hunger + thirst bars (no numbers, just bars that slowly drain).
+	local function makeStatBar(name, yScale, fillColor)
+		local bar = Instance.new("Frame")
+		bar.Name = name
+		bar.Position = UDim2.fromScale(0.015, yScale)
+		bar.Size = UDim2.new(0.2, 0, 0.024, 0)
+		bar.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+		bar.BackgroundTransparency = 0.25
+		bar.BorderSizePixel = 0
+		bar.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = bar
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(230, 232, 238)
+		stroke.Thickness = 1.2
+		stroke.Transparency = 0.5
+		stroke.Parent = bar
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = fillColor
+		fill.BackgroundTransparency = 0.1
+		fill.BorderSizePixel = 0
+		fill.Parent = bar
+		local fillCorner = Instance.new("UICorner")
+		fillCorner.CornerRadius = UDim.new(0, 8)
+		fillCorner.Parent = fill
+		local tag = Instance.new("TextLabel")
+		tag.Name = "Tag"
+		tag.Position = UDim2.new(0, 6, 0, -19)
+		tag.Size = UDim2.new(0.6, 0, 0, 16)
+		tag.BackgroundTransparency = 1
+		tag.Font = Enum.Font.GothamBold
+		tag.TextScaled = true
+		tag.TextXAlignment = Enum.TextXAlignment.Left
+		tag.TextColor3 = Color3.fromRGB(232, 234, 240)
+		tag.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		tag.TextStrokeTransparency = 0.35
+		tag.Text = name
+		tag.Parent = bar
+		local tagLimit = Instance.new("UITextSizeConstraint")
+		tagLimit.MaxTextSize = 12
+		tagLimit.Parent = tag
+		return { bar = bar, fill = fill, tag = tag, baseColor = fillColor }
+	end
+
+	local hungerBar = makeStatBar("HUNGER", 0.195, Color3.fromRGB(236, 160, 70))
+	local thirstBar = makeStatBar("THIRST", 0.242, Color3.fromRGB(96, 172, 236))
+
 	local coins = makeHUDLabel(
 		gui, "Coins",
 		UDim2.fromScale(0.985, 0.015), UDim2.new(0.26, 0, 0.05, 0),
@@ -1987,6 +2053,8 @@ local function makeHUD(player)
 		wall = wall,
 		hp = hp,
 		wire = wire,
+		hungerBar = hungerBar,
+		thirstBar = thirstBar,
 		coins = coins,
 		weapon = weaponLabel,
 		skin = skinLabel,
@@ -2172,6 +2240,18 @@ local function updateHUD()
 				end
 			else
 				hud.hp.Text = "HP --"
+			end
+
+			-- Hunger + thirst bars: width = remaining fraction, red when nearly empty.
+			local hunger = math.clamp(State.hunger[player] or 100, 0, 100)
+			local thirst = math.clamp(State.thirst[player] or 100, 0, 100)
+			if hud.hungerBar then
+				hud.hungerBar.fill.Size = UDim2.fromScale(hunger / 100, 1)
+				hud.hungerBar.fill.BackgroundColor3 = hunger <= 25 and RED
+					or (hunger <= 50 and YELLOW or hud.hungerBar.baseColor)
+				hud.thirstBar.fill.Size = UDim2.fromScale(thirst / 100, 1)
+				hud.thirstBar.fill.BackgroundColor3 = thirst <= 25 and RED
+					or (thirst <= 50 and YELLOW or hud.thirstBar.baseColor)
 			end
 		end
 	end
@@ -7251,7 +7331,7 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	})
 end
 
-local function makeStreetlight(x, z)
+local function makeStreetlight(x, z, broken)
 	newPart({
 		Name = "StreetlightPost",
 		Size = Vector3.new(0.5, 8, 0.5),
@@ -7261,7 +7341,28 @@ local function makeStreetlight(x, z)
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeLamp(Vector3.new(x, 8.2, z), 1.8, 36)
+	local bulb = newPart({
+		Name = "StreetlightBulb",
+		Size = Vector3.new(1.2, 0.34, 1.2),
+		CFrame = CFrame.new(x, 8.05, z),
+		Color = Color3.fromRGB(255, 232, 180),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	local light = Instance.new("PointLight")
+	light.Brightness = 2.2
+	light.Range = 38
+	light.Color = Color3.fromRGB(255, 214, 160)
+	light.Parent = bulb
+	table.insert(State.streetLights, {
+		bulb = bulb,
+		light = light,
+		broken = broken == true,
+		on = true,
+		nextChange = 0,
+		seed = x * 0.37 + z * 0.61,
+	})
 end
 
 local function makeCar(x, z, angle, color)
@@ -7407,7 +7508,7 @@ local function makeFood(position, kind)
 			Color = Color3.fromRGB(90, 160, 90), Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 		})
-	else
+	elseif kind == "medkit" then
 		add({
 			Name = "MedkitBox", Size = Vector3.new(1.8, 0.9, 1.3),
 			CFrame = CFrame.new(position + Vector3.new(0, 0.45, 0)),
@@ -7424,6 +7525,29 @@ local function makeFood(position, kind)
 			Name = "CrossB", Size = Vector3.new(0.3, 0.1, 1.1),
 			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)),
 			Color = Color3.fromRGB(210, 50, 50), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+	else
+		-- water bottle
+		add({
+			Name = "WaterBottle", Size = Vector3.new(1.15, 0.62, 0.62),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(104, 168, 226), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		add({
+			Name = "WaterLabel", Size = Vector3.new(0.36, 0.64, 0.64),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.62, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(232, 240, 248), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		add({
+			Name = "WaterCap", Size = Vector3.new(0.24, 0.34, 0.34),
+			CFrame = CFrame.new(position + Vector3.new(0, 1.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(230, 234, 240), Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 		})
 	end
@@ -7459,7 +7583,17 @@ local function makeFood(position, kind)
 	sub.Font = Enum.Font.GothamBold
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.fromRGB(255, 215, 120)
-	sub.Text = "+" .. def.heal .. " HP  -  CLICK TO EAT"
+	local effectBits = {}
+	if (def.heal or 0) > 0 then
+		table.insert(effectBits, "+" .. def.heal .. " HP")
+	end
+	if (def.hunger or 0) > 0 then
+		table.insert(effectBits, "+" .. def.hunger .. " FOOD")
+	end
+	if (def.thirst or 0) > 0 then
+		table.insert(effectBits, "+" .. def.thirst .. " THIRST")
+	end
+	sub.Text = table.concat(effectBits, "  ") .. (kind == "water" and "  -  CLICK TO DRINK" or "  -  CLICK TO EAT")
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
 	subLimit.MaxTextSize = 13
@@ -7485,14 +7619,49 @@ local function makeFood(position, kind)
 		if not humanoid or humanoid.Health <= 0 then
 			return
 		end
-		if humanoid.Health >= humanoid.MaxHealth then
-			notify(player, "YOU'RE AT FULL HEALTH")
-			return
+		local hunger = State.hunger[player] or 100
+		local thirst = State.thirst[player] or 100
+		local needHealth = humanoid.Health < humanoid.MaxHealth
+		local needHunger = (def.hunger or 0) > 0 and hunger < 99.5
+		local needThirst = (def.thirst or 0) > 0 and thirst < 99.5
+		if not (needHealth or needHunger or needThirst) then
+			-- Nothing needed right now: stash it on a nearby jeep instead of wasting it.
+			local jeep = State.nearestJeep and State.nearestJeep(position, 24) or nil
+			if jeep and #jeep.cargo.foods < CONFIG.jeepFoodCap then
+				table.insert(jeep.cargo.foods, kind)
+				State.refreshJeepCargo(jeep)
+				notify(player, def.name .. " STORED ON THE JEEP")
+			elseif jeep then
+				notify(player, "JEEP STORAGE IS FULL")
+				return
+			else
+				notify(player, "YOU'RE FULL - NO JEEP NEARBY TO STORE IT")
+				return
+			end
+		else
+			local bits = {}
+			if needHealth and def.heal > 0 then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
+				table.insert(bits, "+" .. def.heal .. " HP")
+			end
+			if (def.hunger or 0) > 0 then
+				State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
+				if State.hunger[player] >= 35 then
+					State.hungerWarned[player] = nil
+				end
+				table.insert(bits, "+" .. def.hunger .. " FOOD")
+			end
+			if (def.thirst or 0) > 0 then
+				State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
+				if State.thirst[player] >= 35 then
+					State.thirstWarned[player] = nil
+				end
+				table.insert(bits, "+" .. def.thirst .. " THIRST")
+			end
+			local summary = table.concat(bits, "  ")
+			notify(player, (kind == "water" and "DRANK " or "ATE ") .. def.name .. "  " .. summary)
+			floatingText(position, summary, GREEN)
 		end
-
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
-		notify(player, def.name .. " EATEN  +" .. def.heal .. " HP")
-		floatingText(position, "+" .. def.heal .. " HP", GREEN)
 
 		item.ready = false
 		for _, part in ipairs(parts) do
@@ -7745,7 +7914,7 @@ end
 ----------------------------------------------------------------
 -- BUILDING STYLES + FURNISHING
 ----------------------------------------------------------------
-local FOOD_LIFT = { burger = 0.475, soda = 0.125, beans = 0.075, medkit = 0 }
+local FOOD_LIFT = { burger = 0.475, soda = 0.125, beans = 0.075, medkit = 0, water = 0 }
 
 local function makeFoodOnTop(kind, x, z, topY)
 	local lift = FOOD_LIFT[kind] or 0.25
@@ -7919,6 +8088,7 @@ local function furnishHouse(cx, cz, w, d, foods, flashlight, cashAmount, cashId)
 		local x = cx + (index - (#foods + 1) * 0.5) * 3.6
 		makeFoodOnTable(kind, x, cz + 3, 2.3)
 	end
+	makeFoodOnTable("water", cx + 3.3, cz + 3, 2.3)
 
 	if flashlight then
 		makeTable(cx - w * 0.27, cz - 2, 4.5, 3, 1.8)
@@ -7932,13 +8102,15 @@ end
 
 local function furnishShop(cx, cz, w, d, items, cashAmount, cashId)
 	local areaZ = cz + d * 0.16
-	makeTable(cx, areaZ, math.min(26, w - 12), 3.5, 2.4)
+	local tableWidth = math.min(26, w - 12)
+	makeTable(cx, areaZ, tableWidth, 3.5, 2.4)
 	local count = #items
 	for index, kind in ipairs(items) do
 		local x = cx + (index - (count + 1) * 0.5) * 5.5
 		makeFoodOnTable(kind, x, areaZ, 2.4)
 	end
 	makeCashStash(Vector3.new(cx + w * 0.3, 2.3, areaZ), cashAmount, cashId)
+	makeFoodOnTable("water", cx - (tableWidth * 0.5 - 1.3), areaZ, 2.4)
 end
 
 local function furnishGunShop(cx, cz, w, d, racks, cashAmount, cashId, medkit)
@@ -7952,6 +8124,7 @@ local function furnishGunShop(cx, cz, w, d, racks, cashAmount, cashId, medkit)
 
 	makeTable(cx, cz - 3, 14, 3.5, 2.4)
 	makeCashStash(Vector3.new(cx, 2.3, cz - 3), cashAmount, cashId)
+	makeFoodOnTable("water", cx + 5, cz - 3, 2.4)
 	if medkit then
 		makeFoodOnTable("medkit", cx - 5, cz - 3, 2.4)
 	end
@@ -9457,6 +9630,70 @@ local function buildWorld()
 
 	buildLeaderboardBoard()
 
+	-- Water cooler near the spawn: click to refill the thirst bar.
+	local cooler = newPart({
+		Name = "WaterCooler",
+		Size = Vector3.new(2.4, 4.2, 2.4),
+		CFrame = CFrame.new(14, 2.1, -58),
+		Color = Color3.fromRGB(232, 236, 240),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
+	}, workspace)
+	newPart({
+		Name = "WaterJug",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2.6, 1.9, 1.9),
+		CFrame = CFrame.new(14, 5.3, -58) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(108, 170, 226),
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = 0.12,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	local coolerGui = Instance.new("BillboardGui")
+	coolerGui.Size = UDim2.fromOffset(200, 52)
+	coolerGui.StudsOffset = Vector3.new(0, 3.3, 0)
+	coolerGui.AlwaysOnTop = true
+	coolerGui.MaxDistance = 34
+	coolerGui.Parent = cooler
+	local coolerTitle = Instance.new("TextLabel")
+	coolerTitle.Size = UDim2.new(1, 0, 0.52, 0)
+	coolerTitle.BackgroundTransparency = 1
+	coolerTitle.Font = Enum.Font.GothamBlack
+	coolerTitle.TextScaled = true
+	coolerTitle.TextColor3 = Color3.fromRGB(170, 214, 255)
+	coolerTitle.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	coolerTitle.TextStrokeTransparency = 0.25
+	coolerTitle.Text = "WATER COOLER"
+	coolerTitle.Parent = coolerGui
+	local coolerLimit = Instance.new("UITextSizeConstraint")
+	coolerLimit.MaxTextSize = 16
+	coolerLimit.Parent = coolerTitle
+	local coolerSub = Instance.new("TextLabel")
+	coolerSub.Size = UDim2.new(1, 0, 0.42, 0)
+	coolerSub.Position = UDim2.fromScale(0, 0.54)
+	coolerSub.BackgroundTransparency = 1
+	coolerSub.Font = Enum.Font.GothamBold
+	coolerSub.TextScaled = true
+	coolerSub.TextColor3 = Color3.fromRGB(232, 240, 250)
+	coolerSub.Text = "CLICK TO DRINK - FULL THIRST"
+	coolerSub.Parent = coolerGui
+	local coolerSubLimit = Instance.new("UITextSizeConstraint")
+	coolerSubLimit.MaxTextSize = 12
+	coolerSubLimit.Parent = coolerSub
+	local coolerClick = Instance.new("ClickDetector")
+	coolerClick.MaxActivationDistance = 14
+	coolerClick.Parent = cooler
+	coolerClick.MouseClick:Connect(function(player)
+		if (State.thirst[player] or 100) >= 99.5 then
+			notify(player, "YOU'RE NOT THIRSTY")
+			return
+		end
+		State.thirst[player] = 100
+		State.thirstWarned[player] = nil
+		notify(player, "DRANK WATER - THIRST FULL")
+	end)
+
 	for _, spec in ipairs({
 		{ position = Vector3.new(-22, 0, -54), size = Vector3.new(4, 4, 4) },
 		{ position = Vector3.new(24, 0, -57), size = Vector3.new(4, 4, 4) },
@@ -9610,13 +9847,259 @@ local function buildWorld()
 	-- STREETLIGHTS + CLEAN CARS
 	----------------------------------------------------------------
 	for _, spot in ipairs({
-		Vector2.new(-140, 27), Vector2.new(-40, 27), Vector2.new(60, 27), Vector2.new(160, 27),
-		Vector2.new(-90, 53), Vector2.new(20, 53), Vector2.new(120, 53),
-		Vector2.new(-150, 127), Vector2.new(-40, 127), Vector2.new(80, 127), Vector2.new(190, 127),
-		Vector2.new(-100, 153), Vector2.new(30, 153), Vector2.new(140, 153),
-		Vector2.new(-13.5, 16), Vector2.new(-13.5, 72), Vector2.new(13.5, 104), Vector2.new(13.5, 176),
+		{ -140, 27, false }, { -40, 27, true }, { 60, 27, false }, { 160, 27, false },
+		{ -90, 53, false }, { 20, 53, false }, { 120, 53, true },
+		{ -150, 127, true }, { -40, 127, false }, { 80, 127, false }, { 190, 127, false },
+		{ -100, 153, false }, { 30, 153, true }, { 140, 153, false },
+		{ -13.5, 16, false }, { -13.5, 72, true }, { 13.5, 104, true }, { 13.5, 176, false },
 	}) do
-		makeStreetlight(spot.X, spot.Y)
+		makeStreetlight(spot[1], spot[2], spot[3])
+	end
+
+	-- Vehicles: regular parked cars + jeeps that double as storage (click a jeep
+	-- to stash excess guns/food or take them back).
+	State.jeeps = {}
+	State.refreshJeepCargo = function(jeep)
+		jeep.sub.Text = string.format(
+			"GUNS %d/%d  -  FOOD %d/%d  -  CLICK TO USE",
+			#jeep.cargo.guns, CONFIG.jeepGunCap, #jeep.cargo.foods, CONFIG.jeepFoodCap
+		)
+	end
+	State.nearestJeep = function(position, radius)
+		local best, bestDist = nil, radius or 24
+		for _, jeep in ipairs(State.jeeps) do
+			local dx = jeep.position.X - position.X
+			local dz = jeep.position.Z - position.Z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d <= bestDist then
+				best, bestDist = jeep, d
+			end
+		end
+		return best
+	end
+
+	local function makeJeep(x, z, angle, color)
+		local base = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(angle), 0)
+		local darkColor = color:Lerp(Color3.fromRGB(24, 26, 30), 0.45)
+		local body = newPart({
+			Name = "JeepBody",
+			Size = Vector3.new(8.2, 1.5, 3.6),
+			CFrame = base * CFrame.new(0, 1.5, 0),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "JeepCabin", Size = Vector3.new(3.6, 1.5, 3.3),
+			CFrame = base * CFrame.new(0.9, 3.0, 0),
+			Color = color, Material = Enum.Material.SmoothPlastic, CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "JeepWindow", Size = Vector3.new(3.66, 0.6, 3.36),
+			CFrame = base * CFrame.new(0.9, 3.12, 0),
+			Color = Color3.fromRGB(150, 190, 214), Material = Enum.Material.Glass,
+			Transparency = 0.2, CanCollide = false, CanQuery = false,
+		}, workspace)
+		newPart({
+			Name = "JeepRoof", Size = Vector3.new(3.9, 0.22, 3.45),
+			CFrame = base * CFrame.new(0.9, 3.86, 0),
+			Color = color, Material = Enum.Material.SmoothPlastic, CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "JeepBumperFront", Size = Vector3.new(0.4, 0.6, 3.8),
+			CFrame = base * CFrame.new(4.25, 1.0, 0),
+			Color = darkColor, Material = Enum.Material.SmoothPlastic, CanCollide = false,
+		}, workspace)
+		newPart({
+			Name = "JeepBumperRear", Size = Vector3.new(0.4, 0.6, 3.8),
+			CFrame = base * CFrame.new(-4.25, 1.0, 0),
+			Color = darkColor, Material = Enum.Material.SmoothPlastic, CanCollide = false,
+		}, workspace)
+		local crate = newPart({
+			Name = "JeepCargoBox", Size = Vector3.new(2.6, 1.15, 3.0),
+			CFrame = base * CFrame.new(-2.5, 2.83, 0),
+			Color = Color3.fromRGB(156, 136, 108), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false, CanQuery = false,
+		}, workspace)
+		newPart({
+			Name = "JeepSpareTire", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.42, 1.7, 1.7),
+			CFrame = base * CFrame.new(-4.45, 2.35, 0),
+			Color = Color3.fromRGB(42, 42, 46), Material = Enum.Material.SmoothPlastic,
+			CanCollide = false, CanQuery = false,
+		}, workspace)
+		for _, offset in ipairs({
+			Vector3.new(2.75, 0.85, -1.86), Vector3.new(2.75, 0.85, 1.86),
+			Vector3.new(-2.75, 0.85, -1.86), Vector3.new(-2.75, 0.85, 1.86),
+		}) do
+			newPart({
+				Name = "JeepWheel", Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(1.7, 1.7, 0.55),
+				CFrame = base * CFrame.new(offset),
+				Color = Color3.fromRGB(42, 42, 46), Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+			}, workspace)
+		end
+
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "JeepSign"
+		billboard.Size = UDim2.fromOffset(220, 54)
+		billboard.StudsOffset = Vector3.new(0, 4.9, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 30
+		billboard.Parent = crate
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, 0, 0.5, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(255, 226, 160)
+		title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		title.TextStrokeTransparency = 0.25
+		title.Text = "JEEP STORAGE"
+		title.Parent = billboard
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 16
+		titleLimit.Parent = title
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, 0, 0.44, 0)
+		sub.Position = UDim2.fromScale(0, 0.53)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.GothamBold
+		sub.TextScaled = true
+		sub.TextColor3 = Color3.fromRGB(228, 234, 242)
+		sub.Text = ""
+		sub.Parent = billboard
+		local subLimit = Instance.new("UITextSizeConstraint")
+		subLimit.MaxTextSize = 12
+		subLimit.Parent = sub
+
+		local jeep = {
+			position = Vector3.new(x, 0, z),
+			cargo = { guns = {}, foods = {} },
+			sub = sub,
+			billboard = billboard,
+		}
+		table.insert(State.jeeps, jeep)
+		State.refreshJeepCargo(jeep)
+
+		local click = Instance.new("ClickDetector")
+		click.MaxActivationDistance = 15
+		click.Parent = body
+		click.MouseClick:Connect(function(player)
+			local cargo = jeep.cargo
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not humanoid or humanoid.Health <= 0 then
+				return
+			end
+			local hunger = State.hunger[player] or 100
+			local thirst = State.thirst[player] or 100
+			local missingHealth = humanoid.MaxHealth - humanoid.Health
+			-- 1) Eat/drink the most useful stored item when it actually helps.
+			if #cargo.foods > 0 then
+				local bestIndex, bestGain = nil, 0
+				for index, kind in ipairs(cargo.foods) do
+					local def = FOOD_DEFS[kind]
+					if def then
+						local gain = math.min(def.heal or 0, missingHealth)
+							+ math.min(def.hunger or 0, 100 - hunger)
+							+ math.min(def.thirst or 0, 100 - thirst)
+						if gain > bestGain then
+							bestIndex, bestGain = index, gain
+						end
+					end
+				end
+				if bestIndex and bestGain >= 8 then
+					local kind = table.remove(cargo.foods, bestIndex)
+					local def = FOOD_DEFS[kind]
+					local gained = {}
+					if missingHealth > 0 and (def.heal or 0) > 0 then
+						humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
+						table.insert(gained, "+" .. def.heal .. " HP")
+					end
+					if (def.hunger or 0) > 0 then
+						State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
+						if State.hunger[player] >= 35 then
+							State.hungerWarned[player] = nil
+						end
+						table.insert(gained, "+" .. def.hunger .. " FOOD")
+					end
+					if (def.thirst or 0) > 0 then
+						State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
+						if State.thirst[player] >= 35 then
+							State.thirstWarned[player] = nil
+						end
+						table.insert(gained, "+" .. def.thirst .. " THIRST")
+					end
+					State.refreshJeepCargo(jeep)
+					notify(
+						player,
+						(kind == "water" and "DRANK " or "ATE ") .. def.name .. " FROM THE JEEP  "
+							.. table.concat(gained, "  ")
+					)
+					return
+				end
+			end
+			-- 2) Store your equipped excess gun (only when carrying more than one).
+			local loadout = State.loadout[player] or { "pistol" }
+			if #loadout > 1 then
+				if #cargo.guns >= CONFIG.jeepGunCap then
+					notify(player, "JEEP GUN STORAGE IS FULL")
+					return
+				end
+				local weaponId = State.weapon[player] or loadout[#loadout]
+				local remaining = {}
+				local removed = false
+				for _, id in ipairs(loadout) do
+					if not removed and id == weaponId then
+						removed = true
+					else
+						table.insert(remaining, id)
+					end
+				end
+				if #remaining == 0 then
+					remaining = { "pistol" }
+				end
+				State.loadout[player] = remaining
+				table.insert(cargo.guns, weaponId)
+				State.weapon[player] = bestCarried(remaining)
+				equipWeapon(player, State.weapon[player])
+				State.refreshJeepCargo(jeep)
+				local weapon = WEAPON_BY_ID[weaponId]
+				notify(player, "STORED " .. (weapon and weapon.name or weaponId) .. " ON THE JEEP")
+				return
+			end
+			-- 3) Take the best stored gun when you have a free gun slot.
+			if #cargo.guns > 0 then
+				local maxSlots = State.maxSlots[player] or 2
+				if #loadout >= maxSlots then
+					notify(player, "GUN SLOTS FULL - CAN'T TAKE A STORED GUN")
+					return
+				end
+				local bestIndex = 1
+				for index, id in ipairs(cargo.guns) do
+					if (WEAPON_RANKS[id] or 0) > (WEAPON_RANKS[cargo.guns[bestIndex]] or 0) then
+						bestIndex = index
+					end
+				end
+				local weaponId = table.remove(cargo.guns, bestIndex)
+				table.insert(State.loadout[player], weaponId)
+				if (WEAPON_RANKS[weaponId] or 0) > (WEAPON_RANKS[State.weapon[player] or "pistol"] or 0) then
+					State.weapon[player] = weaponId
+				end
+				equipWeapon(player, State.weapon[player])
+				State.refreshJeepCargo(jeep)
+				local weapon = WEAPON_BY_ID[weaponId]
+				notify(player, "TOOK " .. (weapon and weapon.name or weaponId) .. " FROM THE JEEP")
+				return
+			end
+			if #cargo.foods > 0 then
+				notify(player, "JEEP HAS FOOD - YOU'RE NOT HUNGRY, THIRSTY OR HURT")
+			else
+				notify(player, "JEEP EMPTY - CARRY AN EXCESS GUN OR STORE FOOD WHEN FULL")
+			end
+		end)
 	end
 
 	makeCar(60, 35, 0, Color3.fromRGB(156, 98, 92))
@@ -9624,6 +10107,10 @@ local function buildWorld()
 	makeCar(120, 135, 0, Color3.fromRGB(170, 166, 128))
 	makeCar(-60, 145.5, 180, Color3.fromRGB(132, 140, 146))
 	makeCar(6.5, 10, 90, Color3.fromRGB(146, 128, 150))
+	makeJeep(-6.3, 24, 90, Color3.fromRGB(112, 134, 106))
+	makeJeep(205, 35.2, 180, Color3.fromRGB(124, 142, 128))
+	makeJeep(170, 135.2, 0, Color3.fromRGB(148, 132, 110))
+	makeJeep(-30, 45.2, 180, Color3.fromRGB(106, 124, 146))
 
 	----------------------------------------------------------------
 	-- NEIGHBOURHOOD LANDMARKS (bigger, cleaner buildings)
@@ -9649,9 +10136,11 @@ local function buildWorld()
 		makeTable(cx - 20, cz + 6, 9, 3.5, 1.8)
 		makeFoodOnTable("medkit", cx - 23, cz + 6, 1.8)
 		makeFoodOnTable("medkit", cx - 18, cz + 6, 1.8)
+		makeFoodOnTable("water", cx - 16, cz + 6, 1.8)
 		makeTable(cx + 19, cz + 6, 11, 3.5, 2.2)
 		makeCashStash(Vector3.new(cx + 21.5, 2.1, cz + 6), 95, "school_cash")
 		makeFlashlightPickup(Vector3.new(cx + 16.5, 2.225, cz + 6))
+		makeFoodOnTable("water", cx + 19, cz + 6, 2.2)
 		makeLamp(Vector3.new(cx - 15, 10, cz), 1.8, 36)
 		makeLamp(Vector3.new(cx + 15, 10, cz), 1.8, 36)
 		makeLamp(Vector3.new(cx, 10, cz - 10), 1.6, 32)
@@ -9692,6 +10181,7 @@ local function buildWorld()
 	makeCashStash(Vector3.new(-177, 0, 16), 80, "warehouse_cash")
 	makeTable(-202, -8, 12, 4, 2.3)
 	makeFood(Vector3.new(-202, 2.45, -8), "medkit")
+	makeFoodOnTable("water", -205.5, -8, 2.3)
 	for _, spot in ipairs({
 		Vector2.new(-224, -12), Vector2.new(-221, -4), Vector2.new(-181, -14),
 		Vector2.new(-178, -5), Vector2.new(-223, 8), Vector2.new(-179, 11),
@@ -9786,6 +10276,8 @@ local function buildWorld()
 	makeFood(Vector3.new(-94, 2.65, 12), "soda")
 	makeFood(Vector3.new(-86, 3.0, 12), "burger")
 	makeFood(Vector3.new(-78, 2.65, 12), "soda")
+	makeFoodOnTable("water", -98, 12, 2.4)
+	makeFoodOnTable("water", -82, 12, 2.4)
 	makeTable(-77, 4, 5, 4, 2.1)
 	makeFood(Vector3.new(-77, 2.35, 4), "soda")
 	makeLamp(Vector3.new(-90, 8, 7), 1.5, 30)
@@ -9815,6 +10307,7 @@ local function buildWorld()
 	makeFood(Vector3.new(167.5, 2.55, -3), "soda")
 	makeFood(Vector3.new(170, 2.9, -3), "burger")
 	makeFood(Vector3.new(172.5, 2.5, -3), "beans")
+	makeFoodOnTable("water", 165.8, -3, 2.3)
 	newPart({
 		Name = "Forecourt",
 		Size = Vector3.new(38, 0.11, 22),
@@ -10045,6 +10538,8 @@ local function buildWorld()
 	makeTable(hospitalX, hospitalZ + 10, 30, 4, 2.4)
 	makeFoodOnTable("medkit", hospitalX - 10, hospitalZ + 10, 2.4)
 	makeFoodOnTable("medkit", hospitalX + 10, hospitalZ + 10, 2.4)
+	makeFoodOnTable("water", hospitalX - 3, hospitalZ + 10, 2.4)
+	makeFoodOnTable("water", hospitalX + 3, hospitalZ + 10, 2.4)
 	makeTable(hospitalX + 32, hospitalZ + 14, 7, 4, 1.8)
 	makeFlashlightPickup(Vector3.new(hospitalX + 32, 1.825, hospitalZ + 14))
 	makeCashStash(Vector3.new(hospitalX - 35, 0, hospitalZ + 18), 100, "hospital_cash")
@@ -10411,6 +10906,8 @@ local function setupPlayer(player)
 	State.level[player] = 1
 	State.xp[player] = 0
 	State.maxSlots[player] = 2 + (State.permSlots[player] or 0)
+	State.hunger[player] = State.hunger[player] or 100
+	State.thirst[player] = State.thirst[player] or 100
 
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
@@ -11007,6 +11504,8 @@ savePlayer = function(player)
 		xp = math.floor(State.xp[player] or 0),
 		dailyDay = State.dailyDay[player] or 0,
 		dailyStreak = State.dailyStreak[player] or 0,
+		hunger = math.floor(State.hunger[player] or 100),
+		thirst = math.floor(State.thirst[player] or 100),
 		bountyDay = State.bountyDay[player] or 0,
 		bountyKills = State.bountyKillCount[player] or 0,
 		bountySpecials = State.bountySpecialCount[player] or 0,
@@ -11104,6 +11603,12 @@ local function loadPlayer(player)
 		end
 		if type(data.dailyStreak) == "number" then
 			State.dailyStreak[player] = math.clamp(math.floor(data.dailyStreak), 0, 100000)
+		end
+		if type(data.hunger) == "number" then
+			State.hunger[player] = math.clamp(data.hunger, 0, 100)
+		end
+		if type(data.thirst) == "number" then
+			State.thirst[player] = math.clamp(data.thirst, 0, 100)
 		end
 		if type(data.bountyDay) == "number" then
 			State.bountyDay[player] = math.clamp(math.floor(data.bountyDay), 0, 100000000)
@@ -11819,6 +12324,11 @@ Players.PlayerRemoving:Connect(function(player)
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil
 	State.maxSlots[player] = nil
+	State.hunger[player] = nil
+	State.thirst[player] = nil
+	State.hungerWarned[player] = nil
+	State.thirstWarned[player] = nil
+	State.starveTick[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
@@ -11827,6 +12337,61 @@ task.spawn(function()
 	while true do
 		updateHUD()
 		task.wait(0.2)
+	end
+end)
+
+-- Hunger and thirst: both bars slowly drain while alive in town. At zero the
+-- player loses a little health every couple of seconds (never below 1 HP).
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 and not playerInLobby(player) then
+				local hunger = math.max(0, (State.hunger[player] or 100) - 1 / CONFIG.hungerDrainSeconds)
+				local thirst = math.max(0, (State.thirst[player] or 100) - 1 / CONFIG.thirstDrainSeconds)
+				State.hunger[player] = hunger
+				State.thirst[player] = thirst
+				if hunger <= 25 and not State.hungerWarned[player] then
+					State.hungerWarned[player] = true
+					showMessage(player, "YOU ARE HUNGRY - EAT SOMETHING", 3)
+				elseif hunger > 35 then
+					State.hungerWarned[player] = nil
+				end
+				if thirst <= 25 and not State.thirstWarned[player] then
+					State.thirstWarned[player] = true
+					showMessage(player, "YOU ARE THIRSTY - DRINK WATER", 3)
+				elseif thirst > 35 then
+					State.thirstWarned[player] = nil
+				end
+				if hunger <= 0 or thirst <= 0 then
+					State.starveTick[player] = (State.starveTick[player] or 0) + 1
+					if State.starveTick[player] >= CONFIG.starveDamageEvery then
+						State.starveTick[player] = 0
+						local damage = 0
+						if hunger <= 0 then
+							damage += 2
+						end
+						if thirst <= 0 then
+							damage += 3
+						end
+						if damage > 0 and humanoid.Health > CONFIG.starveMinHealth then
+							humanoid.Health = math.max(CONFIG.starveMinHealth, humanoid.Health - damage)
+							if humanoid.Health > 0 then
+								showMessage(
+									player,
+									hunger <= 0 and "STARVING - EAT FOOD!" or "DEHYDRATED - DRINK WATER!",
+									2
+								)
+							end
+						end
+					end
+				else
+					State.starveTick[player] = 0
+				end
+			end
+		end
 	end
 end)
 
@@ -11886,6 +12451,38 @@ RunService.Heartbeat:Connect(function(delta)
 	for _, light in ipairs(State.fireLights) do
 		local base = light:GetAttribute("BaseBrightness") or 2.2
 		light.Brightness = base + math.noise(now * 2.5) * 0.45
+	end
+
+	-- Streetlights: steady at night, off in the day; broken ones flicker randomly.
+	for _, lamp in ipairs(State.streetLights) do
+		if State.phase == "night" then
+			if lamp.broken then
+				if now >= lamp.nextChange then
+					lamp.on = not lamp.on
+					lamp.nextChange = now + (
+						lamp.on and (3 + math.random() * 12) / 100 or (4 + math.random() * 38) / 100
+					)
+				end
+				if lamp.on then
+					local flick = 1.9 + math.noise(now * 23 + lamp.seed) * 0.7
+					lamp.light.Brightness = math.clamp(flick, 0.6, 2.6)
+					lamp.bulb.Transparency = 0.05
+					lamp.bulb.Color = Color3.fromRGB(255, 236, 190)
+				else
+					lamp.light.Brightness = 0
+					lamp.bulb.Transparency = 0.72
+					lamp.bulb.Color = Color3.fromRGB(120, 120, 110)
+				end
+			elseif lamp.light.Brightness ~= 2.2 then
+				lamp.light.Brightness = 2.2
+				lamp.bulb.Transparency = 0
+				lamp.bulb.Color = Color3.fromRGB(255, 232, 180)
+			end
+		elseif lamp.light.Brightness ~= 0 then
+			lamp.light.Brightness = 0
+			lamp.bulb.Transparency = 0.7
+			lamp.bulb.Color = Color3.fromRGB(150, 150, 148)
+		end
 	end
 
 	-- turrets
