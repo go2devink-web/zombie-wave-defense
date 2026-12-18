@@ -236,7 +236,7 @@ local CONFIG = {
 
 -- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
 -- landmark is in view from the fort. X runs west-east, Z runs south-north.
-local MAP = { minX = -240, maxX = 240, minZ = -300, maxZ = 196 }
+local MAP = { minX = -240, maxX = 240, minZ = -300, maxZ = 372 }
 
 ----------------------------------------------------------------
 -- CONTENT
@@ -1130,6 +1130,19 @@ local State = {
 	modBag = {},
 	weaponMods = {},
 	modCooldown = {},
+
+	-- UNKNOWN mystery system (see the block just before BOOT).
+	treeSpots = {},
+	forestTrees = {},
+	trails = {},
+	nextTrailAt = 0,
+	unknownEntity = nil,
+	unknownNextId = 0,
+	unknownNextCheckAt = 0,
+	unknownWasNight = false,
+	unknownCave = nil,
+	notesFound = {},
+	unknownActionAt = {},
 
 	loadout = {},
 	weapon = {},
@@ -2332,6 +2345,101 @@ local function makeHUD(player)
 	blindLimit.MaxTextSize = 52
 	blindLimit.Parent = blindLabel
 
+	-- Mystery note reader: a dim layer with a paper sheet. The client closes it
+	-- by clicking (sends UnknownAction "closeNote").
+	local noteOverlay = Instance.new("TextButton")
+	noteOverlay.Name = "NoteOverlay"
+	noteOverlay.Size = UDim2.fromScale(1, 1)
+	noteOverlay.BackgroundColor3 = Color3.fromRGB(4, 5, 8)
+	noteOverlay.BackgroundTransparency = 0.28
+	noteOverlay.AutoButtonColor = false
+	noteOverlay.Text = ""
+	noteOverlay.Visible = false
+	noteOverlay.ZIndex = 40
+	noteOverlay.Parent = gui
+	local notePaper = Instance.new("Frame")
+	notePaper.Name = "Paper"
+	notePaper.AnchorPoint = Vector2.new(0.5, 0.5)
+	notePaper.Position = UDim2.fromScale(0.5, 0.5)
+	notePaper.Size = UDim2.new(0.46, 0, 0.56, 0)
+	notePaper.BackgroundColor3 = Color3.fromRGB(228, 216, 188)
+	notePaper.BorderSizePixel = 0
+	notePaper.Rotation = -1.4
+	notePaper.ZIndex = 41
+	notePaper.Parent = noteOverlay
+	local notePaperCorner = Instance.new("UICorner")
+	notePaperCorner.CornerRadius = UDim.new(0, 4)
+	notePaperCorner.Parent = notePaper
+	local notePaperStroke = Instance.new("UIStroke")
+	notePaperStroke.Color = Color3.fromRGB(120, 96, 70)
+	notePaperStroke.Thickness = 1.5
+	notePaperStroke.Transparency = 0.4
+	notePaperStroke.Parent = notePaper
+	local notePadding = Instance.new("UIPadding")
+	notePadding.PaddingLeft = UDim.new(0, 22)
+	notePadding.PaddingRight = UDim.new(0, 22)
+	notePadding.PaddingTop = UDim.new(0, 16)
+	notePadding.PaddingBottom = UDim.new(0, 14)
+	notePadding.Parent = notePaper
+	for lineIndex = 1, 6 do
+		local rule = Instance.new("Frame")
+		rule.Name = "Rule"
+		rule.Position = UDim2.new(0.06, 0, 0.2 + (lineIndex - 1) * 0.115, 0)
+		rule.Size = UDim2.new(0.88, 0, 0, 1)
+		rule.BackgroundColor3 = Color3.fromRGB(176, 158, 126)
+		rule.BackgroundTransparency = 0.55
+		rule.BorderSizePixel = 0
+		rule.ZIndex = 42
+		rule.Parent = notePaper
+	end
+	local noteTitle = Instance.new("TextLabel")
+	noteTitle.Name = "NoteTitle"
+	noteTitle.Size = UDim2.new(1, 0, 0.1, 0)
+	noteTitle.BackgroundTransparency = 1
+	noteTitle.Font = Enum.Font.GothamBlack
+	noteTitle.TextScaled = true
+	noteTitle.TextXAlignment = Enum.TextXAlignment.Left
+	noteTitle.TextColor3 = Color3.fromRGB(92, 70, 52)
+	noteTitle.Text = "A SCRAP OF PAPER"
+	noteTitle.ZIndex = 43
+	noteTitle.Parent = notePaper
+	local noteTitleLimit = Instance.new("UITextSizeConstraint")
+	noteTitleLimit.MaxTextSize = 16
+	noteTitleLimit.Parent = noteTitle
+	local noteBody = Instance.new("TextLabel")
+	noteBody.Name = "NoteBody"
+	noteBody.Position = UDim2.fromScale(0, 0.13)
+	noteBody.Size = UDim2.new(1, 0, 0.72, 0)
+	noteBody.BackgroundTransparency = 1
+	noteBody.Font = Enum.Font.PatrickHand
+	noteBody.TextScaled = true
+	noteBody.TextWrapped = true
+	noteBody.TextXAlignment = Enum.TextXAlignment.Left
+	noteBody.TextYAlignment = Enum.TextYAlignment.Top
+	noteBody.TextColor3 = Color3.fromRGB(48, 36, 30)
+	noteBody.Text = ""
+	noteBody.ZIndex = 43
+	noteBody.Parent = notePaper
+	local noteBodyLimit = Instance.new("UITextSizeConstraint")
+	noteBodyLimit.MaxTextSize = 30
+	noteBodyLimit.MinTextSize = 10
+	noteBodyLimit.Parent = noteBody
+	local noteCount = Instance.new("TextLabel")
+	noteCount.Name = "NoteCount"
+	noteCount.Position = UDim2.fromScale(0, 0.9)
+	noteCount.Size = UDim2.new(1, 0, 0.08, 0)
+	noteCount.BackgroundTransparency = 1
+	noteCount.Font = Enum.Font.GothamBold
+	noteCount.TextScaled = true
+	noteCount.TextXAlignment = Enum.TextXAlignment.Left
+	noteCount.TextColor3 = Color3.fromRGB(120, 98, 78)
+	noteCount.Text = ""
+	noteCount.ZIndex = 43
+	noteCount.Parent = notePaper
+	local noteCountLimit = Instance.new("UITextSizeConstraint")
+	noteCountLimit.MaxTextSize = 12
+	noteCountLimit.Parent = noteCount
+
 	State.hud[player] = {
 		gui = gui,
 		mechBar = mechBar,
@@ -2360,6 +2468,11 @@ local function makeHUD(player)
 		modRemove = modRemove,
 		modBagTitle = modBagTitle,
 		modBagRows = modBagRows,
+		noteOverlay = noteOverlay,
+		noteTitle = noteTitle,
+		noteBody = noteBody,
+		noteCount = noteCount,
+		noteToken = 0,
 		coins = coins,
 		weapon = weaponLabel,
 		skin = skinLabel,
@@ -7302,6 +7415,24 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	local shutterColor = opts.shutterColor or trimColor
 	local shutterMaterial = opts.shutterMaterial or Enum.Material.SmoothPlastic
 
+	-- Window layout (shared by the wall builder and the glass/frame parts).
+	local winY = 3.6
+	local winHalfSpan = 1.72
+	local winBottom = winY - 1.3
+	local winTop = winY + 1.3
+	local sideWindowZ = {}
+	do
+		local windowCount = math.max(2, math.floor(depth / 13))
+		local usable = depth - 5.2
+		for index = 1, windowCount do
+			local t = (index - 0.5) / windowCount
+			table.insert(sideWindowZ, cz - usable * 0.5 + t * usable)
+		end
+	end
+	-- Tagged houses get real openings; the window spots are recorded here so
+	-- the tall watcher can appear outside a window and peer in.
+	local buildingWindows = {}
+
 	local function wall(size, position)
 		return newPart({
 			Name = "BuildingWall",
@@ -7335,8 +7466,36 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		CanCollide = true,
 	}, workspace)
 
-	wall(Vector3.new(thickness, height, depth), Vector3.new(cx - halfW, height * 0.5, cz))
-	wall(Vector3.new(thickness, height, depth), Vector3.new(cx + halfW, height * 0.5, cz))
+	if opts.house then
+		-- Houses: side walls are split around each window so the gap is a real
+		-- opening (glass pane sits in it, players can see the watcher through it).
+		for _, side in ipairs({ -1, 1 }) do
+			local x = cx + side * halfW
+			wall(Vector3.new(thickness, winBottom, depth), Vector3.new(x, winBottom * 0.5, cz))
+			wall(Vector3.new(thickness, height - winTop, depth), Vector3.new(x, winTop + (height - winTop) * 0.5, cz))
+			local cursor = cz - halfD
+			for _, z in ipairs(sideWindowZ) do
+				local from = z - winHalfSpan
+				local to = z + winHalfSpan
+				if from - cursor > 0.05 then
+					wall(
+						Vector3.new(thickness, winTop - winBottom, from - cursor),
+						Vector3.new(x, (winBottom + winTop) * 0.5, (cursor + from) * 0.5)
+					)
+				end
+				cursor = to
+			end
+			if cz + halfD - cursor > 0.05 then
+				wall(
+					Vector3.new(thickness, winTop - winBottom, cz + halfD - cursor),
+					Vector3.new(x, (winBottom + winTop) * 0.5, (cursor + cz + halfD) * 0.5)
+				)
+			end
+		end
+	else
+		wall(Vector3.new(thickness, height, depth), Vector3.new(cx - halfW, height * 0.5, cz))
+		wall(Vector3.new(thickness, height, depth), Vector3.new(cx + halfW, height * 0.5, cz))
+	end
 
 	local segment = (width - doorWidth) * 0.5
 	local doorZ
@@ -7354,8 +7513,41 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		outwardZ = -1
 	end
 
-	wall(Vector3.new(segment, height, thickness), Vector3.new(cx - doorWidth * 0.5 - segment * 0.5, height * 0.5, doorZ))
-	wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, doorZ))
+	if opts.house then
+		for _, side in ipairs({ -1, 1 }) do
+			local xCenter = cx + side * (doorWidth * 0.5 + segment * 0.5)
+			wall(Vector3.new(segment, winBottom, thickness), Vector3.new(xCenter, winBottom * 0.5, doorZ))
+			wall(
+				Vector3.new(segment, height - winTop, thickness),
+				Vector3.new(xCenter, winTop + (height - winTop) * 0.5, doorZ)
+			)
+			local segStart, segEnd
+			if side < 0 then
+				segStart = cx - doorWidth * 0.5 - segment
+				segEnd = cx - doorWidth * 0.5
+			else
+				segStart = cx + doorWidth * 0.5
+				segEnd = cx + doorWidth * 0.5 + segment
+			end
+			local wFrom = xCenter - winHalfSpan
+			local wTo = xCenter + winHalfSpan
+			if wFrom - segStart > 0.05 then
+				wall(
+					Vector3.new(wFrom - segStart, winTop - winBottom, thickness),
+					Vector3.new((segStart + wFrom) * 0.5, (winBottom + winTop) * 0.5, doorZ)
+				)
+			end
+			if segEnd - wTo > 0.05 then
+				wall(
+					Vector3.new(segEnd - wTo, winTop - winBottom, thickness),
+					Vector3.new((wTo + segEnd) * 0.5, (winBottom + winTop) * 0.5, doorZ)
+				)
+			end
+		end
+	else
+		wall(Vector3.new(segment, height, thickness), Vector3.new(cx - doorWidth * 0.5 - segment * 0.5, height * 0.5, doorZ))
+		wall(Vector3.new(segment, height, thickness), Vector3.new(cx + doorWidth * 0.5 + segment * 0.5, height * 0.5, doorZ))
+	end
 	wall(Vector3.new(doorWidth, height - doorHeight, thickness), Vector3.new(cx, doorHeight + (height - doorHeight) * 0.5, doorZ))
 
 	----------------------------------------------------------------
@@ -7484,6 +7676,9 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	-- WINDOWS (side walls + two flanking the doorway)
 	----------------------------------------------------------------
 	local function addWindowX(xFace, y, z, outward)
+		if opts.house then
+			table.insert(buildingWindows, { x = xFace + outward * 0.02, y = y, z = z, nx = outward, nz = 0 })
+		end
 		newPart({
 			Name = "Window",
 			Size = Vector3.new(0.16, 2.6, 3.4),
@@ -7508,6 +7703,9 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	end
 
 	local function addWindowZ(zFace, y, x, outward)
+		if opts.house then
+			table.insert(buildingWindows, { x = x, y = y, z = zFace + outward * 0.02, nx = 0, nz = outward })
+		end
 		newPart({
 			Name = "Window",
 			Size = Vector3.new(3.4, 2.6, 0.16),
@@ -7532,18 +7730,15 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	end
 
 	for _, side in ipairs({ -1, 1 }) do
-		local windowCount = math.max(2, math.floor(depth / 13))
-		for index = 1, windowCount do
-			local t = (index - 0.5) / windowCount
-			local z = cz - halfD * 0.72 + t * depth * 1.44
-			addWindowX(cx + side * (halfW + 0.3), 3.6, z, side)
+		for _, z in ipairs(sideWindowZ) do
+			addWindowX(cx + side * (halfW + 0.3), winY, z, side)
 		end
 	end
 
 	local doorWallFaceZ = doorZ + outwardZ * 0.3
 	for _, side in ipairs({ -1, 1 }) do
 		local wx = cx + side * (doorWidth * 0.5 + segment * 0.5)
-		addWindowZ(doorWallFaceZ, 3.6, wx, outwardZ)
+		addWindowZ(doorWallFaceZ, winY, wx, outwardZ)
 	end
 
 	----------------------------------------------------------------
@@ -7687,6 +7882,8 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 		innerMaxZ = cz + halfD - 1.4,
 		mutant = opts.mutant == true,
 		population = opts.population,
+		house = opts.house == true,
+		windows = opts.house and buildingWindows or nil,
 		door = door,
 	}
 	door.building = buildingBox
@@ -8527,7 +8724,7 @@ end
 ----------------------------------------------------------------
 local function placeCabin(cx, cz)
 	buildBuilding(cx, cz, 28, 24, 10, Color3.fromRGB(198, 180, 154), Color3.fromRGB(76, 80, 88), {
-		noRoof = true, roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, noRoof = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(158, 150, 138), trimColor = Color3.fromRGB(240, 236, 228),
 		chimney = true, rails = true, chimneyColor = Color3.fromRGB(148, 134, 122),
 	})
@@ -8538,7 +8735,7 @@ end
 
 local function placeTwoStory(cx, cz)
 	buildBuilding(cx, cz, 34, 28, 14, Color3.fromRGB(178, 190, 204), Color3.fromRGB(72, 78, 90), {
-		roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(160, 152, 138), trimColor = Color3.fromRGB(240, 240, 236),
 		chimney = true, chimneyColor = Color3.fromRGB(150, 138, 128),
 	})
@@ -8549,7 +8746,7 @@ end
 
 local function placeTrailer(cx, cz)
 	buildBuilding(cx, cz, 32, 16, 9, Color3.fromRGB(210, 214, 220), Color3.fromRGB(122, 128, 138), {
-		roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(166, 168, 172), trimColor = Color3.fromRGB(240, 242, 244),
 		rails = true,
 	})
@@ -8560,7 +8757,7 @@ end
 
 local function placeFarmhouse(cx, cz)
 	buildBuilding(cx, cz, 40, 32, 11, Color3.fromRGB(228, 218, 198), Color3.fromRGB(94, 98, 108), {
-		noRoof = true, roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, noRoof = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(166, 156, 140), trimColor = Color3.fromRGB(244, 242, 236),
 		chimney = true, rails = true, chimneyColor = Color3.fromRGB(160, 146, 134),
 	})
@@ -8572,7 +8769,7 @@ end
 
 local function placeMansion(cx, cz)
 	buildBuilding(cx, cz, 50, 36, 13, Color3.fromRGB(202, 200, 208), Color3.fromRGB(68, 70, 80), {
-		roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(176, 172, 168), trimColor = Color3.fromRGB(244, 244, 242),
 		foundationColor = Color3.fromRGB(126, 126, 132), windowColor = Color3.fromRGB(136, 182, 214),
 		rails = true,
@@ -9803,7 +10000,7 @@ local function buildWorld()
 	colorCorrection.Parent = Lighting
 	State.colorCorrection = colorCorrection
 
-	-- Compact neighbourhood world: 480 x 496
+	-- Neighbourhood town 480 x 672 with the north forest (z 196 .. 372) behind it.
 	local mapW = MAP.maxX - MAP.minX
 	local mapD = MAP.maxZ - MAP.minZ
 	local mapCX = (MAP.minX + MAP.maxX) * 0.5
@@ -10961,7 +11158,7 @@ local function buildWorld()
 
 	-- House A (-41, 9)
 	buildBuilding(-41, 9, 34, 26, 10, Color3.fromRGB(188, 198, 210), Color3.fromRGB(76, 80, 90), {
-		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(164, 156, 144), trimColor = Color3.fromRGB(244, 244, 240),
 		chimney = true, rails = true, chimneyColor = Color3.fromRGB(152, 140, 128),
 	})
@@ -11043,7 +11240,7 @@ local function buildWorld()
 
 	-- House B (214, 8)
 	buildBuilding(214, 8, 36, 28, 10, Color3.fromRGB(216, 202, 178), Color3.fromRGB(84, 78, 74), {
-		doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, doorNorth = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(168, 158, 144), trimColor = Color3.fromRGB(246, 242, 234),
 		chimney = true, rails = true, chimneyColor = Color3.fromRGB(158, 142, 128),
 	})
@@ -11054,7 +11251,7 @@ local function buildWorld()
 	-- Row B fixed buildings (facing south onto Main Street, front wall z = 58) --
 	-- House C (-115, 71) 34 x 26
 	buildBuilding(-115, 71, 34, 26, 10, Color3.fromRGB(178, 192, 174), Color3.fromRGB(80, 84, 82), {
-		roofMaterial = Enum.Material.SmoothPlastic,
+		house = true, roofMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(168, 160, 148), trimColor = Color3.fromRGB(244, 244, 240),
 		chimney = true, rails = true, chimneyColor = Color3.fromRGB(152, 142, 132),
 	})
@@ -11290,7 +11487,7 @@ local function buildWorld()
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("NEIGHBOURHOOD MAP - MAIN STREET + PARK + SECOND STREET - SHOPS AND HOUSES ON EVERY STREET - HOSPITAL SOUTH", Vector3.new(20, 5.6, -20), 16, true)
+	makeSign("NEIGHBOURHOOD MAP - MAIN STREET + PARK + SECOND STREET - SHOPS AND HOUSES ON EVERY STREET - HOSPITAL SOUTH - FOREST NORTH", Vector3.new(20, 5.6, -20), 16, true)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
@@ -11326,6 +11523,7 @@ local function buildWorld()
 		{ minX = -240, maxX = -16, minZ = 106, maxZ = 114 },      -- park path west
 		{ minX = 16, maxX = 240, minZ = 106, maxZ = 114 },        -- park path east
 		{ minX = 90, maxX = 122, minZ = 115, maxZ = 125 },        -- wood piles in the east park
+		{ minX = -240, maxX = 240, minZ = 196, maxZ = 372 },      -- north forest (built separately)
 	}
 	for _, box in ipairs(State.buildings) do
 		table.insert(blockers, {
@@ -11369,6 +11567,7 @@ local function buildWorld()
 		local x, z = findNatureSpot(4)
 		if x then
 			makeTree(x, z)
+			table.insert(State.treeSpots, Vector2.new(x, z))
 		end
 	end
 	for _ = 1, 16 do
@@ -11382,6 +11581,12 @@ local function buildWorld()
 		if x then
 			makeRock(x, z)
 		end
+	end
+
+	-- NORTH FOREST: dense old trees, a winding dirt trail and the UNKNOWN's
+	-- favourite stalking ground (trees are stored in State.forestTrees).
+	if State.buildNorthernForest then
+		State.buildNorthernForest()
 	end
 
 	-- lake (clean flat pond south-west of the church)
@@ -11590,6 +11795,7 @@ local function setupPlayer(player)
 	State.fuelCans[player] = State.fuelCans[player] or 0
 	State.modBag[player] = State.modBag[player] or {}
 	State.weaponMods[player] = State.weaponMods[player] or {}
+	State.notesFound[player] = State.notesFound[player] or {}
 
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
@@ -12174,6 +12380,13 @@ savePlayer = function(player)
 		end
 	end
 
+	local notesFound = {}
+	for noteId in pairs(State.notesFound[player] or {}) do
+		if State.NOTE_BY_ID[noteId] then
+			table.insert(notesFound, noteId)
+		end
+	end
+
 	-- Save the live run only while the player is alive in town/bunker (not
 	-- in the lobby): position, HP and how long the streak has lasted.
 	local resume = nil
@@ -12214,6 +12427,7 @@ savePlayer = function(player)
 		fuelCans = math.floor(State.fuelCans[player] or 0),
 		modBag = modBag,
 		weaponMods = weaponMods,
+		notesFound = notesFound,
 		bountyDay = State.bountyDay[player] or 0,
 		bountyKills = State.bountyKillCount[player] or 0,
 		bountySpecials = State.bountySpecialCount[player] or 0,
@@ -12350,6 +12564,15 @@ local function loadPlayer(player)
 				end
 			end
 			State.weaponMods[player] = restoredSets
+		end
+		if type(data.notesFound) == "table" then
+			local restoredNotes = {}
+			for _, noteId in ipairs(data.notesFound) do
+				if type(noteId) == "string" and State.NOTE_BY_ID[noteId] then
+					restoredNotes[noteId] = true
+				end
+			end
+			State.notesFound[player] = restoredNotes
 		end
 		if type(data.bountyDay) == "number" then
 			State.bountyDay[player] = math.clamp(math.floor(data.bountyDay), 0, 100000000)
@@ -13734,6 +13957,1880 @@ task.spawn(function(modEvent)
 	end)
 end, Instance.new("RemoteEvent"))
 ----------------------------------------------------------------
+-- UNKNOWN: a rare shadow in the north woods and at house windows
+----------------------------------------------------------------
+-- It never walks, never attacks and cannot be hurt. It stands behind forest
+-- trees and peeks around the trunk at you, sometimes bends down to peer in
+-- through an abandoned house's window, silently teleports between spots when
+-- it thinks you aren't watching, and blinks away the instant you look straight
+-- at it. Sometimes a smile that is much too wide fades in on its face.
+State.UNKNOWN = {
+	spawnCheck = 0.05,           -- 5% chance on each eligible spawn check
+	checkInterval = 22,          -- seconds between eligible checks (night only)
+	cooldownMin = 75,            -- seconds after it leaves before another check can pass
+	cooldownMax = 150,
+	spawnMinDist = 42,           -- open-ground watcher distance range
+	spawnMaxDist = 74,
+	entityLifetime = 55,         -- a stalker that is never looked at blinks away after this
+	teleportMin = 4.5,           -- while not looked at it silently teleports every ...
+	teleportMax = 9.5,
+	caveWatchLife = 30,          -- the cave-exit watcher stays until looked at (or this long)
+	lookGrace = 0.45,            -- cannot be blinked away in its first moments after appearing
+	treeMinDist = 9,
+	treeMaxDist = 46,
+	smileChanceAtSpawn = 0.3,    -- chance the too-wide smile is already showing
+	smileRollEveryMin = 2.4,     -- while it watches, the smile occasionally appears
+	smileRollEveryMax = 5.0,
+	smileRollChance = 0.22,
+	smileShowMin = 2.6,
+	smileShowMax = 5.2,
+	footprintChance = 0.02,      -- 2% per eligible footprint-following event (hidden cave)
+	trailCap = 4,
+	trailIntervalMin = 26,
+	trailIntervalMax = 48,
+	trailLife = 175,
+	trailStep = 5.8,
+	followRadius = 4.4,
+	followMaxGap = 30,           -- seconds without progress before a follow sequence resets
+}
+
+----------------------------------------------------------------
+-- MYSTERIOUS NOTES (collectible scraps of paper; never explain what it is)
+----------------------------------------------------------------
+State.NOTE_LIST = {
+	{ id = "note_house_a", text = "I saw it standing outside.\nIt wasn't there a second before. I know it wasn't." },
+	{ id = "note_diner", text = "It disappears when I look at it.\nI checked three times. Every time I look away, it's back." },
+	{ id = "note_police", text = "Those red eyes... they're following me.\nNo matter which street I take, they're already there." },
+	{ id = "note_park", text = "I found footprints, but they don't belong to anything I've seen.\nToo big. Too many toes." },
+	{ id = "note_school", text = "DO NOT FOLLOW IT." },
+	{ id = "note_gas", text = "Follow the footprints.\nIt wants to be found." },
+	{ id = "note_house_b", text = "It's tall as the streetlights. Taller, maybe." },
+	{ id = "note_graveyard", text = "It has no height.\nIt just ends, somewhere above where I can look." },
+	{ id = "note_warehouse", text = "I counted seven prints in the mud.\nWhen I came back there were nine. Always nine." },
+	{ id = "note_hospital", text = "I looked straight at it and it stayed.\nIt only left when I closed my eyes." },
+	{ id = "note_fort", text = "It won't come past the wall.\nIt just stands out there. Watching." },
+	{ id = "note_checkpoint", text = "The prints stop in the middle of the road.\nNo tracks. No drag marks. They just stop." },
+	{ id = "note_house_c", text = "It was standing in my kitchen.\nI don't have a back door." },
+	{ id = "note_church", text = "The ground is cold where its prints are.\nNot wet. Cold." },
+	{ id = "note_gunshop", text = "Somebody scratched a tally beside the door. I added one.\nI don't remember doing it." },
+	{ id = "note_lake", text = "The prints lead into the north woods and don't come back out.\nI'm not going in there." },
+	{ id = "note_fort2", text = "If you're reading this, don't look for it.\nLooking makes it leave. Leaving makes you want to look again." },
+	{ id = "note_forecourt", text = "It only comes out at night.\nThat's what I keep telling myself." },
+	-- Found only inside the hidden cave.
+	{ id = "note_cave_1", cave = true, text = "It stands where the trees are thickest.\nI think it was here before the town. Before the trees." },
+	{ id = "note_cave_2", cave = true, text = "We followed the prints for hours.\nThey only exist when nobody is watching." },
+	{ id = "note_cave_3", cave = true, text = "The marks on this wall are older than the town.\nI don't think they were made by hands." },
+	{ id = "note_cave_4", cave = true, text = "DO NOT FOLLOW IT. DO NOT FOLLOW IT. DO NOT FOLLOW IT.\nthe letters get smaller every time" },
+}
+State.NOTE_BY_ID = {}
+for _, def in ipairs(State.NOTE_LIST) do
+	State.NOTE_BY_ID[def.id] = def
+end
+
+State.addNote = function(noteId, x, y, z, yaw, parent)
+	if not State.NOTE_BY_ID[noteId] then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "MysteryNote"
+	local yawCF = CFrame.new(x, y, z) * CFrame.Angles(0, yaw or 0, 0)
+	local paperColor = Color3.fromRGB(226, 214, 186)
+	local function sheet(name, size, localCF, color, canQuery, material)
+		return newPart({
+			Name = name,
+			Size = size,
+			CFrame = yawCF * localCF,
+			Color = color,
+			Material = material or Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = canQuery == true,
+			CastShadow = false,
+		}, model)
+	end
+	local paper = sheet("Paper", Vector3.new(1.05, 0.03, 1.4), CFrame.new(0, 0, 0), paperColor, true)
+	sheet("PaperTorn", Vector3.new(0.72, 0.026, 0.9), CFrame.new(0.62, -0.012, 0.5) * CFrame.Angles(0, 0.5, 0), Color3.fromRGB(204, 192, 164))
+	sheet("PaperFold", Vector3.new(1.03, 0.012, 0.04), CFrame.new(0, 0.022, 0.06), Color3.fromRGB(188, 176, 150))
+	for index = 1, 5 do
+		local lineLength = 0.6 + math.random() * 0.24
+		local zPos = -0.5 + (index - 1) * 0.22
+		sheet(
+			"Ink",
+			Vector3.new(lineLength, 0.012, 0.05),
+			CFrame.new(-0.14 + math.random() * 0.12, 0.024, zPos) * CFrame.Angles(0, (math.random() - 0.5) * 0.14, 0),
+			Color3.fromRGB(44, 36, 34)
+		)
+	end
+	sheet("Smudge", Vector3.new(0.22, 0.014, 0.18), CFrame.new(0.36, 0.023, -0.52), Color3.fromRGB(128, 52, 40))
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 9
+	click.Parent = paper
+	click.MouseClick:Connect(function(player)
+		State.readNote(player, noteId)
+	end)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NoteSign"
+	billboard.Size = UDim2.fromOffset(180, 50)
+	billboard.StudsOffset = Vector3.new(0, 1.35, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 22
+	billboard.Parent = paper
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.56, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.PatrickHand
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(244, 232, 202)
+	title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	title.TextStrokeTransparency = 0.3
+	title.Text = "A SCRAP OF PAPER"
+	title.Parent = billboard
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 18
+	titleLimit.Parent = title
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0.4, 0)
+	sub.Position = UDim2.fromScale(0, 0.58)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(224, 228, 236)
+	sub.Text = "CLICK TO READ"
+	sub.Parent = billboard
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 11
+	subLimit.Parent = sub
+
+	model.PrimaryPart = paper
+	model.Parent = parent or workspace
+	return model
+end
+
+State.showNote = function(player, def, count, isNew)
+	local hud = State.hud[player]
+	if not hud or not hud.noteOverlay then
+		return
+	end
+	hud.noteTitle.Text = isNew and "A SCRAP OF PAPER" or "A SCRAP OF PAPER  (READ AGAIN)"
+	hud.noteBody.Text = def.text
+	hud.noteCount.Text = string.format("NOTES FOUND  %d / %d   -   CLICK TO PUT IT AWAY", count, #State.NOTE_LIST)
+	hud.noteOverlay.Visible = true
+	hud.noteToken = (hud.noteToken or 0) + 1
+	local token = hud.noteToken
+	task.delay(20, function()
+		if hud.noteToken == token and hud.noteOverlay.Visible then
+			hud.noteOverlay.Visible = false
+		end
+	end)
+end
+
+State.closeNote = function(player)
+	local hud = State.hud[player]
+	if not hud then
+		return
+	end
+	hud.noteToken = (hud.noteToken or 0) + 1
+	if hud.noteOverlay then
+		hud.noteOverlay.Visible = false
+	end
+end
+
+State.readNote = function(player, noteId)
+	local def = State.NOTE_BY_ID[noteId]
+	if not def then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local found = State.notesFound[player]
+	if not found then
+		found = {}
+		State.notesFound[player] = found
+	end
+	local isNew = not found[noteId]
+	found[noteId] = true
+	local count = 0
+	for _ in pairs(found) do
+		count += 1
+	end
+	State.showNote(player, def, count, isNew)
+end
+
+-- World notes (x, y, z, yaw). y sits just above each floor / ground / path.
+State.addNote("note_house_a", -54.5, 0.315, 15.5, 0.5)
+State.addNote("note_house_b", 209, 0.315, 17.5, -0.4)
+State.addNote("note_house_c", -128.5, 0.315, 78, 0.2)
+State.addNote("note_diner", -95, 0.315, 1.5, 0.8)
+State.addNote("note_police", 133, 0.315, 12, -0.6)
+State.addNote("note_school", 46, 0.315, 5, 0.1)
+State.addNote("note_gas", 162, 0.315, -11, 0.3)
+State.addNote("note_gunshop", 96, 0.315, 70, -0.2)
+State.addNote("note_warehouse", -212, 0.315, -16, 0.7)
+State.addNote("note_hospital", -28, 0.315, -238, 0.4)
+State.addNote("note_church", -142, 0.32, 4.5, 0.3)
+State.addNote("note_graveyard", -141, 0.035, -44, 1.1)
+State.addNote("note_checkpoint", -148, 0.035, 115.5, 0.6)
+State.addNote("note_park", -108, 0.125, 109.5, 0.25)
+State.addNote("note_lake", -131, 0.035, -213, 0.9)
+State.addNote("note_fort", 22, 0.095, -79.5, -0.3)
+State.addNote("note_fort2", 18.5, 0.095, -53, 0.5)
+State.addNote("note_forecourt", 164, 0.135, 25, 0.4)
+
+----------------------------------------------------------------
+-- NORTH FOREST (map extension: z 196 .. 372)
+----------------------------------------------------------------
+State.forestPathX = function(z)
+	return math.sin((z - 190) * 0.028) * 11
+end
+
+-- Returns approximate ground height for anything laid flat on the map
+-- (footprints, notes, puddles): accounts for the flat overlays that have no
+-- collidable surface (fort mat, forecourt, paths, sidewalks, curbs, trail).
+State.mysteryGroundY = function(x, z)
+	if x > -63 and x < 63 and z > -105 and z < -31 then
+		return 0.08
+	end
+	if x > 151 and x < 189 and z > 8 and z < 30 then
+		return 0.12
+	end
+	if z > 106.5 and z < 113.5 and math.abs(x) > 16 then
+		return 0.1
+	end
+	if (z > 26 and z < 32) or (z > 48 and z < 54) or (z > 126 and z < 132) or (z > 148 and z < 154) then
+		return 0.1
+	end
+	if ((x > -16 and x < -10) or (x > 10 and x < 16))
+		and ((z > -33 and z < 26) or (z > 54 and z < 126) or (z > 154 and z < 190)) then
+		return 0.1
+	end
+	if x > -4 and x < 4 and z > -228 and z < -106 then
+		return 0.1
+	end
+	if z > 192 and z < 366 and math.abs(x - State.forestPathX(z)) < 3.4 then
+		return 0.09
+	end
+	return 0.02
+end
+
+-- A thick-trunked old forest tree as a Model (so the cave can clear the few
+-- that sit where it appears). Trunks collide and are raycastable, which also
+-- means the watcher really can hide behind them.
+State.makeForestTree = function(x, z)
+	local trunkH = 16 + math.random() * 6.5
+	local trunkW = 3.9 + math.random() * 0.5
+	local crownW = 8.6 + math.random() * 2.4
+	local model = Instance.new("Model")
+	model.Name = "ForestTree"
+	newPart({
+		Name = "ForestTrunk",
+		Size = Vector3.new(trunkW, trunkH, trunkW),
+		CFrame = CFrame.new(x, trunkH * 0.5, z) * CFrame.Angles(0, math.random() * 3.14, 0),
+		Color = Color3.fromRGB(70, 57, 46),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
+		CanQuery = true,
+	}, model)
+	newPart({
+		Name = "ForestCrown",
+		Size = Vector3.new(crownW, 7.4, crownW),
+		CFrame = CFrame.new(x, trunkH + 2.2, z)
+			* CFrame.Angles(math.rad((math.random() - 0.5) * 9), math.random() * 3.14, math.rad((math.random() - 0.5) * 9)),
+		Color = Color3.fromRGB(50 + math.random(-6, 6), 95 + math.random(-8, 8), 62 + math.random(-6, 6)),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, model)
+	newPart({
+		Name = "ForestCrownTop",
+		Size = Vector3.new(crownW * 0.62, 5.4, crownW * 0.62),
+		CFrame = CFrame.new(x + (math.random() - 0.5) * 2.6, trunkH + 6.3, z + (math.random() - 0.5) * 2.6)
+			* CFrame.Angles(0, math.random() * 3.14, 0),
+		Color = Color3.fromRGB(58, 102, 68),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, model)
+	local trunk = model:FindFirstChild("ForestTrunk")
+	model.PrimaryPart = trunk
+	model.Parent = workspace
+	local entry = { x = x, z = z, half = trunkW * 0.5, height = trunkH, model = model, removed = false }
+	table.insert(State.forestTrees, entry)
+	return entry
+end
+
+State.buildNorthernForest = function()
+	-- Winding dirt trail from the north end of Fort Road into the woods.
+	for z = 194, 362, 11 do
+		local x = State.forestPathX(z)
+		local x2 = State.forestPathX(z + 11)
+		local dx = x2 - x
+		local len = math.sqrt(dx * dx + 121)
+		newPart({
+			Name = "ForestTrail",
+			Size = Vector3.new(6.4, 0.08, len + 1.5),
+			CFrame = CFrame.lookAt(Vector3.new(x, 0.05, z), Vector3.new(x2, 0.05, z + 11)),
+			Color = Color3.fromRGB(78, 66, 52),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	-- Dense old trees on staggered rows; the trail corridor stays walkable.
+	local rowIndex = 0
+	for gz = 206, 352, 13 do
+		rowIndex += 1
+		local rowShift = (rowIndex % 2 == 0) and 7.5 or 0
+		for gx = -222, 222, 15 do
+			local x = gx + rowShift + (math.random() - 0.5) * 8
+			local z = gz + (math.random() - 0.5) * 8
+			if x > MAP.minX + 14 and x < MAP.maxX - 14 and z > 204 and z < MAP.maxZ - 16 then
+				local nearTrail = math.abs(x - State.forestPathX(z)) < 6.8
+				local keep = nearTrail and (math.random() < 0.1) or (math.random() < 0.5)
+				if keep then
+					State.makeForestTree(x, z)
+				end
+			end
+		end
+	end
+	-- Underbrush and rocks between the trunks (visual only, non-colliding).
+	for _ = 1, 30 do
+		local x = math.random(-224, 224)
+		local z = math.random(206, 356)
+		if math.abs(x - State.forestPathX(z)) > 5.5 then
+			makeBush(x, z)
+		end
+	end
+	for _ = 1, 14 do
+		local x = math.random(-224, 224)
+		local z = math.random(206, 356)
+		if math.abs(x - State.forestPathX(z)) > 5.5 then
+			makeRock(x, z)
+		end
+	end
+end
+
+----------------------------------------------------------------
+-- THE FIGURE: tall black shadow, two red eyes, sometimes a too-wide smile
+----------------------------------------------------------------
+-- pose "stand": ~16.2 studs tall with arms hanging to its knees.
+-- pose "peek": bent double at the hips so its head sits at window height
+--              (~3.7 studs) with its hands resting on the ground outside.
+State.buildUnknownFigure = function(baseCF, pose, showSmile)
+	local model = Instance.new("Model")
+	model.Name = "UnknownFigure"
+	local black = Color3.fromRGB(3, 3, 5)
+	local eyeColor = Color3.fromRGB(255, 38, 24)
+	local smileColor = Color3.fromRGB(232, 226, 206)
+	local smileParts = {}
+	local function add(name, size, localCF, color, material, shape, transparency)
+		return newPart({
+			Name = name,
+			Size = size,
+			CFrame = baseCF * localCF,
+			Color = color or black,
+			Material = material or Enum.Material.SmoothPlastic,
+			Shape = shape or Enum.PartType.Block,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = true,
+			Transparency = transparency or 0,
+		}, model)
+	end
+	-- Invisible root at the model origin: the model's PrimaryPart, so PivotTo
+	-- can slide the whole figure sideways when it peeks around a trunk.
+	local root = add("Root", Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, 0, 0), black, Enum.Material.SmoothPlastic, nil, 1)
+	root.CastShadow = false
+
+	local headCenter, headFrontZ
+	if pose == "peek" then
+		add("LegL", Vector3.new(0.66, 7.8, 0.7), CFrame.new(-0.62, 3.9, 0))
+		add("LegR", Vector3.new(0.66, 7.8, 0.7), CFrame.new(0.62, 3.9, 0))
+		add("Pelvis", Vector3.new(1.7, 0.9, 0.8), CFrame.new(0, 8.1, 0))
+		local fold = CFrame.Angles(math.rad(-124), 0, 0)
+		add("Torso", Vector3.new(2.0, 4.2, 0.8), CFrame.new(0, 7.215, -1.735) * fold)
+		add("Chest", Vector3.new(2.5, 1.7, 0.88), CFrame.new(0, 5.55, -4.17) * fold)
+		add("Neck", Vector3.new(0.5, 0.9, 0.5), CFrame.new(0, 4.55, -5.25) * CFrame.Angles(math.rad(-28), 0, 0))
+		add("ArmL", Vector3.new(0.5, 5.6, 0.56), CFrame.new(-1.52, 3.05, -4.6))
+		add("ArmR", Vector3.new(0.5, 5.6, 0.56), CFrame.new(1.52, 3.05, -4.6))
+		add("HandL", Vector3.new(0.44, 0.8, 0.36), CFrame.new(-1.52, 0.42, -4.62))
+		add("HandR", Vector3.new(0.44, 0.8, 0.36), CFrame.new(1.52, 0.42, -4.62))
+		headCenter = Vector3.new(0, 3.72, -5.55)
+		headFrontZ = headCenter.Z - 0.55
+	else
+		add("LegL", Vector3.new(0.66, 7.8, 0.7), CFrame.new(-0.62, 3.9, 0))
+		add("LegR", Vector3.new(0.66, 7.8, 0.7), CFrame.new(0.62, 3.9, 0))
+		add("Pelvis", Vector3.new(1.7, 0.9, 0.75), CFrame.new(0, 8.1, 0))
+		add("Torso", Vector3.new(2.05, 4.5, 0.8), CFrame.new(0, 10.9, 0))
+		add("Chest", Vector3.new(2.6, 1.6, 0.9), CFrame.new(0, 13.0, 0))
+		add("Neck", Vector3.new(0.5, 0.8, 0.5), CFrame.new(0, 14.15, 0))
+		add("ArmL", Vector3.new(0.5, 9.4, 0.56), CFrame.new(-1.58, 8.7, 0))
+		add("ArmR", Vector3.new(0.5, 9.4, 0.56), CFrame.new(1.58, 8.7, 0))
+		add("HandL", Vector3.new(0.44, 1.0, 0.36), CFrame.new(-1.58, 3.5, 0))
+		add("HandR", Vector3.new(0.44, 1.0, 0.36), CFrame.new(1.58, 3.5, 0))
+		headCenter = Vector3.new(0, 15.35, 0)
+		headFrontZ = -0.57
+	end
+
+	-- Head: a plain black oval with no face features at all besides the eyes
+	-- (and the smile when it chooses to show it). The part named "Head" is
+	-- what the client aims its "looking straight at it" check at.
+	add("Head", Vector3.new(1.2, 1.7, 1.1), CFrame.new(headCenter), black, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+
+	-- Two glowing red eyes, slightly slanted inward.
+	for _, side in ipairs({ -1, 1 }) do
+		local eye = add(
+			side < 0 and "EyeL" or "EyeR",
+			Vector3.new(0.34, 0.15, 0.1),
+			CFrame.new(headCenter.X + side * 0.27, headCenter.Y + 0.27, headFrontZ) * CFrame.Angles(0, 0, side * -0.16),
+			eyeColor,
+			Enum.Material.Neon
+		)
+		eye.CastShadow = false
+		local glow = Instance.new("PointLight")
+		glow.Name = "EyeGlow"
+		glow.Color = Color3.fromRGB(255, 42, 28)
+		glow.Brightness = 2.4
+		glow.Range = 15
+		glow.Parent = eye
+	end
+
+	-- The smile: a pale crescent about 2.2 studs wide on a 1.2 stud head - it
+	-- stretches far past both edges of the face. Hidden unless shown.
+	local smileBaseY = headCenter.Y - 0.34
+	local smileZ = headFrontZ - 0.02
+	local specs = {
+		{ 0, -0.06, 0.6, 0.1, 0 },
+		{ -0.46, 0.0, 0.46, 0.095, -0.36 },
+		{ 0.46, 0.0, 0.46, 0.095, 0.36 },
+		{ -0.9, 0.14, 0.42, 0.09, -0.78 },
+		{ 0.9, 0.14, 0.42, 0.09, 0.78 },
+	}
+	for index, spec in ipairs(specs) do
+		local seg = add(
+			"Smile" .. index,
+			Vector3.new(spec[3], spec[4], 0.06),
+			CFrame.new(headCenter.X + spec[1], smileBaseY + spec[2], smileZ) * CFrame.Angles(0, 0, spec[5]),
+			smileColor,
+			Enum.Material.Neon,
+			nil,
+			showSmile and 0 or 1
+		)
+		seg.CastShadow = false
+		table.insert(smileParts, seg)
+	end
+
+	model.PrimaryPart = root
+	model.WorldPivot = baseCF
+	return model, smileParts
+end
+
+State.setUnknownSmile = function(ent, visible, now)
+	if not ent then
+		return
+	end
+	local cfg = State.UNKNOWN
+	ent.smiling = visible == true
+	for _, part in ipairs(ent.smileParts or {}) do
+		part.Transparency = ent.smiling and 0 or 1
+	end
+	if ent.smiling then
+		ent.smileHideAt = now + cfg.smileShowMin + math.random() * (cfg.smileShowMax - cfg.smileShowMin)
+	else
+		ent.smileHideAt = nil
+		ent.smileNextRollAt = now + cfg.smileRollEveryMin
+			+ math.random() * (cfg.smileRollEveryMax - cfg.smileRollEveryMin)
+	end
+end
+
+----------------------------------------------------------------
+-- UNKNOWN: spawning, peeking, teleporting and vanishing
+----------------------------------------------------------------
+State.isUnknownPlayerEligible = function(player)
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not hum or hum.Health <= 0 or not root then
+		return false, nil
+	end
+	if playerInLobby(player) then
+		return false, nil
+	end
+	local pos = root.Position
+	if pos.Y < -20 then
+		return false, nil
+	end
+	if isInBunker(pos) then
+		return false, nil
+	end
+	if insideBase(pos) then
+		return false, nil
+	end
+	local box = State.buildingAt(pos)
+	if box and not box.house then
+		return false, nil
+	end
+	local cave = State.unknownCave
+	if cave and State.caveContains(cave, pos) then
+		return false, nil
+	end
+	return true, root
+end
+
+State.pickUnknownTarget = function()
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if State.isUnknownPlayerEligible(player) then
+			table.insert(list, player)
+		end
+	end
+	if #list == 0 then
+		return nil
+	end
+	return list[math.random(#list)]
+end
+
+State.isUnknownSpotValid = function(cand, head)
+	if cand.X < MAP.minX + 14 or cand.X > MAP.maxX - 14 or cand.Z < MAP.minZ + 14 or cand.Z > MAP.maxZ - 14 then
+		return false
+	end
+	if insideBuilding(cand) or State.buildingAt(cand) then
+		return false
+	end
+	for _, box in ipairs(State.buildings) do
+		if cand.X > box.minX - 3 and cand.X < box.maxX + 3 and cand.Z > box.minZ - 3 and cand.Z < box.maxZ + 3 then
+			return false
+		end
+	end
+	if cand.Z < -24 and cand.Z > -116 and math.abs(cand.X) < 74 then
+		return false
+	end
+	if cand.X > -198 and cand.X < -134 and cand.Z > -236 and cand.Z < -190 then
+		return false
+	end
+	if cand.X > 148 and cand.X < 192 and cand.Z > 5 and cand.Z < 33 then
+		return false
+	end
+	for _, spot in ipairs(State.treeSpots) do
+		if math.abs(spot.X - cand.X) < 4.5 and math.abs(spot.Y - cand.Z) < 4.5 then
+			return false
+		end
+	end
+	for _, tree in ipairs(State.forestTrees) do
+		if not tree.removed and math.abs(tree.x - cand.X) < tree.half + 3.2 and math.abs(tree.z - cand.Z) < tree.half + 3.2 then
+			return false
+		end
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.MaxParts = 30
+	local hits = workspace:GetPartBoundsInBox(CFrame.new(cand.X, 1.9, cand.Z), Vector3.new(2.4, 3.2, 2.4), params)
+	for _, part in ipairs(hits) do
+		if part.CanCollide then
+			return false
+		end
+	end
+	if head then
+		local delta = Vector3.new(cand.X, 9, cand.Z) - head.Position
+		local dist = delta.Magnitude
+		if dist < 8 then
+			return false
+		end
+		local ray = RaycastParams.new()
+		ray.FilterType = Enum.RaycastFilterType.Exclude
+		ray.FilterDescendantsInstances = { head.Parent }
+		local result = workspace:Raycast(head.Position, delta, ray)
+		if result and result.Distance < dist - 2 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Open-ground watcher: mostly behind the player at 42-74 studs with a clear
+-- line of sight, so turning around reveals it standing there.
+State.findWatchSpot = function(player)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	local head = ch and ch:FindFirstChild("Head")
+	if not root or not head then
+		return nil
+	end
+	local ppos = root.Position
+	local look = root.CFrame.LookVector
+	local lx, lz = look.X, look.Z
+	local lm = math.sqrt(lx * lx + lz * lz)
+	if lm < 0.1 then
+		lx, lz = 0, 1
+	else
+		lx, lz = lx / lm, lz / lm
+	end
+	local baseAngle = math.atan2(lx, lz)
+	local cfg = State.UNKNOWN
+	for _ = 1, 18 do
+		local angle = baseAngle + math.pi + (math.random() * 2.7 - 1.35)
+		local dist = cfg.spawnMinDist + math.random() * (cfg.spawnMaxDist - cfg.spawnMinDist)
+		local cand = Vector3.new(ppos.X + math.sin(angle) * dist, 0, ppos.Z + math.cos(angle) * dist)
+		if State.isUnknownSpotValid(cand, head) then
+			local gy = State.mysteryGroundY(cand.X, cand.Z)
+			return {
+				mode = "watch",
+				pose = "stand",
+				baseCF = CFrame.lookAt(Vector3.new(cand.X, gy, cand.Z), Vector3.new(ppos.X, gy, ppos.Z)),
+			}
+		end
+	end
+	return nil
+end
+
+-- Forest tree peeker: hides directly behind a thick trunk within sight of the
+-- player. The update loop slides it out sideways to peek around the trunk.
+State.findTreePeekPlacement = function(player, excludeTree)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	local ppos = root.Position
+	local look = root.CFrame.LookVector
+	local lx, lz = look.X, look.Z
+	local lm = math.sqrt(lx * lx + lz * lz)
+	if lm < 0.1 then
+		lx, lz = 0, 1
+	else
+		lx, lz = lx / lm, lz / lm
+	end
+	local cfg = State.UNKNOWN
+	local best, bestScore = nil, -math.huge
+	for _, tree in ipairs(State.forestTrees) do
+		if not tree.removed and tree ~= excludeTree then
+			local dx = tree.x - ppos.X
+			local dz = tree.z - ppos.Z
+			local dist = math.sqrt(dx * dx + dz * dz)
+			if dist >= cfg.treeMinDist and dist <= cfg.treeMaxDist then
+				local ux, uz = dx / dist, dz / dist
+				local facing = ux * lx + uz * lz
+				if facing > -0.05 then
+					local hx = tree.x - ux * (tree.half + 0.7)
+					local hz = tree.z - uz * (tree.half + 0.7)
+					if hx > MAP.minX + 6 and hx < MAP.maxX - 6 and hz > MAP.minZ + 6 and hz < MAP.maxZ - 6
+						and not insideBuilding(Vector3.new(hx, 0, hz)) then
+						local score = facing * 2.4 - math.abs(dist - 22) * 0.06 + math.random() * 0.9
+						if score > bestScore then
+							best = tree
+							bestScore = score
+						end
+					end
+				end
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	local dx = best.x - ppos.X
+	local dz = best.z - ppos.Z
+	local dist = math.sqrt(dx * dx + dz * dz)
+	local ux, uz = dx / dist, dz / dist
+	local hx = best.x - ux * (best.half + 0.7)
+	local hz = best.z - uz * (best.half + 0.7)
+	local gy = State.mysteryGroundY(hx, hz)
+	return {
+		mode = "tree",
+		pose = "stand",
+		tree = best,
+		baseCF = CFrame.lookAt(Vector3.new(hx, gy, hz), Vector3.new(ppos.X, gy, ppos.Z)),
+	}
+end
+
+State.isWindowSpotValid = function(ox, oz, building)
+	if ox < MAP.minX + 10 or ox > MAP.maxX - 10 or oz < MAP.minZ + 10 or oz > MAP.maxZ - 10 then
+		return false
+	end
+	local probe = Vector3.new(ox, 0, oz)
+	if State.buildingAt(probe) or insideBuilding(probe) then
+		return false
+	end
+	for _, box in ipairs(State.buildings) do
+		if box ~= building and ox > box.minX - 2 and ox < box.maxX + 2 and oz > box.minZ - 2 and oz < box.maxZ + 2 then
+			return false
+		end
+	end
+	if oz < -24 and oz > -116 and math.abs(ox) < 74 then
+		return false
+	end
+	if ox > -198 and ox < -134 and oz > -236 and oz < -190 then
+		return false
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local ch = player.Character
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if root then
+			local dx = root.Position.X - ox
+			local dz = root.Position.Z - oz
+			if dx * dx + dz * dz < 30 then
+				return false
+			end
+		end
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.MaxParts = 30
+	local hits = workspace:GetPartBoundsInBox(CFrame.new(ox, 2.0, oz), Vector3.new(2.2, 3.2, 2.2), params)
+	for _, part in ipairs(hits) do
+		if part.CanCollide then
+			return false
+		end
+	end
+	return true
+end
+
+-- House-window peeker: the bent figure stands 6 studs outside the window the
+-- player is nearest to, its head filling the opening at window height.
+State.findWindowSpot = function(player, building)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root or not building or not building.windows then
+		return nil
+	end
+	local ppos = root.Position
+	local candidates = {}
+	local nearest, nearestDist = nil, math.huge
+	for _, w in ipairs(building.windows) do
+		local ox = w.x + w.nx * 6.0
+		local oz = w.z + w.nz * 6.0
+		if State.isWindowSpotValid(ox, oz, building) then
+			local dx = w.x - ppos.X
+			local dz = w.z - ppos.Z
+			local d = dx * dx + dz * dz
+			local option = { x = ox, z = oz, w = w, d = d }
+			table.insert(candidates, option)
+			if d < nearestDist then
+				nearestDist = d
+				nearest = option
+			end
+		end
+	end
+	if #candidates == 0 then
+		return nil
+	end
+	-- Half the time it blinks to the nearest window, otherwise any other valid
+	-- window of the house, so teleporting visibly shifts it around the walls.
+	local best = nearest
+	if #candidates > 1 and math.random() < 0.5 then
+		best = candidates[math.random(#candidates)]
+	end
+	local w = best.w
+	return {
+		mode = "window",
+		pose = "peek",
+		window = w,
+		baseCF = CFrame.lookAt(Vector3.new(best.x, 0, best.z), Vector3.new(best.x - w.nx, 0, best.z - w.nz)),
+	}
+end
+
+-- Choose where the stalker should be for this player: a house window if they
+-- are inside a house, otherwise a tree in/at the edge of the forest, otherwise
+-- an open spot behind them.
+State.pickStalkPlacement = function(player, excludeTree)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	local ppos = root.Position
+	local fallbackWindow = nil
+	local box = State.buildingAt(ppos)
+	if box and box.house and box.windows then
+		local spot = State.findWindowSpot(player, box)
+		if spot then
+			if math.random() < 0.82 then
+				return spot
+			end
+			fallbackWindow = spot
+		end
+	end
+	local treeSpot = State.findTreePeekPlacement(player, excludeTree)
+	if treeSpot then
+		local inForest = ppos.Z > 188
+		local chance = inForest and 0.86 or 0.6
+		if math.random() < chance then
+			return treeSpot
+		end
+	end
+	local watch = State.findWatchSpot(player)
+	if watch then
+		return watch
+	end
+	return fallbackWindow or treeSpot
+end
+
+State.spawnUnknownEntity = function(placement, target, source, now)
+	if State.unknownEntity then
+		return nil
+	end
+	now = now or os.clock()
+	local cfg = State.UNKNOWN
+	local model, smileParts = State.buildUnknownFigure(placement.baseCF, placement.pose, false)
+	State.unknownNextId += 1
+	local id = State.unknownNextId
+	model:SetAttribute("UnknownEntity", true)
+	model:SetAttribute("UnknownId", id)
+	model.Parent = workspace
+	local ent = {
+		model = model,
+		id = id,
+		mode = placement.mode,
+		pose = placement.pose,
+		source = source or "check",
+		position = Vector3.new(placement.baseCF.Position.X, 0, placement.baseCF.Position.Z),
+		target = target,
+		tree = placement.tree,
+		homeCF = placement.baseCF,
+		lastTreeCF = nil,
+		smileParts = smileParts,
+		smiling = false,
+		spawnedAt = now,
+		lookableAt = now + cfg.lookGrace,
+		expireAt = now + ((source == "cave") and cfg.caveWatchLife or cfg.entityLifetime),
+		nextTeleportAt = now + cfg.teleportMin + math.random() * (cfg.teleportMax - cfg.teleportMin),
+		peek = 0,
+		peekTarget = 0,
+		peekNextAt = now + 0.05 + math.random() * 0.5,
+	}
+	State.unknownEntity = ent
+	if math.random() < cfg.smileChanceAtSpawn then
+		State.setUnknownSmile(ent, true, now)
+	else
+		ent.smileNextRollAt = now + cfg.smileRollEveryMin
+			+ math.random() * (cfg.smileRollEveryMax - cfg.smileRollEveryMin)
+	end
+	return ent
+end
+
+State.vanishUnknown = function(reason)
+	local ent = State.unknownEntity
+	if not ent then
+		return
+	end
+	State.unknownEntity = nil
+	if ent.model then
+		ent.model:Destroy()
+	end
+	local cfg = State.UNKNOWN
+	State.unknownNextCheckAt = os.clock() + cfg.cooldownMin + math.random() * (cfg.cooldownMax - cfg.cooldownMin)
+end
+
+-- Silent teleport: the old figure is gone and an identical one blinks into a
+-- new spot (another tree, another window, or somewhere else behind the
+-- player). The new figure gets a new UnknownId so the client can report looks
+-- on it again.
+State.teleportUnknown = function(now)
+	local ent = State.unknownEntity
+	if not ent or ent.mode == "cave" then
+		return false
+	end
+	local target = ent.target
+	if not (target and target.Parent and State.isUnknownPlayerEligible(target)) then
+		target = State.pickUnknownTarget()
+	end
+	if not target then
+		return false
+	end
+	local placement = State.pickStalkPlacement(target, ent.tree)
+	if not placement then
+		return false
+	end
+	local cfg = State.UNKNOWN
+	local model, smileParts = State.buildUnknownFigure(placement.baseCF, placement.pose, false)
+	State.unknownNextId += 1
+	local id = State.unknownNextId
+	model:SetAttribute("UnknownEntity", true)
+	model:SetAttribute("UnknownId", id)
+	local old = ent.model
+	if old then
+		old:Destroy()
+	end
+	model.Parent = workspace
+	ent.model = model
+	ent.id = id
+	ent.mode = placement.mode
+	ent.pose = placement.pose
+	ent.target = target
+	ent.tree = placement.tree
+	ent.position = Vector3.new(placement.baseCF.Position.X, 0, placement.baseCF.Position.Z)
+	ent.homeCF = placement.baseCF
+	ent.lastTreeCF = nil
+	ent.smileParts = smileParts
+	ent.smiling = false
+	ent.lookableAt = now + cfg.lookGrace
+	ent.expireAt = now + 46
+	ent.nextTeleportAt = now + cfg.teleportMin + math.random() * (cfg.teleportMax - cfg.teleportMin)
+	ent.peek = 0
+	ent.peekTarget = 0
+	ent.peekNextAt = now + 0.05 + math.random() * 0.7
+	if math.random() < cfg.smileChanceAtSpawn then
+		State.setUnknownSmile(ent, true, now)
+	else
+		ent.smileHideAt = nil
+		ent.smileNextRollAt = now + cfg.smileRollEveryMin
+			+ math.random() * (cfg.smileRollEveryMax - cfg.smileRollEveryMin)
+	end
+	return true
+end
+
+-- The client fires this the moment its camera is pointed straight at the
+-- figure's head with a clear line of sight. The server re-checks range and
+-- that the player is facing that way, then blinks the figure away silently.
+State.onUnknownLook = function(player, entityId)
+	local ent = State.unknownEntity
+	if not ent or typeof(entityId) ~= "number" or entityId ~= ent.id then
+		return
+	end
+	local now = os.clock()
+	if now < ent.lookableAt then
+		return
+	end
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not hum or hum.Health <= 0 or not root or playerInLobby(player) then
+		return
+	end
+	local dx = ent.position.X - root.Position.X
+	local dz = ent.position.Z - root.Position.Z
+	local distSq = dx * dx + dz * dz
+	if distSq > 150 * 150 then
+		return
+	end
+	local look = root.CFrame.LookVector
+	local lm = math.sqrt(look.X * look.X + look.Z * look.Z)
+	if lm > 0.05 and distSq > 1 then
+		local dot = (look.X * dx + look.Z * dz) / (lm * math.sqrt(distSq))
+		if dot < 0.3 then
+			return
+		end
+	end
+	State.vanishUnknown("looked")
+end
+
+State.updateUnknownEntity = function(now)
+	local ent = State.unknownEntity
+	if not ent then
+		return
+	end
+	local cfg = State.UNKNOWN
+	-- Night-only stalker: when day breaks it simply isn't there any more.
+	if ent.source == "check" and State.phase ~= "night" then
+		State.vanishUnknown("dawn")
+		return
+	end
+	if now >= ent.expireAt then
+		State.vanishUnknown("expired")
+		return
+	end
+
+	-- While not looked at, it silently teleports to a new stalking spot.
+	if ent.mode ~= "cave" and now >= ent.nextTeleportAt then
+		ent.nextTeleportAt = now + 2.5
+		if State.teleportUnknown(now) then
+			return
+		end
+	end
+
+	-- The smile only shows sometimes: it fades in for a few seconds, hides
+	-- again, and stays off longer than it stays on.
+	if ent.smiling then
+		if now >= (ent.smileHideAt or 0) then
+			State.setUnknownSmile(ent, false, now)
+		end
+	elseif now >= (ent.smileNextRollAt or 0) then
+		if math.random() < cfg.smileRollChance then
+			State.setUnknownSmile(ent, true, now)
+		else
+			ent.smileNextRollAt = now + cfg.smileRollEveryMin
+				+ math.random() * (cfg.smileRollEveryMax - cfg.smileRollEveryMin)
+		end
+	end
+
+	-- Tree peeking: slide out past one side of the trunk, stare at the player,
+	-- slide back behind the trunk, then maybe out the other side.
+	if ent.mode == "tree" and ent.tree and not ent.tree.removed and ent.model then
+		local watched = ent.target
+		if not (watched and watched.Parent and State.isUnknownPlayerEligible(watched)) then
+			watched = nil
+		end
+		local root = watched and watched.Character and watched.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local tx, tz = ent.tree.x, ent.tree.z
+			local dx, dz = root.Position.X - tx, root.Position.Z - tz
+			local dist = math.sqrt(dx * dx + dz * dz)
+			if dist > 1 then
+				local ux, uz = dx / dist, dz / dist
+				local vx, vz = -uz, ux
+				if now >= (ent.peekNextAt or 0) then
+					if ent.peekTarget == 0 then
+						ent.peekTarget = math.random() < 0.5 and 1 or -1
+						ent.peekNextAt = now + 1.3 + math.random() * 1.9
+					else
+						ent.peekTarget = 0
+						ent.peekNextAt = now + 1.2 + math.random() * 1.8
+					end
+				end
+				local diff = ent.peekTarget - ent.peek
+				local maxStep = 2.6 * 0.15
+				local moved = false
+				if math.abs(diff) <= maxStep then
+					if ent.peek ~= ent.peekTarget then
+						ent.peek = ent.peekTarget
+						moved = true
+					end
+				else
+					ent.peek += (diff > 0 and maxStep or -maxStep)
+					moved = true
+				end
+				local baseX = tx - ux * (ent.tree.half + 0.7)
+				local baseZ = tz - uz * (ent.tree.half + 0.7)
+				local lateral = ent.peek * (ent.tree.half + 0.75)
+				local rx = baseX + vx * lateral
+				local rz = baseZ + vz * lateral
+				local gy = ent.homeCF.Position.Y
+				local cf = CFrame.lookAt(Vector3.new(rx, gy, rz), Vector3.new(rx + ux, gy, rz + uz))
+				if moved or not ent.lastTreeCF
+					or (ent.lastTreeCF.Position - cf.Position).Magnitude > 0.03
+					or ent.lastTreeCF.LookVector:Dot(cf.LookVector) < 0.9995 then
+					ent.lastTreeCF = cf
+					ent.model:PivotTo(cf)
+					ent.position = Vector3.new(rx, 0, rz)
+				end
+			end
+		end
+	end
+end
+
+State.trySpawnUnknownFor = function(player)
+	local placement = State.pickStalkPlacement(player)
+	if not placement then
+		return false
+	end
+	return State.spawnUnknownEntity(placement, player, "check", os.clock()) ~= nil
+end
+
+-- Eligible spawn check: only at night, never while one is already out, and
+-- only when an eligible player is in town / a house / the forest. 5% chance.
+State.updateUnknownSpawnCheck = function(now)
+	local cfg = State.UNKNOWN
+	local night = State.phase == "night"
+	if night and not State.unknownWasNight then
+		State.unknownNextCheckAt = math.max(State.unknownNextCheckAt, now + 18)
+	end
+	State.unknownWasNight = night
+	if not night or State.unknownEntity then
+		return
+	end
+	if now < State.unknownNextCheckAt then
+		return
+	end
+	local target = State.pickUnknownTarget()
+	if not target then
+		State.unknownNextCheckAt = now + 4
+		return
+	end
+	State.unknownNextCheckAt = now + cfg.checkInterval
+	if math.random() >= cfg.spawnCheck then
+		return
+	end
+	if not State.trySpawnUnknownFor(target) then
+		State.unknownNextCheckAt = now + 7
+	end
+end
+----------------------------------------------------------------
+-- STRANGE FOOTPRINTS: huge charred clawed prints in short trails
+----------------------------------------------------------------
+-- cf sits on the ground with LookVector along the walking direction; side
+-- (-1 / 1) offsets the print left / right of the trail centre line.
+State.makeFootprint = function(parent, cf, side)
+	local base = cf * CFrame.new((side or 1) * 0.74, 0, 0)
+	local function printPart(name, size, offset, color, material, extraRot)
+		return newPart({
+			Name = name,
+			Size = size,
+			CFrame = base * CFrame.new(offset) * (extraRot or CFrame.new()),
+			Color = color,
+			Material = material,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, parent)
+	end
+	local charColor = Color3.fromRGB(13, 12, 15)
+	-- wide scorched smudge underneath, then the giant pad, ember-red heel core
+	-- and three long claw toes pointing forward
+	printPart("PrintScorch", Vector3.new(1.6, 0.02, 2.5), Vector3.new(0, 0.012, -0.1), Color3.fromRGB(28, 23, 25), Enum.Material.Slate)
+	printPart("PrintPad", Vector3.new(1.12, 0.07, 2.0), Vector3.new(0, 0.045, 0), charColor, Enum.Material.Slate)
+	printPart("PrintHeel", Vector3.new(0.44, 0.016, 0.52), Vector3.new(0, 0.088, 0.42), Color3.fromRGB(98, 22, 18), Enum.Material.SmoothPlastic)
+	printPart("PrintClawMid", Vector3.new(0.2, 0.066, 0.82), Vector3.new(0, 0.043, -1.16), charColor, Enum.Material.Slate)
+	printPart("PrintClawL", Vector3.new(0.2, 0.066, 0.74), Vector3.new(-0.36, 0.043, -1.03), charColor, Enum.Material.Slate, CFrame.Angles(0, 0.26, 0))
+	printPart("PrintClawR", Vector3.new(0.2, 0.066, 0.74), Vector3.new(0.36, 0.043, -1.03), charColor, Enum.Material.Slate, CFrame.Angles(0, -0.26, 0))
+end
+
+State.isTrailPointValid = function(x, z)
+	if x < MAP.minX + 9 or x > MAP.maxX - 9 or z < MAP.minZ + 9 or z > MAP.maxZ - 9 then
+		return false
+	end
+	if State.buildingAt(Vector3.new(x, 0, z)) then
+		return false
+	end
+	for _, box in ipairs(State.buildings) do
+		if x > box.minX - 1.6 and x < box.maxX + 1.6 and z > box.minZ - 1.6 and z < box.maxZ + 1.6 then
+			return false
+		end
+	end
+	if x > -197 and x < -135 and z > -235 and z < -191 then
+		return false
+	end
+	return true
+end
+
+-- Plan one trail of 5-9 points: "building" ends outside an abandoned building,
+-- "woods" ends at a tree in / on the edge of the north forest, "sudden" is a
+-- short stretch that simply stops in the open.
+State.planTrail = function(kind)
+	local cfg = State.UNKNOWN
+	local function linePoints(startX, startZ, targetX, targetZ, count, swayAmp, swayCycles, phase)
+		local out = {}
+		local dx, dz = targetX - startX, targetZ - startZ
+		local len = math.sqrt(dx * dx + dz * dz)
+		local px, pz = 0, 0
+		if len > 1 then
+			px, pz = -dz / len, dx / len
+		end
+		for index = 0, count - 1 do
+			local t = index / (count - 1)
+			local sway = math.sin(t * math.pi * swayCycles + phase) * swayAmp * math.sin(math.pi * t)
+			local x = startX + dx * t + px * sway
+			local z = startZ + dz * t + pz * sway
+			if not State.isTrailPointValid(x, z) then
+				return nil
+			end
+			table.insert(out, { x = x, z = z })
+		end
+		return out
+	end
+
+	if kind == "building" then
+		for _ = 1, 14 do
+			local box = State.buildings[math.random(#State.buildings)]
+			local skip = State.hospitalCenter
+				and math.abs(box.cx - State.hospitalCenter.X) < 2
+				and math.abs(box.cz - State.hospitalCenter.Z) < 2
+			if not skip then
+				local halfW = (box.maxX - box.minX) * 0.5 - 1
+				local halfD = (box.maxZ - box.minZ) * 0.5 - 1
+				local side = math.random(4)
+				local tx, tz, nx, nz
+				if side == 1 then
+					tx = box.cx + randRange(-halfW + 3, halfW - 3)
+					tz = box.cz + halfD + 6.5
+					nx, nz = 0, 1
+				elseif side == 2 then
+					tx = box.cx + randRange(-halfW + 3, halfW - 3)
+					tz = box.cz - halfD - 6.5
+					nx, nz = 0, -1
+				elseif side == 3 then
+					tx = box.cx + halfW + 6.5
+					tz = box.cz + randRange(-halfD + 3, halfD - 3)
+					nx, nz = 1, 0
+				else
+					tx = box.cx - halfW - 6.5
+					tz = box.cz + randRange(-halfD + 3, halfD - 3)
+					nx, nz = -1, 0
+				end
+				if State.isTrailPointValid(tx, tz) then
+					local count = math.random(6, 9)
+					local step = cfg.trailStep + math.random() * 0.8
+					local awayAngle = math.atan2(nx, nz) + (math.random() * 2 - 1) * 0.6
+					local startX = tx + math.sin(awayAngle) * (count - 1) * step
+					local startZ = tz + math.cos(awayAngle) * (count - 1) * step
+					local pts = linePoints(startX, startZ, tx, tz, count, randRange(1.4, 2.8), math.random(1, 2), math.random() * 3)
+					if pts then
+						return pts, "building"
+					end
+				end
+			end
+		end
+	elseif kind == "woods" then
+		local forestEdge = {}
+		for _, tree in ipairs(State.forestTrees) do
+			if not tree.removed and tree.z < 248 then
+				table.insert(forestEdge, tree)
+			end
+		end
+		for _ = 1, 16 do
+			local targetX, targetZ
+			if #forestEdge > 0 and math.random() < 0.65 then
+				local tree = forestEdge[math.random(#forestEdge)]
+				targetX = tree.x
+				targetZ = tree.z - tree.half - 3.4
+			elseif #State.treeSpots > 0 then
+				local spot = State.treeSpots[math.random(#State.treeSpots)]
+				targetX = spot.X + randRange(-1.5, 1.5)
+				targetZ = spot.Y + randRange(-1.5, 1.5)
+			else
+				break
+			end
+			if State.isTrailPointValid(targetX, targetZ) then
+				local count = math.random(6, 8)
+				local step = cfg.trailStep + math.random() * 0.8
+				local awayAngle = math.random() * math.pi * 2
+				local startX = targetX + math.sin(awayAngle) * (count - 1) * step
+				local startZ = targetZ + math.cos(awayAngle) * (count - 1) * step
+				local pts = linePoints(startX, startZ, targetX, targetZ, count, randRange(1.4, 2.6), math.random(1, 2), math.random() * 3)
+				if pts then
+					return pts, "woods"
+				end
+			end
+		end
+	else
+		for _ = 1, 16 do
+			local sx = math.random(MAP.minX + 30, MAP.maxX - 30)
+			local sz = math.random(MAP.minZ + 30, MAP.maxZ - 30)
+			if State.isTrailPointValid(sx, sz) then
+				local count = math.random(5, 7)
+				local step = cfg.trailStep + math.random() * 0.6
+				local heading = math.random() * math.pi * 2
+				local pts = {}
+				local x, z = sx, sz
+				for _ = 1, count do
+					if not State.isTrailPointValid(x, z) then
+						break
+					end
+					table.insert(pts, { x = x, z = z })
+					heading += (math.random() - 0.5) * 0.3
+					x += math.sin(heading) * step
+					z += math.cos(heading) * step
+				end
+				if #pts >= 5 then
+					return pts, "sudden"
+				end
+			end
+		end
+	end
+	return nil
+end
+
+State.spawnFootprintTrail = function(now)
+	for _ = 1, 3 do
+		local roll = math.random()
+		local kind = roll < 0.4 and "building" or (roll < 0.72 and "woods" or "sudden")
+		local pts, finalKind = State.planTrail(kind)
+		if not pts and kind ~= "sudden" then
+			pts, finalKind = State.planTrail("sudden")
+		end
+		if pts then
+			local first = pts[1]
+			local tooClose = false
+			for _, other in ipairs(State.trails) do
+				local startPt = other.prints[1]
+				if startPt and (startPt.X - first.x) ^ 2 + (startPt.Z - first.z) ^ 2 < 24 * 24 then
+					tooClose = true
+					break
+				end
+			end
+			if not tooClose then
+				local model = Instance.new("Model")
+				model.Name = "StrangeFootprints"
+				local prints = {}
+				for index, p in ipairs(pts) do
+					local prev = pts[math.max(1, index - 1)]
+					local nxt = pts[math.min(#pts, index + 1)]
+					local dx = nxt.x - prev.x
+					local dz = nxt.z - prev.z
+					local len = math.sqrt(dx * dx + dz * dz)
+					if len < 0.01 then
+						dx, dz, len = 0, 1, 1
+					end
+					local gy = State.mysteryGroundY(p.x, p.z)
+					local cf = CFrame.lookAt(Vector3.new(p.x, gy, p.z), Vector3.new(p.x + dx, gy, p.z + dz))
+					State.makeFootprint(model, cf, (index % 2 == 0) and 1 or -1)
+					table.insert(prints, Vector3.new(p.x, gy, p.z))
+				end
+				model.Parent = workspace
+				table.insert(State.trails, {
+					model = model,
+					prints = prints,
+					kind = finalKind,
+					expireAt = now + State.UNKNOWN.trailLife,
+					followers = {},
+					rolled = {},
+				})
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Called once per (trail, player) when they walk the whole trail in order.
+-- This is the eligible footprint-following event: 2% chance the hidden cave
+-- is now out there somewhere.
+State.onTrailFollowed = function(player, trail)
+	if State.unknownCave then
+		return
+	end
+	if math.random() >= State.UNKNOWN.footprintChance then
+		return
+	end
+	State.trySpawnUnknownCave(player, trail)
+end
+
+State.updateUnknownTrails = function(now)
+	local cfg = State.UNKNOWN
+	for index = #State.trails, 1, -1 do
+		local trail = State.trails[index]
+		if now >= trail.expireAt then
+			if trail.model then
+				trail.model:Destroy()
+			end
+			table.remove(State.trails, index)
+		end
+	end
+	if now >= State.nextTrailAt then
+		State.nextTrailAt = now + cfg.trailIntervalMin + math.random() * (cfg.trailIntervalMax - cfg.trailIntervalMin)
+		if #State.trails < cfg.trailCap then
+			State.spawnFootprintTrail(now)
+		end
+	end
+	local radiusSq = cfg.followRadius * cfg.followRadius
+	for _, trail in ipairs(State.trails) do
+		local prints = trail.prints
+		for _, player in ipairs(Players:GetPlayers()) do
+			local ch = player.Character
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			if hum and hum.Health > 0 and root and not playerInLobby(player) and root.Position.Y > -20 then
+				local state = trail.followers[player]
+				if not state then
+					state = { index = 1, lastAt = 0, lastProgressAt = now }
+					trail.followers[player] = state
+				end
+				-- The update loop itself only runs every 0.15s (never per frame); the
+				-- 0.1s guard simply makes sure each loop tick checks the active trail.
+				if now - state.lastAt >= 0.1 then
+					state.lastAt = now
+					if now - state.lastProgressAt > cfg.followMaxGap then
+						state.index = 1
+						state.lastProgressAt = now
+					end
+					local target = prints[state.index]
+					if target then
+						local dx = root.Position.X - target.X
+						local dz = root.Position.Z - target.Z
+						if dx * dx + dz * dz <= radiusSq then
+							state.index += 1
+							state.lastProgressAt = now
+							if state.index > #prints then
+								state.index = 1
+								if not trail.rolled[player] then
+									trail.rolled[player] = true
+									State.onTrailFollowed(player, trail)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+----------------------------------------------------------------
+-- THE HIDDEN CAVE (only appears after a lucky footprint-following event)
+----------------------------------------------------------------
+State.isCaveGroundOk = function(x, z, margin)
+	if x < MAP.minX + margin or x > MAP.maxX - margin or z < MAP.minZ + margin or z > MAP.maxZ - margin then
+		return false
+	end
+	if x > -72 and x < 72 and z > -118 and z < -22 then
+		return false
+	end
+	if z > 22 and z < 58 then
+		return false
+	end
+	if z > 122 and z < 158 then
+		return false
+	end
+	if math.abs(x) < 18 and z > -36 and z < 196 then
+		return false
+	end
+	if x > -200 and x < -132 and z > -238 and z < -188 then
+		return false
+	end
+	if z > 102 and z < 118 and math.abs(x) > 10 then
+		return false
+	end
+	if x > 146 and x < 194 and z > 2 and z < 36 then
+		return false
+	end
+	if x > -180 and x < -118 and z > 88 and z < 122 then
+		return false
+	end
+	for _, box in ipairs(State.buildings) do
+		if x > box.minX - margin and x < box.maxX + margin and z > box.minZ - margin and z < box.maxZ + margin then
+			return false
+		end
+	end
+	return true
+end
+
+State.findCavePlacement = function(trail)
+	local function valid(cx, cz, dx, dz)
+		local rx, rz = -dz, dx
+		local samples = {
+			{ 0, 0 }, { 5, 0 }, { 10, 0 }, { 15, 0 }, { 20, 0 },
+			{ 10, 9 }, { 10, -9 }, { 18, 8 }, { 18, -8 },
+			{ 3, 7.5 }, { 3, -7.5 }, { 0, 10.5 }, { 0, -10.5 },
+		}
+		for _, s in ipairs(samples) do
+			local x = cx - dx * s[1] + rx * s[2]
+			local z = cz - dz * s[1] + rz * s[2]
+			if not State.isCaveGroundOk(x, z, 9) then
+				return false
+			end
+		end
+		local wx = cx + dx * 25 + rx * 6.5
+		local wz = cz + dz * 25 + rz * 6.5
+		if not State.isCaveGroundOk(wx, wz, 8) then
+			return false
+		end
+		-- keep the cave and its watcher off the forest dirt trail
+		if cz > 192 and math.abs(cx - State.forestPathX(cz)) < 12 then
+			return false
+		end
+		if wz > 192 and wz < 366 and math.abs(wx - State.forestPathX(wz)) < 6 then
+			return false
+		end
+		for _, tree in ipairs(State.forestTrees) do
+			if not tree.removed then
+				local dxw = tree.x - wx
+				local dzw = tree.z - wz
+				if dxw * dxw + dzw * dzw < 30 then
+					return false
+				end
+			end
+		end
+		for _, pl in ipairs(Players:GetPlayers()) do
+			local ch = pl.Character
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			if root then
+				local dxp = root.Position.X - cx
+				local dzp = root.Position.Z - cz
+				if dxp * dxp + dzp * dzp < 45 * 45 then
+					return false
+				end
+				local dxw = root.Position.X - wx
+				local dzw = root.Position.Z - wz
+				if dxw * dxw + dzw * dzw < 26 * 26 then
+					return false
+				end
+			end
+		end
+		return true
+	end
+
+	-- 1) Prefer somewhere ahead of where the followed trail ended (the mouth
+	-- faces back toward the trail, so walking on brings you toward it).
+	if trail and trail.prints and #trail.prints >= 2 then
+		local endPoint = trail.prints[#trail.prints]
+		local prev = trail.prints[#trail.prints - 1]
+		local fdx, fdz = endPoint.X - prev.X, endPoint.Z - prev.Z
+		local flen = math.sqrt(fdx * fdx + fdz * fdz)
+		if flen > 0.1 then
+			fdx, fdz = fdx / flen, fdz / flen
+			for _ = 1, 30 do
+				local turn = (math.random() * 2 - 1) * 0.9
+				local cs, sn = math.cos(turn), math.sin(turn)
+				local tx = fdx * cs - fdz * sn
+				local tz = fdx * sn + fdz * cs
+				local dist = 36 + math.random() * 72
+				local cx = endPoint.X + tx * dist
+				local cz = endPoint.Z + tz * dist
+				if valid(cx, cz, -tx, -tz) then
+					return { cx = cx, cz = cz, dx = -tx, dz = -tz }
+				end
+			end
+		end
+	end
+
+	-- 2) Any hidden zone: the north forest (most likely) or the quiet north-west
+	-- / north-east woods behind the town.
+	local zones = {
+		{ minX = -214, maxX = 214, minZ = 220, maxZ = 344, forest = true },
+		{ minX = -228, maxX = -84, minZ = -148, maxZ = -68 },
+		{ minX = 78, maxX = 228, minZ = -148, maxZ = -46 },
+	}
+	for _ = 1, 90 do
+		local zone = zones[math.random(3)]
+		if math.random() < 0.6 then
+			zone = zones[1]
+		end
+		local cx = randRange(zone.minX, zone.maxX)
+		local cz = randRange(zone.minZ, zone.maxZ)
+		local skip = zone.forest and math.abs(cx - State.forestPathX(cz)) < 14
+		if not skip then
+			local a
+			if zone.forest then
+				a = (math.random() * 2 - 1) * 0.7
+			else
+				a = math.atan2(zone.minX > 0 and -0.6 or 0.6, 0.8) + (math.random() * 2 - 1) * 0.5
+			end
+			local dx, dz = math.sin(a), math.cos(a)
+			if valid(cx, cz, dx, dz) then
+				return { cx = cx, cz = cz, dx = dx, dz = dz }
+			end
+		end
+	end
+	return nil
+end
+
+-- Builds the cave at (cx, cz) with its mouth facing (dx, dz). Local space:
+-- +Z = deeper inside, -Z = outward, +X = right when looking out of the mouth.
+State.buildUnknownCave = function(cx, cz, dx, dz)
+	local rx, rz = -dz, dx
+	local baseCF = CFrame.lookAt(Vector3.new(cx, 0, cz), Vector3.new(cx + dx, 0, cz + dz))
+	local _, baseYaw = baseCF:ToOrientation()
+	local wx = cx + dx * 25 + rx * 6.5
+	local wz = cz + dz * 25 + rz * 6.5
+
+	-- Clear the forest trees where the rock shell, exit corridor and watching
+	-- spot go; the cave brings its own trees for the spot outside the mouth.
+	for _, tree in ipairs(State.forestTrees) do
+		if not tree.removed and tree.model then
+			local tx = tree.x - cx
+			local tz = tree.z - cz
+			local inward = -(tx * dx + tz * dz)
+			local lateral = -tx * dz + tz * dx
+			local wdx = tree.x - wx
+			local wdz = tree.z - wz
+			local clear = (inward > -3.5 and inward < 24.5 and math.abs(lateral) < 13)
+				or (inward > -15 and inward < 1 and math.abs(lateral) < 6.5)
+				or (wdx * wdx + wdz * wdz < 36)
+			if clear then
+				tree.removed = true
+				tree.model:Destroy()
+			end
+		end
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "HiddenCave"
+	local rockColors = {
+		Color3.fromRGB(46, 48, 54),
+		Color3.fromRGB(56, 58, 64),
+		Color3.fromRGB(40, 42, 47),
+		Color3.fromRGB(64, 64, 68),
+		Color3.fromRGB(50, 52, 56),
+	}
+	local function rnd(a, b)
+		return a + math.random() * (b - a)
+	end
+	local function rock(lx, ly, lz, sx, sy, sz, colorIndex, rxTilt, ryYaw, rzTilt)
+		return newPart({
+			Name = "CaveRock",
+			Size = Vector3.new(sx, sy, sz),
+			CFrame = baseCF * CFrame.new(lx, ly, lz) * CFrame.Angles(rxTilt or 0, ryYaw or 0, rzTilt or 0),
+			Color = rockColors[((colorIndex or 1) - 1) % #rockColors + 1],
+			Material = Enum.Material.Slate,
+			CanCollide = true,
+			CanQuery = true,
+		}, model)
+	end
+
+	-- Dark dirt floor (prints and notes sit on top of it at y ~0.08)
+	local floorPart = newPart({
+		Name = "CaveFloor",
+		Size = Vector3.new(17.6, 0.1, 23.4),
+		CFrame = baseCF * CFrame.new(0, 0.03, 10.1),
+		Color = Color3.fromRGB(30, 27, 25),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+		CanQuery = true,
+	}, model)
+
+	-- Tunnel walls (keep tilts small so the walls stay where the layout says)
+	for _, side in ipairs({ -1, 1 }) do
+		rock(side * 4.3, 3.9, 4.3, 2.0, 8.6, 9.8, 1 + (side > 0 and 1 or 0), rnd(-0.02, 0.02), rnd(-0.03, 0.03), rnd(-0.02, 0.02))
+		rock(side * 5.2, 2.4, -0.6, 3.4, 5.4, 3.0, 2, 0.06, side * 0.18, side * -0.05)
+	end
+	-- Chamber side walls (inner faces at about lx +-7.25)
+	for _, side in ipairs({ -1, 1 }) do
+		for index, lz in ipairs({ 11.4, 15.0, 18.6 }) do
+			rock(side * 8.4, 5.2, lz, 2.3, 11.6, 5.3, 1 + index + (side > 0 and 1 or 0), rnd(-0.015, 0.015), rnd(-0.03, 0.03), rnd(-0.02, 0.02))
+		end
+	end
+	-- Back wall
+	rock(0, 5.6, 21.6, 19.0, 12.2, 2.8, 3, 0.015, 0.01, 0)
+	rock(-6.6, 5.2, 21.1, 5.6, 11.2, 2.6, 2, 0.02, 0.22, 0.03)
+	rock(6.6, 5.2, 21.1, 5.6, 11.2, 2.6, 4, -0.02, -0.22, -0.03)
+	-- Front wall beside the tunnel mouth
+	for _, side in ipairs({ -1, 1 }) do
+		rock(side * 6.35, 5.4, 1.2, 6.2, 10.8, 2.6, 1, 0, rnd(-0.04, 0.04), side * 0.03)
+	end
+	rock(0, 10.3, 1.1, 15.6, 6.4, 2.8, 3, 0.03, 0.02, 0) -- lintel over the mouth
+	-- Tunnel roof + chamber roof slabs
+	rock(0, 8.5, 4.8, 11.5, 2.5, 11.6, 2, 0.04, 0.03, 0.02)
+	for _, lx in ipairs({ -4.3, 4.3 }) do
+		for _, lz in ipairs({ 10.4, 14.6, 18.8 }) do
+			rock(lx, 11.3, lz, 9.2, 2.8, 5.0, 2 + (math.random() < 0.5 and 1 or 0), rnd(-0.04, 0.04), rnd(-0.08, 0.08), rnd(-0.03, 0.03))
+		end
+	end
+	-- Mound: big tilted boulders piled on top of the roof slabs (kept high and
+	-- shallow so none of them can dip through the ceiling into the chamber)
+	for index = 1, 9 do
+		rock(rnd(-9, 9), 15.8 + rnd(0.2, 2.0), rnd(2, 21), rnd(6.2, 10), rnd(3.6, 5.2), rnd(5.5, 8.5), index, rnd(-0.2, 0.2), rnd(-0.6, 0.6), rnd(-0.16, 0.16))
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for _, lz in ipairs({ 6.5, 13, 19.5 }) do
+			rock(side * rnd(10.8, 11.8), rnd(2.6, 4.2), lz + rnd(-1, 1), rnd(5.5, 7.5), rnd(5.5, 7.5), rnd(5.5, 7.5), 4, rnd(-0.4, 0.4), rnd(0, 1.5), rnd(-0.4, 0.4))
+		end
+	end
+	rock(-7.8, 1.8, -1.4, 4.6, 4.4, 4.2, 3, 0.12, 0.5, -0.1)
+	rock(8.0, 1.5, -1.8, 4.2, 3.8, 4.0, 2, -0.1, -0.4, 0.14)
+
+	-- Strange markings (dull red glowing glyphs + pale chalk tallies)
+	local redMark = Color3.fromRGB(150, 30, 24)
+	local paleMark = Color3.fromRGB(176, 164, 144)
+	local function mark(lx, ly, lz, sx, sy, sz, color, rxTilt, ryYaw, rzTilt)
+		return newPart({
+			Name = "CaveMarking",
+			Size = Vector3.new(sx, sy, sz),
+			CFrame = baseCF * CFrame.new(lx, ly, lz) * CFrame.Angles(rxTilt or 0, ryYaw or 0, rzTilt or 0),
+			Color = color,
+			Material = color == paleMark and Enum.Material.SmoothPlastic or Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, model)
+	end
+	-- Back wall: a huge eye-like glyph
+	mark(0, 6.95, 20.0, 1.7, 0.16, 0.06, redMark, 0, 0, 0)
+	mark(-1.5, 6.62, 20.0, 2.0, 0.15, 0.06, redMark, 0, 0, 0.36)
+	mark(1.5, 6.62, 20.0, 2.0, 0.15, 0.06, redMark, 0, 0, -0.36)
+	mark(0, 4.6, 20.0, 1.7, 0.16, 0.06, redMark, 0, 0, 0)
+	mark(-1.5, 4.93, 20.0, 2.0, 0.15, 0.06, redMark, 0, 0, -0.36)
+	mark(1.5, 4.93, 20.0, 2.0, 0.15, 0.06, redMark, 0, 0, 0.36)
+	mark(0, 5.78, 20.0, 0.22, 2.5, 0.07, redMark, 0, 0, 0)
+	for ray = 0, 6 do
+		local ang = ray / 7 * math.pi * 2 + 0.35
+		mark(math.cos(ang) * 2.55, 5.78 + math.sin(ang) * 2.1, 20.0, 0.12, 0.95, 0.05, redMark, 0, 0, ang - math.pi / 2)
+	end
+	-- Left wall: tallies scratched into the rock (nine, then seven)
+	for i = 0, 8 do
+		mark(-7.08, 4.9, 14.2 + i * 0.42, 0.05, 1.35, 0.15, paleMark, 0, 0, 0)
+	end
+	mark(-7.06, 4.9, 15.88, 0.05, 0.15, 4.3, paleMark, 0.6, 0, 0)
+	for i = 0, 6 do
+		mark(-7.08, 2.8, 14.4 + i * 0.42, 0.05, 1.25, 0.15, paleMark, 0, 0, 0)
+	end
+	mark(-7.06, 2.8, 15.66, 0.05, 0.15, 3.6, paleMark, 0.55, 0, 0)
+	-- Right wall: a spiral wheel of red ticks
+	for i = 0, 9 do
+		local ang = i / 10 * math.pi * 2
+		mark(7.08, 5.5 + math.sin(ang) * 1.7, 15.5 + math.cos(ang) * 1.7, 0.05, 0.16, 0.62, redMark, -ang, 0, 0)
+	end
+	for i = 0, 5 do
+		local ang = i / 6 * math.pi * 2 + 0.5
+		mark(7.08, 5.5 + math.sin(ang) * 0.85, 15.5 + math.cos(ang) * 0.85, 0.05, 0.14, 0.5, redMark, -ang + 0.5, 0, 0)
+	end
+	mark(7.08, 5.5, 15.5, 0.06, 0.34, 0.34, redMark, 0, 0, 0)
+	-- Tunnel walls: three long claw scratches on each side
+	for _, side in ipairs({ -1, 1 }) do
+		for i = 0, 2 do
+			mark(side * 3.2, 3.9, 3.1 + i * 0.55, 0.05, 0.12, 1.3, paleMark, 0.55, 0, 0)
+		end
+	end
+	-- One very faint red glow by the eye glyph (never leaves the chamber)
+	local glowPart = newPart({
+		Name = "CaveGlyphGlow",
+		Size = Vector3.new(0.3, 0.3, 0.3),
+		CFrame = baseCF * CFrame.new(0, 5.6, 18.4),
+		Color = redMark,
+		Material = Enum.Material.Neon,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, model)
+	local glyphLight = Instance.new("PointLight")
+	glyphLight.Color = Color3.fromRGB(190, 46, 32)
+	glyphLight.Brightness = 0.6
+	glyphLight.Range = 11
+	glyphLight.Parent = glowPart
+
+	-- Strange footprints leading in from the tunnel into the chamber
+	for index, p in ipairs({ { 2.4 }, { 5.2 }, { 8.2 }, { 11.2 }, { 14.0 }, { 16.6 } }) do
+		local cf = baseCF * CFrame.new(0, 0.08, p[1]) * CFrame.Angles(0, math.pi, 0)
+		State.makeFootprint(model, cf, (index % 2 == 0) and 1 or -1)
+	end
+
+	-- Additional notes inside the chamber
+	local noteSpots = {
+		{ "note_cave_1", -4.7, 12.2, 0.6 },
+		{ "note_cave_2", 4.5, 15.7, -0.5 },
+		{ "note_cave_3", -3.1, 18.3, 0.25 },
+		{ "note_cave_4", 5.3, 10.6, 1.1 },
+	}
+	for _, spot in ipairs(noteSpots) do
+		local world = baseCF * Vector3.new(spot[2], 0.108, spot[3])
+		State.addNote(spot[1], world.X, world.Y, world.Z, baseYaw + spot[4] + math.pi, model)
+	end
+
+	-- Trees outside the cave, including a pair flanking the watching spot
+	local treeSpots = {
+		{ -9.8, 2.5 }, { 9.6, 3.5 }, { -7.8, 10 }, { 9.2, 11 }, { -10.5, 17 },
+		{ 3.3, 24.6 }, { 9.9, 25.4 }, { 6.6, 29.8 }, { -5.5, 26 }, { 12.8, 19 },
+		{ 12.4, 7.5 }, { -13.5, 12 },
+	}
+	for _, spot in ipairs(treeSpots) do
+		local world = baseCF * Vector3.new(spot[1], 0, -spot[2])
+		if world.X > MAP.minX + 8 and world.X < MAP.maxX - 8 and world.Z > MAP.minZ + 8 and world.Z < MAP.maxZ - 8 then
+			State.makeForestTree(world.X, world.Z)
+		end
+	end
+
+	model:SetAttribute("UnknownCave", true)
+	model:SetAttribute("CaveX", cx)
+	model:SetAttribute("CaveZ", cz)
+	model:SetAttribute("CaveDirX", dx)
+	model:SetAttribute("CaveDirZ", dz)
+	model:SetAttribute("CaveDepth", 21)
+	model:SetAttribute("CaveHalfWidth", 8.3)
+	model.PrimaryPart = floorPart
+	model.Parent = workspace
+
+	State.unknownCave = {
+		model = model,
+		cx = cx, cz = cz, dx = dx, dz = dz, rx = rx, rz = rz,
+		watchX = wx, watchZ = wz,
+		wasInside = {},
+		lastEncounterAt = {},
+		builtAt = os.clock(),
+	}
+	return State.unknownCave
+end
+
+State.caveContains = function(cave, position)
+	if position.Y < -1 or position.Y > 11.5 then
+		return false
+	end
+	local px = position.X - cave.cx
+	local pz = position.Z - cave.cz
+	local inward = -(px * cave.dx + pz * cave.dz)
+	if inward < -0.6 or inward > 20.8 then
+		return false
+	end
+	local lateral = -px * cave.dz + pz * cave.dx
+	return math.abs(lateral) < 8.3
+end
+
+State.trySpawnUnknownCave = function(player, trail)
+	if State.unknownCave then
+		return false -- only one hidden cave per server
+	end
+	local placement = State.findCavePlacement(trail)
+	if not placement then
+		return false
+	end
+	State.buildUnknownCave(placement.cx, placement.cz, placement.dx, placement.dz)
+	return true
+end
+
+-- Watching the cave exit: once a player who was inside steps back out, the
+-- figure is suddenly standing between the trees outside (no message, no sound).
+State.updateUnknownCave = function(now)
+	local cave = State.unknownCave
+	if not cave then
+		return
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local ch = player.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if hum and hum.Health > 0 and root and not playerInLobby(player) then
+			local pos = root.Position
+			if State.caveContains(cave, pos) then
+				cave.wasInside[player] = true
+			elseif cave.wasInside[player] then
+				cave.wasInside[player] = nil
+				local px = pos.X - cave.cx
+				local pz = pos.Z - cave.cz
+				local outward = px * cave.dx + pz * cave.dz
+				local lateral = -px * cave.dz + pz * cave.dx
+				if outward > -5 and outward < 26 and math.abs(lateral) < 24 then
+					if now - (cave.lastEncounterAt[player] or -1000) > 30 then
+						-- The cave moment takes priority over a distant night stalker.
+						local existing = State.unknownEntity
+						local canPlace = not existing
+						if existing and existing.source == "check" then
+							local ex = existing.position.X - cave.watchX
+							local ez = existing.position.Z - cave.watchZ
+							if ex * ex + ez * ez > 50 * 50 then
+								State.vanishUnknown("cave-priority")
+								canPlace = true
+							end
+						end
+						if canPlace then
+							cave.lastEncounterAt[player] = now
+							local baseCF = CFrame.lookAt(
+								Vector3.new(cave.watchX, 0, cave.watchZ),
+								Vector3.new(pos.X, 0, pos.Z)
+							)
+							State.spawnUnknownEntity({ mode = "cave", pose = "stand", baseCF = baseCF }, player, "cave", now)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Client -> server: "look" (camera is directly on the figure with clear line of
+-- sight) and "closeNote" (put the paper away).
+task.spawn(function(unknownEvent)
+	unknownEvent.Name = "UnknownAction"
+	unknownEvent.Parent = ReplicatedStorage
+	unknownEvent.OnServerEvent:Connect(function(player, action, arg)
+		local now = os.clock()
+		if now - (State.unknownActionAt[player] or 0) < 0.04 then
+			return
+		end
+		State.unknownActionAt[player] = now
+		if action == "look" then
+			State.onUnknownLook(player, arg)
+		elseif action == "closeNote" then
+			State.closeNote(player)
+		end
+	end)
+end, Instance.new("RemoteEvent"))
+
+-- One lightweight loop (every 0.15s) drives the whole mystery system:
+-- entity expiry / smile / tree peeking / teleporting, footprint trail timers
+-- and follow checks, cave exit watchers and the nightly 5% spawn check.
+task.spawn(function()
+	task.wait(9)
+	while true do
+		task.wait(0.15)
+		local now = os.clock()
+		State.updateUnknownEntity(now)
+		State.updateUnknownTrails(now)
+		State.updateUnknownCave(now)
+		State.updateUnknownSpawnCheck(now)
+	end
+end)
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -13924,6 +16021,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.modBag[player] = nil
 	State.weaponMods[player] = nil
 	State.modCooldown[player] = nil
+	State.notesFound[player] = nil
+	State.unknownActionAt[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
@@ -15295,6 +17394,192 @@ local function refreshCrosshair()
 	crosshair.BackgroundTransparency = scopeGui.Enabled and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
+
+----------------------------------------------------------------
+-- UNKNOWN mystery client: closing notes, "is the player looking straight at
+-- it?" detection, cave darkness / cold mood grade and quiet ambient wind.
+----------------------------------------------------------------
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local unknownAction = ReplicatedStorage:WaitForChild("UnknownAction")
+
+-- Close the scrap-of-paper overlay by clicking it.
+local noteOverlay = hud:WaitForChild("NoteOverlay")
+noteOverlay.Activated:Connect(function()
+	unknownAction:FireServer("closeNote")
+end)
+
+-- Track the figure and the hidden cave as the server creates them.
+local unknownEntity = nil
+local unknownCaveModel = nil
+local function trackMysteryChild(child)
+	if child:IsA("Model") then
+		if child:GetAttribute("UnknownEntity") == true then
+			unknownEntity = child
+		elseif child:GetAttribute("UnknownCave") == true then
+			unknownCaveModel = child
+		end
+	end
+end
+for _, child in ipairs(workspace:GetChildren()) do
+	trackMysteryChild(child)
+end
+workspace.ChildAdded:Connect(trackMysteryChild)
+workspace.ChildRemoved:Connect(function(child)
+	if child == unknownEntity then
+		unknownEntity = nil
+	end
+	if child == unknownCaveModel then
+		unknownCaveModel = nil
+	end
+end)
+
+-- Quiet looping wind (public domain Roblox audio, played locally only).
+local windSound = Instance.new("Sound")
+windSound.Name = "UnknownAmbientWind"
+windSound.SoundId = "rbxassetid://687874741"
+windSound.Looped = true
+windSound.Volume = 0.22
+windSound.PlaybackSpeed = 0.9
+windSound.Parent = SoundService
+windSound:Play()
+
+-- Local colour grade: dark and desaturated inside the cave, a little colder
+-- whenever the figure is nearby. Never touches the replicated day/night sky.
+local moodEffect = Instance.new("ColorCorrectionEffect")
+moodEffect.Name = "UnknownMood"
+moodEffect.Enabled = false
+moodEffect.Parent = Lighting
+local mood = { brightness = 0, contrast = 0, saturation = 0, r = 1, g = 1, b = 1 }
+
+local function insideHiddenCave(pos)
+	if not unknownCaveModel or not unknownCaveModel.Parent then
+		return false
+	end
+	local cx = unknownCaveModel:GetAttribute("CaveX") or 0
+	local cz = unknownCaveModel:GetAttribute("CaveZ") or 0
+	local dx = unknownCaveModel:GetAttribute("CaveDirX") or 0
+	local dz = unknownCaveModel:GetAttribute("CaveDirZ") or -1
+	local depth = unknownCaveModel:GetAttribute("CaveDepth") or 21
+	local halfW = unknownCaveModel:GetAttribute("CaveHalfWidth") or 8.3
+	local px, pz = pos.X - cx, pos.Z - cz
+	local inward = -(px * dx + pz * dz)
+	if inward < -0.6 or inward > depth then
+		return false
+	end
+	if pos.Y < -1 or pos.Y > 11.5 then
+		return false
+	end
+	local lateral = -px * dz + pz * dx
+	return math.abs(lateral) < halfW
+end
+
+-- "Directly looking at it": the camera centre sits on the figure's head (a
+-- ~5.4 degree cone) at a sane distance with nothing solid in between. While
+-- it hides behind a tree trunk the trunk blocks this ray, so it can't be
+-- blinked away until it actually peeks out.
+local unknownReportedId = -1
+local unknownLastReport = 0
+local function checkUnknownLook(camera)
+	if not unknownEntity or not unknownEntity.Parent then
+		return
+	end
+	local id = unknownEntity:GetAttribute("UnknownId")
+	if type(id) ~= "number" then
+		return
+	end
+	local now = os.clock()
+	-- Report straight away the first time, then re-confirm every 0.3s while the
+	-- camera stays on it (so a look reported during the server's brief
+	-- spawn grace is sent again and never lost).
+	if id == unknownReportedId and now - unknownLastReport < 0.3 then
+		return
+	end
+	local character = player.Character
+	local focus = unknownEntity:FindFirstChild("Head") or unknownEntity.PrimaryPart
+	if not character or not focus then
+		return
+	end
+	local camPos = camera.CFrame.Position
+	local toTarget = focus.Position - camPos
+	local dist = toTarget.Magnitude
+	if dist < 1.5 or dist > 165 then
+		return
+	end
+	local dir = toTarget / dist
+	if camera.CFrame.LookVector:Dot(dir) < 0.9955 then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, unknownEntity }
+	local hit = workspace:Raycast(camPos, dir * (dist - 2), params)
+	if hit then
+		return
+	end
+	unknownReportedId = id
+	unknownLastReport = now
+	unknownAction:FireServer("look", id)
+end
+
+local moodClock = 0
+RunService.RenderStepped:Connect(function(delta)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	checkUnknownLook(camera)
+
+	moodClock += delta
+	if moodClock < 0.08 then
+		return
+	end
+	local step = moodClock
+	moodClock = 0
+	local camPos = camera.CFrame.Position
+	local inCave = insideHiddenCave(camPos)
+	local nearEntity = false
+	if unknownEntity and unknownEntity.Parent then
+		local focus = unknownEntity:FindFirstChild("Head") or unknownEntity.PrimaryPart
+		if focus and (focus.Position - camPos).Magnitude < 95 then
+			nearEntity = true
+		end
+	end
+	local tB, tC, tS, tR, tG, tBl = 0, 0, 0, 1, 1, 1
+	if inCave then
+		-- thick darkness inside the cave: dim, cold and nearly colourless
+		tB, tC, tS, tR, tG, tBl = -0.2, 0.14, -0.5, 0.76, 0.8, 0.98
+	end
+	if nearEntity then
+		tB -= 0.035
+		tS -= 0.2
+		tR -= 0.08
+		tG -= 0.055
+	end
+	tR = math.clamp(tR, 0, 1)
+	tG = math.clamp(tG, 0, 1)
+	tBl = math.clamp(tBl, 0, 1)
+	local alpha = math.min(1, step * 2.4)
+	mood.brightness += (tB - mood.brightness) * alpha
+	mood.contrast += (tC - mood.contrast) * alpha
+	mood.saturation += (tS - mood.saturation) * alpha
+	mood.r += (tR - mood.r) * alpha
+	mood.g += (tG - mood.g) * alpha
+	mood.b += (tBl - mood.b) * alpha
+	local active = math.abs(mood.brightness) > 0.004 or math.abs(mood.saturation) > 0.004
+		or math.abs(mood.contrast) > 0.004 or math.abs(mood.r - 1) > 0.004
+		or math.abs(mood.g - 1) > 0.004 or math.abs(mood.b - 1) > 0.004
+	if active or moodEffect.Enabled then
+		moodEffect.Enabled = active
+		moodEffect.Brightness = mood.brightness
+		moodEffect.Contrast = mood.contrast
+		moodEffect.Saturation = mood.saturation
+		moodEffect.TintColor = Color3.new(mood.r, mood.g, mood.b)
+	end
+	-- wind is a bit muffled and quieter inside the cave
+	local targetWind = inCave and 0.11 or 0.22
+	windSound.Volume += (targetWind - windSound.Volume) * math.min(1, step * 2.2)
+end)
 ]]></ProtectedString>
 			</Properties>
 		</Item>

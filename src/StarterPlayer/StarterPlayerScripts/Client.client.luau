@@ -650,3 +650,189 @@ local function refreshCrosshair()
 	crosshair.BackgroundTransparency = scopeGui.Enabled and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
+
+----------------------------------------------------------------
+-- UNKNOWN mystery client: closing notes, "is the player looking straight at
+-- it?" detection, cave darkness / cold mood grade and quiet ambient wind.
+----------------------------------------------------------------
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local unknownAction = ReplicatedStorage:WaitForChild("UnknownAction")
+
+-- Close the scrap-of-paper overlay by clicking it.
+local noteOverlay = hud:WaitForChild("NoteOverlay")
+noteOverlay.Activated:Connect(function()
+	unknownAction:FireServer("closeNote")
+end)
+
+-- Track the figure and the hidden cave as the server creates them.
+local unknownEntity = nil
+local unknownCaveModel = nil
+local function trackMysteryChild(child)
+	if child:IsA("Model") then
+		if child:GetAttribute("UnknownEntity") == true then
+			unknownEntity = child
+		elseif child:GetAttribute("UnknownCave") == true then
+			unknownCaveModel = child
+		end
+	end
+end
+for _, child in ipairs(workspace:GetChildren()) do
+	trackMysteryChild(child)
+end
+workspace.ChildAdded:Connect(trackMysteryChild)
+workspace.ChildRemoved:Connect(function(child)
+	if child == unknownEntity then
+		unknownEntity = nil
+	end
+	if child == unknownCaveModel then
+		unknownCaveModel = nil
+	end
+end)
+
+-- Quiet looping wind (public domain Roblox audio, played locally only).
+local windSound = Instance.new("Sound")
+windSound.Name = "UnknownAmbientWind"
+windSound.SoundId = "rbxassetid://687874741"
+windSound.Looped = true
+windSound.Volume = 0.22
+windSound.PlaybackSpeed = 0.9
+windSound.Parent = SoundService
+windSound:Play()
+
+-- Local colour grade: dark and desaturated inside the cave, a little colder
+-- whenever the figure is nearby. Never touches the replicated day/night sky.
+local moodEffect = Instance.new("ColorCorrectionEffect")
+moodEffect.Name = "UnknownMood"
+moodEffect.Enabled = false
+moodEffect.Parent = Lighting
+local mood = { brightness = 0, contrast = 0, saturation = 0, r = 1, g = 1, b = 1 }
+
+local function insideHiddenCave(pos)
+	if not unknownCaveModel or not unknownCaveModel.Parent then
+		return false
+	end
+	local cx = unknownCaveModel:GetAttribute("CaveX") or 0
+	local cz = unknownCaveModel:GetAttribute("CaveZ") or 0
+	local dx = unknownCaveModel:GetAttribute("CaveDirX") or 0
+	local dz = unknownCaveModel:GetAttribute("CaveDirZ") or -1
+	local depth = unknownCaveModel:GetAttribute("CaveDepth") or 21
+	local halfW = unknownCaveModel:GetAttribute("CaveHalfWidth") or 8.3
+	local px, pz = pos.X - cx, pos.Z - cz
+	local inward = -(px * dx + pz * dz)
+	if inward < -0.6 or inward > depth then
+		return false
+	end
+	if pos.Y < -1 or pos.Y > 11.5 then
+		return false
+	end
+	local lateral = -px * dz + pz * dx
+	return math.abs(lateral) < halfW
+end
+
+-- "Directly looking at it": the camera centre sits on the figure's head (a
+-- ~5.4 degree cone) at a sane distance with nothing solid in between. While
+-- it hides behind a tree trunk the trunk blocks this ray, so it can't be
+-- blinked away until it actually peeks out.
+local unknownReportedId = -1
+local unknownLastReport = 0
+local function checkUnknownLook(camera)
+	if not unknownEntity or not unknownEntity.Parent then
+		return
+	end
+	local id = unknownEntity:GetAttribute("UnknownId")
+	if type(id) ~= "number" then
+		return
+	end
+	local now = os.clock()
+	-- Report straight away the first time, then re-confirm every 0.3s while the
+	-- camera stays on it (so a look reported during the server's brief
+	-- spawn grace is sent again and never lost).
+	if id == unknownReportedId and now - unknownLastReport < 0.3 then
+		return
+	end
+	local character = player.Character
+	local focus = unknownEntity:FindFirstChild("Head") or unknownEntity.PrimaryPart
+	if not character or not focus then
+		return
+	end
+	local camPos = camera.CFrame.Position
+	local toTarget = focus.Position - camPos
+	local dist = toTarget.Magnitude
+	if dist < 1.5 or dist > 165 then
+		return
+	end
+	local dir = toTarget / dist
+	if camera.CFrame.LookVector:Dot(dir) < 0.9955 then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, unknownEntity }
+	local hit = workspace:Raycast(camPos, dir * (dist - 2), params)
+	if hit then
+		return
+	end
+	unknownReportedId = id
+	unknownLastReport = now
+	unknownAction:FireServer("look", id)
+end
+
+local moodClock = 0
+RunService.RenderStepped:Connect(function(delta)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	checkUnknownLook(camera)
+
+	moodClock += delta
+	if moodClock < 0.08 then
+		return
+	end
+	local step = moodClock
+	moodClock = 0
+	local camPos = camera.CFrame.Position
+	local inCave = insideHiddenCave(camPos)
+	local nearEntity = false
+	if unknownEntity and unknownEntity.Parent then
+		local focus = unknownEntity:FindFirstChild("Head") or unknownEntity.PrimaryPart
+		if focus and (focus.Position - camPos).Magnitude < 95 then
+			nearEntity = true
+		end
+	end
+	local tB, tC, tS, tR, tG, tBl = 0, 0, 0, 1, 1, 1
+	if inCave then
+		-- thick darkness inside the cave: dim, cold and nearly colourless
+		tB, tC, tS, tR, tG, tBl = -0.2, 0.14, -0.5, 0.76, 0.8, 0.98
+	end
+	if nearEntity then
+		tB -= 0.035
+		tS -= 0.2
+		tR -= 0.08
+		tG -= 0.055
+	end
+	tR = math.clamp(tR, 0, 1)
+	tG = math.clamp(tG, 0, 1)
+	tBl = math.clamp(tBl, 0, 1)
+	local alpha = math.min(1, step * 2.4)
+	mood.brightness += (tB - mood.brightness) * alpha
+	mood.contrast += (tC - mood.contrast) * alpha
+	mood.saturation += (tS - mood.saturation) * alpha
+	mood.r += (tR - mood.r) * alpha
+	mood.g += (tG - mood.g) * alpha
+	mood.b += (tBl - mood.b) * alpha
+	local active = math.abs(mood.brightness) > 0.004 or math.abs(mood.saturation) > 0.004
+		or math.abs(mood.contrast) > 0.004 or math.abs(mood.r - 1) > 0.004
+		or math.abs(mood.g - 1) > 0.004 or math.abs(mood.b - 1) > 0.004
+	if active or moodEffect.Enabled then
+		moodEffect.Enabled = active
+		moodEffect.Brightness = mood.brightness
+		moodEffect.Contrast = mood.contrast
+		moodEffect.Saturation = mood.saturation
+		moodEffect.TintColor = Color3.new(mood.r, mood.g, mood.b)
+	end
+	-- wind is a bit muffled and quieter inside the cave
+	local targetWind = inCave and 0.11 or 0.22
+	windSound.Volume += (targetWind - windSound.Volume) * math.min(1, step * 2.2)
+end)

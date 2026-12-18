@@ -2,13 +2,13 @@
 
 An open-world Roblox zombie survival looter. **The town is rebuilt in a new layout every server, every building is packed with zombies, and a mutant hospital waits to the south.**
 
-No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health, damage and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute overcast grey day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **live run** — where you are, your HP, your guns and your survival timer — **resumes when you leave and rejoin**, dying starts a fresh run with **only the pistol**, **boss kills save forever**, and phones get on-screen **FIRE / SWAP / RUN** buttons. Hold **Shift** to sprint, **right-click to aim down sights** (zoom + tighter spread), aim at a zombie and your crosshair turns red, and the Juggernaut and Hive Mother show overhead health bars. Between runs there's an **XP level system** with milestone skins, a **daily login reward**, **kill-streak bonuses**, and **3 daily bounties** to claim at the fort. Team up with a friend: the leader's server becomes the team's server.
+No waves. The horde starts small and **grows the longer you survive without dying**. Every building holds 4–10 zombies depending on your streak (up to 14–16 at the hospital, Police HQ and school), and a mutant hospital waits to the south. Start with a pistol, loot food, flashlights, cash and **21 free guns** - from SMG and Magnum to Crossbow, Frost Cannon, Plasma Rifle and the Doomsday Launcher - then use coins in the lobby to buy **permanent speed, health, damage and extra gun slots**. Every gun now fires with a gunshot sound, plus explosions, zombie growls, boss roars, slams, pickups and level-ups. A 5-minute overcast grey day / 6-minute night cycle keeps the map changing, and **server kills summon bosses at 100 / 300 / 500**. A hidden elevator in Mercy Hospital drops into **B7 Research Bunker**, where **The Doctor** blinds you and summons mutants. Every second night is a **Blood Moon** — double zombies, double coins, blood-red sky — and **gold-beam supply drops** land across town with coins or free guns. Every zombie and boss is animated, and bosses telegraph slams and charge dashes. At **1,000 kills** the fog rolls in, red eyes light up and the giant **Zombie Mech** super boss rises to looping boss music — calling hordes, firing a hand-tube poison barrage below 75% HP, then slowly stomping across the ground on its own below 25% HP. New mutants — the tanky **Armored Juggernaut** and the brood-summoning **Hive Mother** — roam the town, two new landmarks (**Infected High School** and **Police HQ**) hold the biggest loot hauls, your **live run** — where you are, your HP, your guns and your survival timer — **resumes when you leave and rejoin**, dying starts a fresh run with **only the pistol**, **boss kills save forever**, and phones get on-screen **FIRE / SWAP / RUN** buttons. Hold **Shift** to sprint, **right-click to aim down sights** (zoom + tighter spread), aim at a zombie and your crosshair turns red, and the Juggernaut and Hive Mother show overhead health bars. Between runs there's an **XP level system** with milestone skins, a **daily login reward**, **kill-streak bonuses**, and **3 daily bounties** to claim at the fort. Team up with a friend: the leader's server becomes the team's server. Lootable **weapon mods** (scopes, barrels, grips, special rounds) attach to any gun, and the map now continues north into a dark **North Forest** where a tall black figure called **UNKNOWN** peeks around trees, blinks between spots, rarely shows a smile that is far too wide, leaves giant footprints and a 2%-per-followed-trail hidden cave full of notes that never quite explain it.
 
 > The place file is still called `ZombieWaveDefense.rbxlx` for continuity, but the game is wave-free survival.
 
 ![genre](https://img.shields.io/badge/genre-open--world%20survival-ff6b52)
 ![players](https://img.shields.io/badge/players-1--8-ff6b52)
-![map](https://img.shields.io/badge/map-480%20x%20496-6ffadd)
+![map](https://img.shields.io/badge/map-480%20x%20672-6ffadd)
 
 ---
 
@@ -44,6 +44,8 @@ Nothing else to install. No models or assets to import.
 | Refuel a vehicle | Click its **fuel tank** while carrying a fuel can | Same tap |
 | Use jeep storage | Click the jeep's **cargo box** | Same tap |
 | Collect wood / fuel can | Click the wood pile / jerry can | Same tap |
+| Read a mysterious note | Click the paper scrap | Tap it |
+| Put a note away | Click anywhere | Tap anywhere |
 
 - **Crosshair:** the centre dot turns **red and slightly bigger** when it is over a zombie — if it isn't red, your shots are hitting scenery. While aiming, the dot is replaced by a white scope reticle.
 - **Aiming (ADS):** hold right click (or **AIM** on touch) to smoothly zoom the camera toward your gun's scope FOV — Sniper 26°, Railgun 30°, Crossbow 34°, rifles ~40–44°, pistol/SMG ~52° — cut spread by **55%** and slow your walk to **55%**. Aiming overrides sprint while held, and the zoom does not apply in the third-person lobby.
@@ -89,11 +91,14 @@ There is no wave counter and no "wave cleared" bonus. The town is simply infeste
 
   Click the gold **DAILY BOUNTIES** pad at the fort (left side of the spawn path, opposite the notice board) to claim every finished bounty at once; if none are done yet it tells you your progress. A toast appears the moment each bounty is completed. Bounty progress and claims are **saved**.
 
-## The neighbourhood map (480 × 496, bigger buildings)
+## The neighbourhood map (480 × 672: town, park, hospital and the North Forest)
 
 **It is laid out like a suburban neighbourhood, not a scattering of buildings.** A central **Fort Road** runs straight from the fort gate up between two rows of houses to **Main Street** (east-west), then a **park** with the Military Checkpoint, then **Second Street** (east-west) and one last row of buildings. Every building faces a street and every street has clean sidewalks and dashed centre lines, so the whole town is compact, two rows deep, with the wide open park in the middle for fighting.
 
-**Every server rolls a new town.** The fixed landmarks stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint, the mutant hospital, the Infected High School and Police HQ. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)** are placed fresh at server start on **15 neighbourhood lots** (random valid swaps every server, so the black market is never in the same place twice and nothing ever overlaps). The whole map is **480 × 496 studs** with light haze, so almost every landmark is in view from the fort.
+**Every server rolls a new town.** The fixed landmarks stay put — the fort, diner, gun shop, gas station, church, three abandoned houses, warehouse, checkpoint, the mutant hospital, the Infected High School and Police HQ. The **15 extra buildings (5 house types, 5 shops, 5 new gun shops)** are placed fresh at server start on **15 neighbourhood lots** (random valid swaps every server, so the black market is never in the same place twice and nothing ever overlaps). The town itself is **480 × 496 studs** with light haze, so almost every landmark is in view from the fort - and the map now keeps going north: **480 × 672 studs** in total.
+
+- **The North Forest (new, z 196 to 372):** 176 studs of dense old woods behind the last row of houses, with ~180 tall, thick-trunked trees (trunks are solid and block shots; crowns form a dark canopy), underbrush, rocks and a **winding dirt trail** that starts where Fort Road ends and curves north through the trees. There are no streetlights. This is where UNKNOWN prefers to stalk you, hiding behind trunks and peeking around them (see the UNKNOWN section). The forest is kept clear of the random town layout and the map's outer wall moved north with it.
+- **Real house windows:** the 8 abandoned houses (Cabin, Two-Story, Trailer, Farmhouse, Mansion, Houses A/B/C) used to have glass panes stuck on solid walls. Their side walls and front walls are now **split around each window** so the glass sits in a real opening you can see through (and hop through) - two openings per side wall, plus one either side of the front door. That is how the watcher can peer in at you. Other buildings keep their original solid walls (side windows on them were also lined up properly inside the walls).
 
 - **Bigger buildings:** every house, shop, landmark and the hospital was enlarged (for example the hospital is now 84 × 56 studs, the school 60 × 36, the warehouse 60 × 42, the mansion 50 × 36, the farmhouse 40 × 32, the diner 44 × 30, the gun shop 42 × 30; houses are 34–36 wide, shops 34–44 wide). Interiors were re-furnished to fit the bigger rooms.
 - **Clean look:** walls, roofs, trim, roads, sidewalks, furniture, trees and cars all use flat **smooth plastic/concrete/glass** colours instead of noisy plank/slate/corrugated/cobblestone textures — everything reads clean and normal, with **bloodstains scattered on the streets, sidewalks, yards, park, inside every building and all over the hospital floors**.
@@ -582,6 +587,63 @@ No gun is sold at the fort — the town is the only place to get guns.
 - **Multiplayer & saving:** cases are shared and respawn on a 70-second timer; bags and attachments are per player and saved with your DataStore progress, so they survive rejoining and dying (dying only strips your guns back to the pistol - your mods stay yours).
 - **Server authority:** the mod panel only sends "attach bag slot N" or "remove slot X". The server picks the weapon from your actual loadout, checks the mod is really in your bag, enforces the slot type, bag limit (8), a 0.12s action cooldown and validates saved data on load.
 
+## UNKNOWN (the secret in the North Forest)
+
+Something is out there. It is not a zombie, it has no health bar, no name tag, never attacks and cannot be hurt - and most players will never be sure they saw it.
+
+### The figure
+- A **16-stud-tall, completely black humanoid shadow**: long thin legs, a narrow torso and arms that hang down to its knees. Its head has **no face at all - just two glowing red eyes**.
+- **Sometimes it smiles.** Every so often a pale crescent grin - about **2.2 studs wide on a 1.2-stud head, stretching well past both edges of its face** - fades in for a few seconds, then disappears again. On average the smile is showing only about a fifth of the time; most of the time there is just the black silhouette and the red eyes.
+- It **never walks**. It stands perfectly still and **teleports** to a new spot while you aren't looking, and it **teleports away the instant you look straight at it** (camera centre within about 5 degrees of its head with nothing solid in between).
+- **It never attacks, cannot be killed and bullets pass straight through it.**
+- It only appears at night (eligible spawn checks run every 22 seconds while it is dark, with a **5% chance** each; only when an eligible player is in town, in a house or in the forest; never while one is already out; 75-150 seconds before another check can pass after it leaves; a night stalker silently vanishes at dawn).
+
+### How it stalks you
+- **Peeking around forest trees (its favourite):** in the North Forest (or near its edge) it hides directly behind a thick old trunk and slides out to **peek around one side at you**, stares for a second or two, slides back behind the trunk, then peeks around the **other side**. While it is hidden behind the trunk you can't blink it away (the trunk blocks the look check) - you have to catch it peeking. Its body is about 2.5 studs wide and the old forest trunks are ~4 studs thick, so hiding really works.
+- **House windows:** if you are inside an abandoned house it sometimes appears **outside a window** - bent double at the hips so its head sits in the window opening at window height, hands resting on the ground outside, red eyes (and the smile, if it shows) peering in at you through the glass. All 8 abandoned houses (the 3 fixed ones and the 5 random house types) now have **real window openings** with glass fitted into gaps in the walls so you can actually see out - two windows per side wall plus two either side of the front door.
+- **Behind you in the open:** outside the forest it can instead appear 42-74 studs behind or beside you with a clear line of sight, so turning around reveals it standing there.
+- **Teleporting:** while you are not looking at it, it silently blinks to a new spot every 4.5-9.5 seconds - another tree, another window of the house you are in, or somewhere else behind you (no sound, no particles). A stalker that is never noticed simply disappears after about 55 seconds.
+- **No jumpscares and no notifications:** when it vanishes there is nothing to read, no sound and no message.
+
+### Footprints
+- Huge charred footprints - about 3 studs long including three long claw toes, with an ember-red heel core and a wide scorched smudge, clearly different from anything else in the town.
+- Trails of 5-9 prints appear every 26-48 seconds (up to 4 trails at a time; each fades after about 3 minutes):
+  - about **40%** lead to an **abandoned building** and end just outside it;
+  - about **32%** lead to the **woods / North Forest edge** and end at a tree;
+  - the rest **stop suddenly** in the middle of nowhere.
+- Trails appear all over the neighbourhood (including the forest trail) and avoid buildings and the lake.
+
+### The hidden cave (2% chance per followed trail)
+- **Following a trail** means stepping on its prints in order from the first print to the last. Reaching the last print of a trail is one **eligible footprint-following event** (at most once per player per trail; the check runs in a 0.15s loop, never every frame).
+- Each eligible event has a **2% chance** to make a **hidden cave** appear out there - preferring a spot ahead of where the followed trail ended, otherwise hidden deep in the North Forest or the quiet north-west / north-east woods behind town. **Only one cave can ever exist per server** (duplicate spawns are blocked).
+- The cave is a plain dark rock outcrop with a dark mouth about 6 studs wide - **no sign, no light, no marker, no notification, no quest indicator**. You have to stumble on it among the trees.
+- Inside: a dark tunnel opening into a chamber with **mysterious markings** (a huge dull-red eye glyph with rays on the back wall, tally scratches on the left wall - nine, then seven - and a spiral wheel on the right wall), **strange footprints** leading in, and **4 extra notes** found only there. The cave is made dark and cold by a local colour grade on the client; a very faint red glow sits behind the glyph.
+- **Leaving the cave:** the first time a player who was inside steps back out through the mouth, **UNKNOWN is suddenly standing between the trees outside** (25 studs in front of the mouth, 6.5 to the right, flanked by two big trees) watching them. Its red eyes glow through the fog and dark. It does not attack, nothing is announced, and it disappears when directly looked at (or after 30 seconds).
+
+### Mysterious notes
+- **22 handwritten scraps of paper** - 18 around town and 4 inside the hidden cave. Walk up and click one (tap on phone) to open the paper overlay; click anywhere to put it away. The game keeps count (`NOTES FOUND n / 22`) and saves which ones you have read.
+- Notes include the survivors' lines - *"I saw it standing outside."*, *"It disappears when I look at it."*, *"Those red eyes... they're following me."*, *"I found footprints, but they don't belong to anything I've seen."*, *"DO NOT FOLLOW IT."* - and **several contradict each other**:
+  - *"DO NOT FOLLOW IT."* vs *"Follow the footprints. It wants to be found."*
+  - *"It's tall as the streetlights. Taller, maybe."* vs *"It has no height. It just ends, somewhere above where I can look."*
+  - *"I counted seven prints in the mud. When I came back there were nine. Always nine."*
+  - *"It disappears when I look at it."* vs *"I looked straight at it and it stayed. It only left when I closed my eyes."*
+  - *"It won't come past the wall."* vs *"It was standing in my kitchen. I don't have a back door."*
+  - *"It only comes out at night. That's what I keep telling myself."*
+- Nothing in the notes, the HUD, sounds or messages explains what it is, where it came from or why it exists.
+
+**Note locations (18 around town):** House A, House B, House C, Diner, Police HQ, Infected High School, Gas Station, Gun Shop, Warehouse, Mercy Hospital, Church aisle, Graveyard, Military Checkpoint, Park path, near the lake, Fort yard (2) and the Gas Station forecourt. The other 4 are in the cave.
+
+### Atmosphere
+- **Quiet ambience:** a soft looping wind plays for every player (public Roblox audio `rbxassetid://687874741`, volume 0.22; it drops to 0.11 inside the cave).
+- **Fog and darkness:** the existing night fog does the heavy lifting outside; on the client a local `ColorCorrectionEffect` (`UnknownMood`) darkens and desaturates the picture inside the cave and adds a subtle cold tint whenever the figure is within 95 studs. Day/night lighting and the Blood Moon / Mech fog are untouched.
+- **No jumpscares:** no scream, no sting, no camera shake; the figure simply is not there any more when you look at it.
+
+### Multiplayer, saving and performance
+- The figure, trails and cave are shared world objects; spawn rolls and follow events are per player and the cave spawn is guarded by `State.unknownCave` so it can never duplicate.
+- Collected notes are saved with your DataStore progress (`notesFound`).
+- One 0.15s server loop (cheap when idle) drives entity expiry / smile / peek / teleport, trail timers + follow checks, cave exit checks and the nightly spawn check. Forest trees are tracked in `State.forestTrees`; nothing runs per frame on the server.
+- Tuning: everything lives in `State.UNKNOWN` (`spawnCheck` 0.05, `footprintChance` 0.02, `checkInterval` 22, cooldown 75-150, teleport 4.5-9.5s, smile chances, `trailCap` 4, `trailLife` 175s, etc.); note texts are in `State.NOTE_LIST`.
+
 ## The 21 guns
 
 | Gun | Damage | Cooldown | Notes | Found at |
@@ -683,6 +745,7 @@ Saved with Roblox DataStore:
 - **Owned skins + your selected skin** (includes the exclusive MECH CORE from the Zombie Mech)
 - **Flashlight**
 - **Weapon mods** - the mods in your bag and the mods attached to each weapon type
+- **Mystery notes read** - which of the 22 scraps you have found so far
 - **Permanent speed, health, damage and gun-slot levels**
 - **Level and XP** (plus any milestone skins, which are saved with owned skins)
 - **Daily login streak** (last claimed day + streak length) and **daily bounty progress + claims**
@@ -789,6 +852,7 @@ Content and numbers live at the top of
 - `MECH_POISON` / `MECH_HORDE_MOVE` / `MECH_STOMP`, `startMechPoison()`, `startMechHorde()`, `startMechStomp()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight, horde portal timings (horde mix in `MECH_HORDE_MIX`, 10 per call) and slow Crushing Stomp march (below 25% HP; speed, step timing, radius 8, 15 damage, 10–14s cooldown).
 - Building + vehicles (in the block just before `-- BOOT`): `State.placePlank()` (server-validated plank placement with overlap/range/cap checks), `State.addBarricade` / `removeBarricade` / `damageBarricade` / `barricadeBlock` / `nearestBarricade` (plank HP 100, spatial grid buckets of 12 studs), `State.attachHealthBar` / `updateHealthBar` (damage bars), `State.damageDoor` / `respawnDoor` (building doors: HP 160, slide-open for players, respawn 120s), `State.refreshVehicleLabel` / `refuelVehicle`, the `PlaceWood` RemoteEvent, and inside `buildWorld` the nested `makeVehicle(kind, x, z, angle, color)` (car / jeep with invisible `VehicleSeat`, `State.vehicles`, `State.jeeps`, cargo + click handlers), `State.makePickup("wood" | "fuel", x, z, topY)` and `State.makeWoodPickup` / `State.makeFuelPickup`. `Client.client.luau` owns build mode (`B`, `R`, ghost preview, `PlaceWood:FireServer`), the mobile BUILD button, and blocks shooting while building.
 - Weapon mods: `State.MOD_LIST` / `State.MOD_BY_ID` (right after the `State` table) hold the 12 mods - id, name, slot, label colour, description and effect numbers (`zoomMult`, `aimSpreadMult`, `spreadMult`, `damageMult`, `rangeMult`, `cooldownMult`, `pierceAdd`, `blastMult`, `burn` / `burnSeconds`, `tracerColor`); `CONFIG.maxModBag` (8), `CONFIG.modRespawn` (70 seconds) and `CONFIG.modActionCooldown` (0.12s) tune the bag, case respawn and panel rate limit. Case positions are the `State.addModPickup("modId", x, z, topY)` lines in `buildWorld()`. The logic lives in the block just before `-- BOOT`: `State.effectiveWeapon` (folds attached mods into a per-shot copy of the weapon), `State.igniteZombie` + the burn tick in the zombie heartbeat, `State.attachMod` / `State.removeMod` / `State.refreshModUi`, `State.addModPickup`, `State.addModVisuals` (welded gun parts), `State.modZoomFor`, and the `ModAction` RemoteEvent. `equipWeapon()` adds the visuals, sets the `ScopeZoom` player attribute and refreshes the HUD; `makeHUD()` builds the `ModsLine` button and the `ModPanel` (4 slot rows with REMOVE buttons + 8 `Bag_n` rows).
+- UNKNOWN mystery: `State.UNKNOWN` (right before the `-- BOOT` block) holds every tuning number; `State.NOTE_LIST` / `State.NOTE_BY_ID` hold the 22 notes and the world note positions are the `State.addNote("note_...", x, y, z, yaw)` calls right below `State.readNote`. Functions: `State.buildNorthernForest` / `State.makeForestTree` / `State.forestPathX` (North Forest + dirt trail, trees tracked in `State.forestTrees`), `State.buildUnknownFigure(baseCF, pose, showSmile)` (`stand` = 16.2-stud shadow, `peek` = bent window peeper, 5 `Smile*` parts hidden unless shown), `State.spawnUnknownEntity` / `teleportUnknown` / `vanishUnknown` / `updateUnknownEntity` (smile rolls, tree peek slide via `PivotTo`, silent teleports, dawn vanish), `State.pickUnknownTarget` / `isUnknownPlayerEligible` / `pickStalkPlacement` / `findTreePeekPlacement` / `findWindowSpot` / `findWatchSpot` / `isUnknownSpotValid` / `isWindowSpotValid`, `State.onUnknownLook` (server check for the client's "look" report), `State.updateUnknownSpawnCheck` (nightly 5% checks), `State.makeFootprint` / `planTrail` / `spawnFootprintTrail` / `updateUnknownTrails` / `onTrailFollowed` (trails + eligible follow events + 2% cave roll), `State.findCavePlacement` / `buildUnknownCave` / `caveContains` / `updateUnknownCave` / `trySpawnUnknownCave` (single hidden cave, rock layout, markings, prints, notes, exit watcher), the `UnknownAction` RemoteEvent (`look` / `closeNote`) and the 0.15s mystery loop. `buildBuilding` now splits house walls around windows (`opts.house`, `buildingWindows` -> `building.box.windows`, `house`); `makeHUD` builds the `NoteOverlay` paper sheet; `Client.client.luau` adds the note-close click, entity/cave tracking, the 5.4-degree look check with line-of-sight raycast (re-sent every 0.3s while staring), the `UnknownMood` ColorCorrectionEffect and the `UnknownAmbientWind` Sound.
 - `DAY_LIGHTING` / `NIGHT_LIGHTING` / `BLOOD_NIGHT_LIGHTING` / `MECH_FOG_BY_PHASE` + `tweenLighting()` / `startDayNight()` - the day table is the grey wasteland look (ClockTime 13, Brightness 1.6, grey fog 110–760); `buildWorld()` creates the `WastelandSky` Sky (`CelestialBodiesShown = false` — no sun, moon or stars) and the `WastelandClouds` Clouds layer under Terrain (Cover 1, Density 0.95, grey 104/108/112), while `tweenLighting()` recolours the clouds for night (dark) and Blood Moon (dark red) and drives the Atmosphere / ColorCorrection (day: Saturation −0.22, Tint 236); `startDayNight()` flips day/night and picks Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
 - `SUPPLY_*` constants, `SUPPLY_GUNS` (33-entry pool covering all 20 non-pistol guns), `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
@@ -806,7 +870,7 @@ ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
 src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops, hospital
-src/StarterPlayer/StarterPlayerScripts/Client.client.luau  firing, Shift sprint, right-click ADS zoom + scope reticle (scaled by ScopeZoom from sight mods), red target crosshair, mobile FIRE/SWAP/RUN/AIM/BUILD buttons, build ghost, mod panel wiring (M / MODS line / row buttons -> ModAction)
+src/StarterPlayer/StarterPlayerScripts/Client.client.luau  firing, Shift sprint, right-click ADS zoom + scope reticle (scaled by ScopeZoom from sight mods), red target crosshair, mobile FIRE/SWAP/RUN/AIM/BUILD buttons, build ghost, mod panel wiring (M / MODS line / row buttons -> ModAction), UNKNOWN note overlay close, "looking straight at it" detection (UnknownAction) + cave darkness / cold mood ColorCorrection + ambient wind Sound
 ```
 
 ### Rebuild the place file
@@ -844,6 +908,7 @@ rojo serve
 - [x] Retention: XP + levels with milestone skins, daily login reward streak, per-life kill-streak bonuses, 3 daily bounties + gold bounty board pad
 - [x] Drivable fuel-burning cars + jeeps, fuel cans + wood pickups, freeform wooden barricades, physical doors that zombies smash down (v43)
 - [x] Weapon mods: 12 lootable attachments (Red Dot, Holo Sight, Sniper Scope, Compensator, Long Barrel, Muzzle Brake, Foregrip, Laser Sight, Light Trigger, Hollow Point, Armor Piercing, Incendiary) in 4 slots that fit any gun, with an M-key mod panel, gun visuals, scope zoom, burning rounds and saving (v44)
+- [x] UNKNOWN mystery: taller 480 x 672 map with a North Forest of thick-trunked trees, a rare night stalker that peeks around trunks and peers through real house windows, teleports between spots and away when looked at, sometimes shows a too-wide smile, giant footprint trails (building / woods / dead-end), a 2%-per-followed-trail hidden cave with markings and notes, a cave-exit watcher and 22 collectible notes (v45)
 - [ ] Custom audio packs and ambient background tracks
 - [ ] Sewers (the last of the "more town" ideas)
 - [ ] Custom uploaded textures and meshes (currently built-in materials + parts)
@@ -851,7 +916,7 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins, boss kills, flashlight, weapon mods (mod bag + mods attached per weapon type), permanent speed/health/damage/gun-slot levels, level + XP, daily login streak, daily bounty progress/claims, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol (mods are kept). Session-only: in-run damage/fire/health upgrades, per-life kill-streak progress and fort defenses.
+- Saved: coins, best survival, owned skins, boss kills, flashlight, weapon mods (mod bag + mods attached per weapon type), mystery notes read, permanent speed/health/damage/gun-slot levels, level + XP, daily login streak, daily bounty progress/claims, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol (mods are kept). Session-only: in-run damage/fire/health upgrades, per-life kill-streak progress and fort defenses.
 - Daily rewards and bounties roll over at UTC midnight (`math.floor(os.time() / 86400)`); the login reward is claimed automatically on the first join of each day.
 - The random part of the town is rebuilt every server, so resuming a run in a random building drops you on that spot in the new layout; fixed landmarks, the fort and the bunker are always in the same place.
 - Touch buttons appear on phones/tablets (detected when the client starts). If a Bluetooth keyboard is connected at join they stay hidden and the old tap-to-shoot input is used instead.

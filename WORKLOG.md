@@ -2147,3 +2147,189 @@ found in places around the map and attached to any weapon.
 - Playtest v44 in Studio; tune mod numbers (`State.MOD_LIST`), case spawn spots
   and `modRespawn` if needed. Possible follow-ups: more mod types (ammo
   capacity, ricochet), mod rarities or a lobby mod-locker.
+
+## 2026-12-18 - UNKNOWN mystery: north forest, tree peeking, window peeker, teleporting shadow, footprints, 2% hidden cave, notes (v45)
+
+Requested: a secret supernatural mystery system - rare 16-stud black shadow
+with red eyes (5% per eligible spawn check, night-preferred), stands still and
+watches, vanishes when looked at, never attacks, unkillable, no health bar or
+name tag; huge strange footprints that appear occasionally, lead to abandoned
+buildings or woods, or stop suddenly; collectible handwritten notes (some
+contradicting, never explaining); a hidden cave (0.7% -> **2%** per eligible
+footprint-following event, per follow-up) with markings, prints and extra
+notes, no marker; a cave-exit watcher between the trees; fog/darkness/ambient
+wind; no loud scares; multiplayer-safe, no duplicate caves, optimized.
+Follow-ups folded in: make the map longer + add a forest where UNKNOWN stalks
+behind trees looking around them at you; sometimes spawn near abandoned-house
+windows and add real windows if missing; it does not walk - it teleports to
+random spots and teleports away when looked at; a smile that stretches too
+wide that only appears sometimes.
+
+- **Map extension (480 x 496 -> 480 x 672):** `MAP.maxZ` 196 -> 372; ground,
+  perimeter walls, bounds checks and the random-nature blocker all use `MAP`
+  (added a blocker for z 196..372 so random nature skips the forest).
+- **North Forest (`State.buildNorthernForest`, called from `buildWorld` right
+  after the random nature loop):** dirt trail parts winding from Fort Road's
+  end (z 188..364, `State.forestPathX`), ~180 thick-trunked trees on staggered
+  rows (3 parts each, Model "ForestTree", trunk CanCollide + CanQuery so it
+  really blocks shots and the look-ray), bushes and rocks; trees recorded in
+  `State.forestTrees` for peeking, cave clearing and spot checks. Trailhead
+  sign is the updated NEIGHBOURHOOD MAP board ("... - FOREST NORTH").
+- **House windows are real openings:** `buildBuilding` now computes shared
+  `sideWindowZ` (fixing the old mis-placed side windows), and for buildings
+  tagged `house = true` (Cabin, Two-Story, Trailer, Farmhouse, Mansion via
+  the 5 random-town builders, plus fixed Houses A/B/C = 8 houses) it splits
+  the side walls and the front wall segments around each window (under/over
+  strips + pillars). `addWindowX/addWindowZ` record `{x,y,z,nx,nz}` into
+  `building.box.windows` and `box.house = true`. Other buildings keep solid
+  walls. Players can hop through house windows; zombies still only use doors.
+- **The figure (`State.buildUnknownFigure(baseCF, pose, showSmile)`):** pitch
+  black parts (3,3,5), two Neon red eyes with PointLights, plain ball head
+  named "Head" (client look target), no face, no Humanoid/health bar/name tag.
+  `pose = "stand"` is 16.2 studs tall with arms reaching the knees;
+  `pose = "peek"` bends double at the hips (torso folded -124 deg) so the
+  head sits at y ~3.7 in a house window opening with hands on the ground
+  outside. Invisible "Root" PrimaryPart + `WorldPivot = baseCF` so `PivotTo`
+  slides the whole figure sideways for tree peeking. Five `Smile1..5` Neon
+  parts form a pale crescent **2.2 studs wide on a 1.2 stud head** ("stretches
+  too wide"), hidden (Transparency 1) unless shown.
+- **Smile:** `State.setUnknownSmile`; 30% chance showing at spawn/teleport,
+  otherwise rolls every 2.4-5.0s with a 22% chance to appear for 2.6-5.2s;
+  simulation: visible ~19% of a 55s watch ("sometimes only").
+- **Eligible spawn check (`State.updateUnknownSpawnCheck`):** night only;
+  every 22s (18s settle after nightfall); only with an eligible target (alive,
+  not lobby/bunker/fort, not in a non-house interior, not inside the cave);
+  never while one is already out; `math.random() < 0.05` (5%); 75-150s
+  cooldown after it leaves; night stalkers vanish at dawn. Only one UNKNOWN
+  at a time (`State.unknownEntity`).
+- **Stalk placement (`State.pickStalkPlacement`):**
+  - inside a house -> 82% window peeker at a valid window (nearest 50% / any
+    other valid window 50%), bent pose, origin 6.0 studs outside the wall so
+    eyes sit ~0.1 inside the window opening; torso stays >1.5 studs outside;
+  - otherwise a **forest tree peeker** (`findTreePeekPlacement`): best tree
+    9-46 studs in the player's view, hides on the far side of the trunk;
+  - otherwise an open-ground watcher 42-74 studs behind/beside the player with
+    a clear line of sight (`findWatchSpot`, 18 candidates).
+- **Tree peeking (`updateUnknownEntity`):** slides `peek` 0 -> +-1 at 2.6/s;
+  hidden 1.2-3.0s -> peeks one side 1.3-3.2s -> hides -> peeks (random side)
+  -> ...; root moves sideways by `peek * (tree.half + 0.75)` around the
+  trunk; hidden when centered (arms 1.83 < trunk half >= 1.95), head fully
+  outside the trunk when peeked (2.1..3.3 vs edge 1.95).
+- **Teleporting, never walking:** while not looked at, `State.teleportUnknown`
+  destroys the old model and builds a new figure (new `UnknownId` so the
+  client can report looks again) at a fresh placement every 4.5-9.5s; a
+  never-noticed stalker vanishes after ~55s; cave watchers do not teleport
+  (30s lifetime).
+- **Looking straight at it:** client `checkUnknownLook` fires
+  `UnknownAction("look", id)` when the camera centre is within ~5.4 deg of
+  the "Head" part, 1.5-165 studs away, with a clear raycast (excluding the
+  player and the figure). Forest trunks (CanQuery=true) block the ray while
+  it hides, so it can only be blinked away once it actually peeks out.
+  Reports are re-sent every 0.3s while still staring (fixes the spawn-grace
+  edge case). Server `State.onUnknownLook` re-checks id, 0.45s grace, liveness,
+  range <= 150 and that the player is facing roughly that way (dot >= 0.3),
+  then `vanishUnknown` destroys the figure silently and starts the cooldown.
+- **Footprints (`State.makeFootprint`, `planTrail`, `spawnFootprintTrail`):**
+  six parts per print (scorch, 1.12 x 2.0 pad, ember-red heel core, three
+  long claw toes; Slate charcoal + SmoothPlastic heel), ~3 studs long with
+  claws, alternating left/right offset 0.74. Trails of 5-9 prints, new trail
+  every 26-48s, max 4 active, each lasts 175s. Kinds: 40% building (ends 6.5
+  studs outside a random non-hospital building), 32% woods (ends at a tree
+  spot or a North Forest edge tree), 28% sudden stop. Points validated (in
+  bounds, not inside/near buildings, not over the lake); all-or-nothing line
+  generation so follow sequences never have gaps. Flat prints use
+  `State.mysteryGroundY` (fort mat, forecourt, paths, sidewalks, curbs,
+  hospital walkway, forest dirt trail).
+- **Eligible footprint-following event + cave roll:** the 0.15s loop calls
+  `updateUnknownTrails`, which checks each alive player's position against
+  the trail's next print (radius 4.4, progress resets after 30s without
+  progress). Stepping on every print in order = one event; `trail.rolled`
+  limits it to once per player per trail. `onTrailFollowed`: 2% chance
+  (`State.UNKNOWN.footprintChance = 0.02`, per user follow-up), skipped if a
+  cave already exists. Never rolled per frame.
+- **Hidden cave (`findCavePlacement`, `buildUnknownCave`):** one per server
+  (`State.unknownCave`). Candidates: ahead of the followed trail's end (30
+  tries, 36-108 studs), else 90 tries across the North Forest (z 220-344,
+  off the trail corridor) / NW woods / NE woods. Validated samples for the
+  shell, mouth and watching spot (bounds, no buildings/fort/roads/park/
+  lake/checkpoint/gas forecourt, away from players, watcher off the trail).
+  Rock layout (Slate, 5 greys): dirt floor slab, tunnel (interior ~6 x 6.9
+  studs), chamber (~14 x 9.9 x 10.5), lintel, roof slabs, 9 high boulders on
+  top, flank boulders, mouth boulders; removes forest trees inside the shell
+  / exit corridor / watching spot and adds 12 new thick trees around the
+  mouth and the watching spot (two flank the watcher). Interior: dull-red
+  eye glyph with 7 rays on the back wall, pale tally marks (9 + slash, 7 +
+  slash) on the left wall, red spiral wheel on the right wall, claw
+  scratches in the tunnel, faint red PointLight (range 11) behind the glyph,
+  6 giant prints on the floor, 4 cave notes (`note_cave_1..4`). Attributes
+  `UnknownCave`, `CaveX/Z/DirX/DirZ`, `CaveDepth` 21, `CaveHalfWidth` 8.3 for
+  the client. No sign, light outside, notify or announce.
+- **Cave exit encounter (`updateUnknownCave`):** `cave.wasInside[player]`
+  is set inside; when that player steps out (inward < -0.6) and is in the
+  exit zone, with a 30s per-player cooldown, UNKNOWN spawns in `cave` mode at
+  the watching spot between the trees facing the player (replacing a far-away
+  night stalker if one is out). Nothing is shown or played; it vanishes when
+  directly looked at or after 30s.
+- **Notes (`State.NOTE_LIST`, `addNote`, `readNote`, `showNote`, `closeNote`):**
+  22 notes (18 world + 4 cave). Physical model: paper + torn sheet + fold +
+  5 ink lines + red-brown smudge, ClickDetector (9 studs) and a small
+  "A SCRAP OF PAPER / CLICK TO READ" billboard. Clicking fills the new HUD
+  `NoteOverlay` (dim TextButton + paper Frame, PatrickHand body, ruled lines,
+  `NOTES FOUND n / 22 - CLICK TO PUT IT AWAY`) for 20s or until clicked
+  (`UnknownAction("closeNote")`). NotesFound saved (`notesFound` in
+  DataStore, validated on load), defaulted in setupPlayer, cleaned up on
+  leave. World positions: House A/B/C, Diner, Police HQ, School, Gas Station,
+  Gun Shop, Warehouse, Hospital, Church aisle, Graveyard, Checkpoint, Park
+  path, lake side, Fort (2), Gas forecourt.
+- **Atmosphere (client):** looping `UnknownAmbientWind` Sound in SoundService
+  using verified public-domain audio `rbxassetid://687874741` ("Wind Loop",
+  checked via Roblox's public asset details endpoint), volume 0.22 (0.11 in
+  the cave); local `UnknownMood` ColorCorrectionEffect (cave: brightness
+  -0.2, contrast +0.14, saturation -0.5, cold tint; entity within 95 studs:
+  extra cold/desaturated tint), lerped locally without touching the server's
+  day/night, Blood Moon or Mech fog lighting.
+- **Remote/limits:** `UnknownAction` RemoteEvent (task.spawn pattern, no new
+  top-level locals), 0.04s per-player rate limit; `State.unknownActionAt`
+  cleared on leave. Look reports are harmless to spam (they only make it
+  vanish early).
+- **Optimization:** single 0.15s loop; follow checks are per-trail x per-player
+  position tests throttled to the loop rate (not per frame); trail plans are
+  event-driven; entity placement loops are small; client look check exits
+  immediately when no figure exists; cave work happens once.
+
+**Testing performed**
+
+- `luau-compile` clean for server and client; `luau-analyze` reports only the
+  standard Roblox globals (no accidental globals).
+- Luau logic simulation (`tools/luau/luau.exe`): 200/200 walk and 200/200
+  sprint trail traversals produced exactly one eligible follow event each;
+  standing still produced 0; 2% cave roll measured 0.0203 over 200,000
+  events; 5% spawn check measured 0.0499 over 200,000 checks (16 checks/night
+  -> ~56% of nights have >= 1 appearance, 0.80 expected); smile visible
+  ~19% of a 55s watch; peek cycle exposes/hides and peeks both sides evenly.
+- Python geometry checks: window peeker head (y 2.87-4.57, eyes y 3.99,
+  z 0.1 inside the window opening), smile 2.22 studs wide inside the 3.44
+  opening, chest stays >= 1.58 studs outside the wall; tree silhouette fully
+  hidden when centred (1.83 < 1.95) and head fully clear when peeked;
+  conservative tilted-AABB cave clearance: 0 blockers in the player corridor
+  (|x| <= 2, y <= 5.2, z -8..19.4), chamber walk box, tunnel headroom;
+  worst-case boulders stay above the ceiling (y 11.3) and the tunnel roof
+  underside is >= 6.9.
+- Static audit: 22 unique notes all placed, all 5 requested example lines
+  present, remote actions/attributes/HUD fields match between server and
+  client, 8 houses tagged, window pillar widths positive for every house size.
+- Place rebuilt: `ZombieWaveDefense.rbxlx` (~612 KB).
+- NOT playtested in Roblox Studio (cannot run it here). Worth checking in
+  Studio: walk north past Second Street into the forest; wait for night and
+  watch for the figure peeking around a trunk (it teleports between trees if
+  you don't stare at its head); stand inside a house at night for the window
+  peeker; follow a footprint trail to the end several times (2% cave chance
+  per followed trail - use the config value temporarily if you want to see the
+  cave quickly); walk out of the cave and look at the watcher; read a few
+  notes; check the wind volume and the cave darkness grade.
+
+**Next**
+
+- Playtest v45 in Studio; tune `State.UNKNOWN` (spawnCheck, footprintChance,
+  timing, smile rate) and the wind volume if needed. Possible follow-ups:
+  more note texts, cave markings detail, a photo-mode / sighting log.
