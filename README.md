@@ -139,7 +139,7 @@ Buildings are no longer one flat look. Each type uses real Roblox materials and 
 
 - **Wall materials:** painted wood planks (cabins, farmhouse, hunting store), brick (two-story, shops, police, pawn, diner, houses), concrete (pharmacy, clothing, gun shop, hospital), marble/granite (mansion, church), corrugated metal (trailer, surplus, gas station, warehouse) and diamond plate trim.
 - **Facade details:** concrete/stone foundation skirt, corner trim posts, door frame and lintel, a warm **porch lamp** above every door, **framed windows with mullions**, shutters on houses, striped fabric awnings with valance and posts, roof fascia, rooftop AC units, chimneys, gabled roof ridges and porch railings.
-- **Zombies:** skin, cloth, leather, bone, corroded metal and diamond plate materials, with clothing, wounds, ribs, jaws, teeth, hair, armour plates, spikes and glowing parts instead of plain coloured boxes.
+- **Zombies (classic look):** every common zombie — regular, sprinter, crawler, spitter, bloater, 4-arm brute, 3-leg runner, the green tank (Armored Juggernaut) and the Hive Mother — is now a **smooth, plain green zombie in torn clothes**: smooth-plastic green skin, a torn grey-blue shirt with rips and ragged hems, torn dark trousers, dark eyes and no neon, armour or bone bits. Shape still tells them apart (4 arms, 3 legs, crawler body, big tank, etc.). The **Nightstalker is fully black** (skin, clothes and eyes). Bosses, The Doctor and the Zombie Mech keep their special boss designs.
 - **Guns:** every gun is built from multiple parts — slide, barrel, muzzle, grip, trigger guard, magazine, stock, scope and glow lenses.
 
 ## Mercy Hospital (the mutant zone)
@@ -157,8 +157,8 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 
 | Mutant | Look | HP | Speed | Damage | Coins |
 |---|---|---|---|---|---|
-| **4-Arm Brute** | four arms, purple body, 2 red eyes | 150–180 | 5.2 (slow) | **20** | **30** |
-| **3-Leg Runner** | three legs, one big yellow eye, pale green | 40–55 | **12.8 (fast)** | 8 | **15** |
+| **4-Arm Brute** | four arms, smooth green skin, torn clothes | 150–180 | 5.2 (slow) | **20** | **30** |
+| **3-Leg Runner** | three legs, smooth green skin, torn clothes | 40–55 | **12.8 (fast)** | 8 | **15** |
 
 - The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
 - The runner (12.8) outruns every common zombie except the **night Stalker (13.2)** and is hard to outrun in a straight line; use doors and corners. Bosses are faster still.
@@ -213,9 +213,9 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 | **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler, non-bloater, non-Hive-Mother corpse** |
 | **Spitter** | 60 | 4.5 | 8 melee + poison | 15 | spits poison from up to 65 studs |
 | **Bloater** | 110–130 | 4.0 (slow) | 12 + **death burst** | 25 | swollen toxic belly; **bursts into poison when killed** |
-| **Stalker** | 36–44 | **13.2 (fastest common)** | 14 | 22 | dark hooded hunter; much more common **at night** |
-| **Armored Juggernaut** | 520–560 | 4.4 (slow) | 28 | 85 | takes only **55% of all damage**; smashes walls/wire for 14 |
-| **Hive Mother** | 420–450 | 5.2 | 20 | 90 | births 2 brood zombies every 9s (max 4); **bursts into 2 crawlers on death** |
+| **Stalker** | 36–44 | **13.2 (fastest common)** | 14 | 22 | **fully black** hunter; much more common **at night** |
+| **Armored Juggernaut** | 520–560 | 4.4 (slow) | 28 | 85 | huge green tank in torn clothes; takes only **55% of all damage**; smashes walls/wire for 14 |
+| **Hive Mother** | 420–450 | 5.2 | 20 | 90 | big green zombie with dark-green brood sacs; births 2 brood zombies every 9s (max 4); **bursts into 2 crawlers on death** |
 
 **Spawn mix:** during the day, normal buildings and outside spawns roll roughly **60% regular, 10% sprinter, 9% spitter, 8% bloater, 5% stalker, 4% juggernaut, 4% hive mother**. At night the mix shifts to **47% regular, 9% sprinter, 7% spitter, 8% bloater, 18% stalker, 6% juggernaut, 5% hive mother**. Crawlers are never placed directly — they come from deaths.
 
@@ -236,21 +236,21 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 
 ### Bloaters (toxic exploders)
 
-- Slow, swollen yellow-green zombies with a glowing toxic belly and boils.
+- Slow, swollen green zombies with the belly bursting out of a torn shirt.
 - When killed they **burst**: every player within **12 studs** takes **26 damage**, and a **poison pool** is left behind for 6 seconds.
 - Kill them from range and never let one die at your feet — a shotgun blast at point-blank range can pop one right next to you.
 - 110–130 HP, speed 4.0, 12 melee damage, **25 coins**.
 
 ### Stalkers (night hunters)
 
-- Tall, dark-purple hooded zombies with bone claws and magenta glowing eyes.
+- **Fully black** zombies — same shape as a regular zombie, but skin, clothes, torn rags and eyes are all black.
 - **13.2 speed** — the fastest common zombie, just ahead of the hospital's 3-Leg Runner (12.8) — and they hit for 14.
 - They can appear in daylight (about 6%) but **swarm at night: 22% of normal spawns**.
 - 36–44 HP, **22 coins**. Back into a doorway or use a shotgun; don't try to outrun one in the open with a pistol.
 
 ### Armored Juggernauts (walking tanks)
 
-- Hulking grey-blue zombie in bolted salvage plate with glowing orange strips, spiked pauldrons and a riveted helmet.
+- Hulking green tank zombie in torn clothes (the old armour suit is gone) — still the horde's walking tank under the hood.
 - A blue **ARMORED JUGGERNAUT** health bar floats over its head within 80 studs, so you can pick it out of a crowd.
 - **Heavy armor:** it takes only **55%** of all incoming damage — guns, explosions, turrets and wire included. A blue `ARMOR` ping pops up when a hit is reduced.
 - **520–560 HP**, slow **4.4 speed**, **28 melee damage**, **85 coins**. It also bashes walls and wire for **14** per hit (regular zombies do 4–8).
@@ -258,7 +258,7 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 
 ### Hive Mothers (brood summoners)
 
-- Bloated red-brown zombie with glowing green egg sacs across her back.
+- Big green zombie in torn clothes with **dark-green brood sacs** across her back (same smooth look as the other zombies).
 - A green **HIVE MOTHER** health bar floats over her head within 80 studs.
 - While chasing a player, every **9 seconds** she births **2 brood zombies** (a crawler and a runner, alternating) with a growl and a pop, up to **4 alive at once**.
 - When killed she **bursts into 2 crawlers** where she stood (this replaces the normal 10% crawler chance).

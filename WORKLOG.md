@@ -1691,3 +1691,51 @@ and the 1000 x 1000 map was too spread out.
 
 - Playtest v38 in Studio and report anything that feels off (door widths,
   zombie flow through doors, lot density, fog clarity).
+
+## 2026-12-18 - Classic smooth green zombies, Nightstalker fully black (v39)
+
+Feedback: zombie models looked too pixelated and colourful. Wanted a smooth
+regular zombie with only green skin and torn clothes for every normal zombie
+(3-legged runner, 4-armed brute, crawlers with crawler animation + low HP, the
+tank) and a fully black Nightstalker; reference: classic "survive zombie arena"
+zombie skin.
+
+- `buildZombieModel()` rewritten for the common variants (`brute`, `runner`,
+  `crawler`, `sprinter`, `spitter`, `bloater`, `stalker`, `juggernaut`,
+  `hivemother` and the `normal` else branch):
+  - Single palette: smooth green skin (`Z_SKIN` 104/164/88 plus two darker
+    greens), torn grey-blue shirt (`Z_SHIRT` 98/104/114), dark torn trousers
+    (`Z_PANTS` 58/60/70), dark shoes, dark eyes/mouth. All parts use
+    `Enum.Material.SmoothPlastic` (no Sand/Slate/Fabric/Neon noise).
+  - Sleek torn-cloth detailing only: short ragged sleeves, skin "rips" on the
+    shirt front/back, ragged hem tatters, a knee rip, plain shoes, simple
+    dark eyes + mouth line. Removed all armour plates, glowing sacs, neon
+    eyes, bone spikes/claws, hoods/capes, belts/buckles, ribs, fangs, etc.
+  - Shapes kept so animation/baseY still fit: brute keeps 4 arms (ArmL/R +
+    ArmL2/R2), runner keeps 3 legs (LegL/R + LegBack), crawler keeps the
+    horizontal rig + crawler animation and 20 HP, sprinter stays lanky,
+    spitter stays bulky, bloater has a big green belly + open torn shirt
+    panels, juggernaut stays huge (no armour), hivemother keeps her size with
+    dark-green smooth brood sacs instead of glowing ones.
+  - `eye()` helper gained an optional `material` parameter (defaults to Neon
+    so boss eyes stay glowing); simplified zombies pass SmoothPlastic.
+- Nightstalker (`stalker`): normal zombie proportions with every part black
+  (skin 26/26/28, clothes 12/12/14, eyes/mouth near-black) — no glow, no
+  hood/cape/claws.
+- Unchanged: bosses (boss1 Abomination, boss2 Sprint Reaper, boss3 Mutant
+  Colossus), The Doctor and the Zombie Mech keep their special models.
+- README appearance bullets/table updated (Zombie look, Mutant table,
+  Bloater, Stalker, Armored Juggernaut, Hive Mother).
+
+**Verification**
+
+- Server compiles cleanly with `luau-compile`; place rebuilt
+  (`ZombieWaveDefense.rbxlx`, 440.1 KB).
+- Not playtested in Studio. Worth checking: all common zombies look smooth
+  green with torn clothes, brute has 4 arms, runner 3 legs, crawler crawls,
+  tank is huge, Nightstalker is fully black, bosses unchanged.
+
+**Next**
+
+- Playtest v39 in Studio; tweak greens/clothes shades or add torn-cloth
+  details if anything looks off.
