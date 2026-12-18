@@ -78,8 +78,8 @@ local CONFIG = {
 	skinCost = 500,
 
 	interiorPerBuilding = 10,
-	interiorActivateRange = 120,
-	interiorDespawnRange = 180,
+	interiorActivateRange = 80,
+	interiorDespawnRange = 120,
 	interiorHP = 34,
 	interiorHPBonus = 14,
 	interiorSpeed = 7,
@@ -184,6 +184,10 @@ local CONFIG = {
 
 	foodRespawn = 45,
 }
+
+-- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
+-- landmark is in view from the fort. X runs west-east, Z runs south-north.
+local MAP = { minX = -215, maxX = 215, minZ = -300, maxZ = 170 }
 
 ----------------------------------------------------------------
 -- CONTENT
@@ -1069,6 +1073,7 @@ local State = {
 	wireSign = nil,
 	turretSign = nil,
 	hud = {},
+	leaderboard = nil,
 
 	team = {},
 	teamCode = {},
@@ -1324,6 +1329,112 @@ local function insideBuilding(position)
 		end
 	end
 	return false
+end
+
+-- Building whose actual footprint (inside the walls, without the 1-stud pad that
+-- insideBuilding adds) contains position, or nil. Used to route zombies through
+-- doorways instead of blocking them at the building rectangle. Stored on State
+-- so the main chunk does not need another top-level local.
+State.buildingAt = function(position)
+	for _, box in ipairs(State.buildings) do
+		if position.X > box.minX + 1 and position.X < box.maxX - 1
+			and position.Z > box.minZ + 1 and position.Z < box.maxZ - 1 then
+			return box
+		end
+	end
+	return nil
+end
+
+-- True when the flat segment (ax, az) -> (bx, bz) touches the given rectangle.
+State.segmentHitsBox = function(ax, az, bx, bz, minX, maxX, minZ, maxZ)
+	local dx, dz = bx - ax, bz - az
+	local t0, t1 = 0, 1
+	local function clip(p, q)
+		if p == 0 then
+			return q >= 0
+		end
+		local r = q / p
+		if p < 0 then
+			if r > t1 then
+				return false
+			end
+			if r > t0 then
+				t0 = r
+			end
+		else
+			if r < t0 then
+				return false
+			end
+			if r < t1 then
+				t1 = r
+			end
+		end
+		return true
+	end
+	return clip(-dx, ax - minX) and clip(dx, maxX - ax) and clip(-dz, az - minZ) and clip(dz, maxZ - az)
+end
+
+-- Returns the point a zombie should walk toward to reach goal without cutting
+-- through a building: the goal itself when the way is clear, otherwise the
+-- best outside corner of the blocking building. The chosen corner is kept for
+-- a couple of seconds so the zombie walks all the way around the building
+-- instead of dithering at its corner.
+State.routeGoal = function(zombie, position, goal, now)
+	local ax, az = position.X, position.Z
+	local bx, bz = goal.X, goal.Z
+	local hits = State.segmentHitsBox
+	local blocker = nil
+	for _, box in ipairs(State.buildings) do
+		if hits(ax, az, bx, bz, box.minX + 0.8, box.maxX - 0.8, box.minZ + 0.8, box.maxZ - 0.8) then
+			blocker = box
+			break
+		end
+	end
+	if not blocker then
+		zombie.routeX = nil
+		zombie.routeZ = nil
+		return goal
+	end
+	local rx, rz = zombie.routeX, zombie.routeZ
+	if rx and now < (zombie.routeUntil or 0) then
+		local d = math.sqrt((rx - ax) * (rx - ax) + (rz - az) * (rz - az))
+		if d > 0.9 and not insideBuilding(Vector3.new(rx, 0, rz)) then
+			return Vector3.new(rx, 0, rz)
+		end
+	end
+	zombie.routeX = nil
+	zombie.routeZ = nil
+	local pad = 1.6
+	local fMinX, fMaxX = blocker.minX + 1, blocker.maxX - 1
+	local fMinZ, fMaxZ = blocker.minZ + 1, blocker.maxZ - 1
+	local corners = {
+		{ fMinX - pad, fMinZ - pad },
+		{ fMaxX + pad, fMinZ - pad },
+		{ fMinX - pad, fMaxZ + pad },
+		{ fMaxX + pad, fMaxZ + pad },
+	}
+	local bestX, bestZ, bestScore = nil, nil, math.huge
+	local eps = 0.05
+	for _, corner in ipairs(corners) do
+		local cx, cz = corner[1], corner[2]
+		local d = math.sqrt((cx - ax) * (cx - ax) + (cz - az) * (cz - az))
+		if d >= 1.2
+			and not insideBuilding(Vector3.new(cx, 0, cz))
+			and not hits(ax, az, cx, cz, fMinX + eps, fMaxX - eps, fMinZ + eps, fMaxZ - eps) then
+			local gx, gz = bx - cx, bz - cz
+			local score = d + math.sqrt(gx * gx + gz * gz)
+			if score < bestScore then
+				bestX, bestZ, bestScore = cx, cz, score
+			end
+		end
+	end
+	if not bestX then
+		return goal
+	end
+	zombie.routeX = bestX
+	zombie.routeZ = bestZ
+	zombie.routeUntil = now + 2.5
+	return Vector3.new(bestX, 0, bestZ)
 end
 
 local function rotateFlat(direction, angle)
@@ -1618,69 +1729,6 @@ local function makeHUD(player)
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
 	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  HOLD CLICK TO FIRE"
 
-	local board = Instance.new("Frame")
-	board.Name = "Leaderboards"
-	board.Position = UDim2.fromScale(0.015, 0.2)
-	board.Size = UDim2.fromScale(0.24, 0.66)
-	board.BackgroundTransparency = 1
-	board.Parent = gui
-
-	local function makeBoardPanel(topScale, title, accent)
-		local panel = Instance.new("Frame")
-		panel.Position = UDim2.fromScale(0, topScale)
-		panel.Size = UDim2.fromScale(1, 0.238)
-		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
-		panel.BackgroundTransparency = 0.38
-		panel.BorderSizePixel = 0
-		panel.Parent = board
-
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = panel
-
-		local padding = Instance.new("UIPadding")
-		padding.PaddingLeft = UDim.new(0, 8)
-		padding.PaddingRight = UDim.new(0, 8)
-		padding.PaddingTop = UDim.new(0, 4)
-		padding.PaddingBottom = UDim.new(0, 4)
-		padding.Parent = panel
-
-		local header = Instance.new("TextLabel")
-		header.Size = UDim2.new(1, 0, 0.18, 0)
-		header.BackgroundTransparency = 1
-		header.Font = Enum.Font.GothamBlack
-		header.TextScaled = true
-		header.TextXAlignment = Enum.TextXAlignment.Left
-		header.TextColor3 = accent
-		header.Text = title
-		header.Parent = panel
-		local headerLimit = Instance.new("UITextSizeConstraint")
-		headerLimit.MaxTextSize = 15
-		headerLimit.Parent = header
-
-		local body = Instance.new("TextLabel")
-		body.Size = UDim2.new(1, 0, 0.78, 0)
-		body.Position = UDim2.fromScale(0, 0.2)
-		body.BackgroundTransparency = 1
-		body.Font = Enum.Font.Gotham
-		body.TextScaled = true
-		body.TextXAlignment = Enum.TextXAlignment.Left
-		body.TextYAlignment = Enum.TextYAlignment.Top
-		body.TextColor3 = Color3.fromRGB(235, 238, 245)
-		body.Text = "Waiting for players..."
-		body.Parent = panel
-		local bodyLimit = Instance.new("UITextSizeConstraint")
-		bodyLimit.MaxTextSize = 13
-		bodyLimit.Parent = body
-
-		return body
-	end
-
-	local coinsBoard = makeBoardPanel(0, "MOST COINS", GOLD)
-	local timeBoard = makeBoardPanel(0.254, "LONGEST SURVIVAL", GREEN)
-	local survivedBoard = makeBoardPanel(0.508, "TIME SURVIVED", Color3.fromRGB(125, 200, 255))
-	local bossBoard = makeBoardPanel(0.762, "BOSS KILLS", Color3.fromRGB(255, 150, 110))
-
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
 	teamPanel.AnchorPoint = Vector2.new(1, 0)
@@ -1923,10 +1971,6 @@ local function makeHUD(player)
 		weapon = weaponLabel,
 		skin = skinLabel,
 		stowed = stowedLabel,
-		coinsBoard = coinsBoard,
-		timeBoard = timeBoard,
-		survivedBoard = survivedBoard,
-		bossBoard = bossBoard,
 		message = message,
 		messageToken = 0,
 		teamUi = {
@@ -2245,14 +2289,12 @@ local function updateLeaderboards()
 	local timeText = table.concat(timeLines, "\n")
 	local survivedText = table.concat(survivedLines, "\n")
 	local bossText = table.concat(bossLines, "\n")
-	for _, player in ipairs(Players:GetPlayers()) do
-		local hud = State.hud[player]
-		if hud and hud.coinsBoard then
-			hud.coinsBoard.Text = coinText
-			hud.timeBoard.Text = timeText
-			hud.survivedBoard.Text = survivedText
-			hud.bossBoard.Text = bossText
-		end
+	local board = State.leaderboard
+	if board then
+		board.coins.Text = coinText
+		board.time.Text = timeText
+		board.survived.Text = survivedText
+		board.boss.Text = bossText
 	end
 end
 
@@ -4172,22 +4214,24 @@ local function nearestPlayerToBuilding(building)
 end
 
 local function isOutdoorClear(position)
-	if math.abs(position.X) > 460 or math.abs(position.Z) > 460 then
+	if position.X < MAP.minX + 8 or position.X > MAP.maxX - 8
+		or position.Z < MAP.minZ + 8 or position.Z > MAP.maxZ - 8 then
 		return false
 	end
 	if insideBuilding(position) then
 		return false
 	end
-	if position.X > -78 and position.X < 78 and position.Z > -118 and position.Z < -16 then
+	if position.X > -70 and position.X < 70 and position.Z > -118 and position.Z < -20 then
 		return false
 	end
-	if position.X > -368 and position.X < -262 and position.Z > 18 and position.Z < 104 then
+	-- lake south-west of the church
+	if position.X > -196 and position.X < -136 and position.Z > -234 and position.Z < -192 then
 		return false
 	end
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position - position).Magnitude < 45 then
+		if root and (root.Position - position).Magnitude < 26 then
 			return false
 		end
 	end
@@ -4221,7 +4265,11 @@ local function randomOutdoorPoint()
 	end
 
 	for _ = 1, 60 do
-		local point = Vector3.new(math.random(-450, 450), 0, math.random(-450, 450))
+		local point = Vector3.new(
+			math.random(MAP.minX + 10, MAP.maxX - 10),
+			0,
+			math.random(MAP.minZ + 10, MAP.maxZ - 10)
+		)
 		if isOutdoorClear(point) then
 			return point
 		end
@@ -4235,7 +4283,7 @@ local function spawnAmbientZombie()
 	local variant = "normal"
 	if State.hospitalCenter then
 		local flat = Vector3.new(point.X - State.hospitalCenter.X, 0, point.Z - State.hospitalCenter.Z)
-		if flat.Magnitude < 110 and math.random() < 0.6 then
+		if flat.Magnitude < 85 and math.random() < 0.6 then
 			local mutantRoll = math.random()
 			if mutantRoll < 0.12 then
 				variant = "juggernaut"
@@ -4306,7 +4354,7 @@ do
 			local x = center.X + math.cos(angle) * radius
 			local z = center.Z + math.sin(angle) * radius
 			local point = Vector3.new(x, 0, z)
-			if math.abs(x) < 440 and z > -440 and z < 440
+			if x > MAP.minX + 10 and x < MAP.maxX - 10 and z > MAP.minZ + 10 and z < MAP.maxZ - 10
 				and not insideBase(point) and not insideBuilding(point) then
 				return point
 			end
@@ -5094,7 +5142,8 @@ end
 		local targets = {}
 		local minDistSq = MECH_POISON.minSpacing * MECH_POISON.minSpacing
 		local function canPlace(x, z)
-			if x < -440 or x > 440 or z < -430 or z > 440 then
+			if x < MAP.minX + 8 or x > MAP.maxX - 8
+				or z < MAP.minZ + 8 or z > MAP.maxZ - 8 then
 				return false
 			end
 			local flat = Vector3.new(x, 1, z)
@@ -5668,7 +5717,8 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 						blocked = true
 					end
 					newX, newZ = clampedX, clampedZ
-				elseif math.abs(newX) > 460 or math.abs(newZ) > 460
+				elseif newX < MAP.minX + 8 or newX > MAP.maxX - 8
+					or newZ < MAP.minZ + 8 or newZ > MAP.maxZ - 8
 					or insideBuilding(Vector3.new(newX, 0, newZ)) then
 					blocked = true
 					newX, newZ = position.X, position.Z
@@ -6823,7 +6873,10 @@ local function makeLamp(position, brightness, range)
 	light.Parent = bulb
 end
 
-local function makeSign(text, position, width)
+-- Physical wooden sign board. Building name labels are no longer drawn above
+-- the town (they floated through walls and buried the view); only the handful
+-- of info boards pass withText = true to show lettering on the board.
+local function makeSign(text, position, width, withText)
 	local board = newPart({
 		Name = "Sign",
 		Size = Vector3.new(width or 10, 3, 0.5),
@@ -6833,6 +6886,10 @@ local function makeSign(text, position, width)
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
+
+	if withText ~= true then
+		return
+	end
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(300, 70)
@@ -6882,8 +6939,10 @@ end
 local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor, opts)
 	opts = opts or {}
 	local thickness = 0.6
-	local doorWidth = 5
-	local doorHeight = 4.2
+	-- A Roblox avatar is about 5.3 studs tall, so the doorway has to be much
+	-- taller than a real door or the wall above it blocks the player's head.
+	local doorWidth = 7
+	local doorHeight = 7.0
 	local halfW = width * 0.5
 	local halfD = depth * 0.5
 	local zFront = cz - halfD
@@ -7027,7 +7086,7 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	local porchLamp = newPart({
 		Name = "PorchLamp",
 		Size = Vector3.new(0.85, 0.36, 0.28),
-		CFrame = CFrame.new(cx, doorHeight + 1.0, doorFace + outwardZ * 0.2),
+		CFrame = CFrame.new(cx, doorHeight + 0.62, doorFace + outwardZ * 0.2),
 		Color = Color3.fromRGB(255, 214, 140),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -7221,6 +7280,9 @@ local function buildBuilding(cx, cz, width, depth, height, wallColor, roofColor,
 	table.insert(State.buildings, {
 		cx = cx,
 		cz = cz,
+		doorX = cx,
+		doorZ = doorZ,
+		doorOut = outwardZ,
 		minX = cx - halfW - 1,
 		maxX = cx + halfW + 1,
 		minZ = cz - halfD - 1,
@@ -7781,11 +7843,12 @@ local function addGableRoof(cx, cz, width, depth, height, roofColor, opts)
 	}, workspace)
 end
 
-local function addAwning(cx, cz, depth, height, color)
+local function addAwning(cx, cz, depth, height, color, north)
+	local dirZ = north and 1 or -1
 	local stripeLight = color:Lerp(Color3.fromRGB(250, 244, 230), 0.62)
 	local centerY = height - 1.2
-	local centerZ = cz - depth * 0.5 - 2.2
-	local tilt = math.rad(-16)
+	local centerZ = cz + dirZ * (depth * 0.5 + 2.2)
+	local tilt = math.rad(16) * dirZ
 	for index = 1, 5 do
 		local x = cx + (index - 3) * 2.4
 		local stripeColor = (index % 2 == 1) and color or stripeLight
@@ -7800,14 +7863,14 @@ local function addAwning(cx, cz, depth, height, color)
 		}, workspace)
 	end
 	local outerY = centerY - math.sin(math.rad(16)) * 2.5
-	local outerZ = centerZ - math.cos(math.rad(16)) * 2.5
+	local outerZ = centerZ + dirZ * math.cos(math.rad(16)) * 2.5
 	for index = 1, 5 do
 		local x = cx + (index - 3) * 2.4
 		local stripeColor = (index % 2 == 1) and color or stripeLight
 		newPart({
 			Name = "AwningValance",
 			Size = Vector3.new(2.4, 0.6, 0.14),
-			CFrame = CFrame.new(x, outerY - 0.28, outerZ - 0.02),
+			CFrame = CFrame.new(x, outerY - 0.28, outerZ + dirZ * 0.02),
 			Color = stripeColor,
 			Material = Enum.Material.Fabric,
 			CanCollide = false,
@@ -7820,7 +7883,7 @@ local function addAwning(cx, cz, depth, height, color)
 		newPart({
 			Name = "AwningPost",
 			Size = Vector3.new(0.22, postH, 0.22),
-			CFrame = CFrame.new(cx + side * 5.6, postH * 0.5, outerZ + 0.25),
+			CFrame = CFrame.new(cx + side * 5.6, postH * 0.5, outerZ - dirZ * 0.25),
 			Color = Color3.fromRGB(58, 62, 70),
 			Material = Enum.Material.Metal,
 			CanCollide = false,
@@ -7969,14 +8032,14 @@ end
 -- RANDOM TOWN: 15 extra buildings that move every server
 ----------------------------------------------------------------
 local function placeCabin(cx, cz)
-	buildBuilding(cx, cz, 22, 18, 7, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), {
+	buildBuilding(cx, cz, 22, 18, 9, Color3.fromRGB(96, 72, 48), Color3.fromRGB(44, 36, 30), {
 		noRoof = true, wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
 		floorColor = Color3.fromRGB(82, 62, 44), roofMaterial = Enum.Material.Wood,
 		trimColor = Color3.fromRGB(64, 46, 32), trimMaterial = Enum.Material.Wood,
 		foundationColor = Color3.fromRGB(76, 72, 68), foundationMaterial = Enum.Material.Slate,
 		chimney = true, rails = true,
 	})
-	addGableRoof(cx, cz, 22, 18, 7, Color3.fromRGB(44, 36, 30), { roofMaterial = Enum.Material.Wood })
+	addGableRoof(cx, cz, 22, 18, 9, Color3.fromRGB(44, 36, 30), { roofMaterial = Enum.Material.Wood })
 	makeSign("ABANDONED CABIN", Vector3.new(cx, 12, cz - 9), 16)
 	furnishHouse(cx, cz, 22, 18, { "beans", "medkit" }, true, 40, "cabin_cash")
 end
@@ -7996,7 +8059,7 @@ local function placeTwoStory(cx, cz)
 end
 
 local function placeTrailer(cx, cz)
-	buildBuilding(cx, cz, 24, 12, 6, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76), {
+	buildBuilding(cx, cz, 24, 12, 8, Color3.fromRGB(140, 145, 150), Color3.fromRGB(70, 72, 76), {
 		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.SmoothPlastic,
 		floorColor = Color3.fromRGB(96, 98, 102), roofMaterial = Enum.Material.CorrodedMetal,
 		trimColor = Color3.fromRGB(88, 92, 98), trimMaterial = Enum.Material.DiamondPlate,
@@ -8149,7 +8212,7 @@ local function placeSurplus(cx, cz)
 end
 
 local function placeBlackMarket(cx, cz)
-	buildBuilding(cx, cz, 24, 18, 7, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30), {
+	buildBuilding(cx, cz, 24, 18, 8, Color3.fromRGB(74, 52, 52), Color3.fromRGB(32, 28, 30), {
 		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
 		floorColor = Color3.fromRGB(64, 58, 58), roofMaterial = Enum.Material.Slate,
 		trimColor = Color3.fromRGB(26, 22, 24), trimMaterial = Enum.Material.CorrodedMetal,
@@ -8191,11 +8254,9 @@ local NEW_TOWN = {
 	{ w = 26, d = 20, place = placePawn },
 }
 
-local FALLBACK_LOTS = {
-	{ 300, 250 }, { 330, 170 }, { 170, -160 }, { -300, 200 }, { -300, -200 },
-	{ 300, 300 }, { -300, 300 }, { 300, -20 }, { -300, -20 }, { 250, 20 },
-	{ -230, 20 }, { 250, 250 }, { 200, 320 }, { -330, -320 }, { -150, -250 },
-}
+-- Building lots for the 15 random town buildings live in buildWorld (see
+-- TOWN_LOTS there) to keep the main chunk's local-variable count under the
+-- Luau register limit.
 
 ----------------------------------------------------------------
 -- TURRETS
@@ -8792,7 +8853,8 @@ local function buildLobby()
 	makeSign(
 		"YOU DIED - WELCOME TO THE LOBBY\nSPIN " .. CONFIG.skinCost .. " COINS FOR GUN SKINS",
 		Vector3.new(x, y + 9, z),
-		24
+		24,
+		true
 	)
 
 	local spinPad = makePad(Vector3.new(x + 14, y + 0.3, z), Color3.fromRGB(255, 205, 60), buySkinSpin)
@@ -9096,21 +9158,121 @@ end
 -- MAP
 ----------------------------------------------------------------
 local function buildWorld()
+-- Physical leaderboard board inside the fort (to the right of the notice board).
+-- It lives in the world as a wooden frame with a dark screen and four panels,
+-- instead of covering the left side of every player's screen.
+local function buildLeaderboardBoard()
+	local bx, by, bz = 36, 5.9, -86
+	for _, px in ipairs({ bx - 7, bx + 7 }) do
+		newPart({
+			Name = "LeaderboardPost",
+			Size = Vector3.new(0.6, 9.8, 0.6),
+			CFrame = CFrame.new(px, 4.9, bz - 0.12),
+			Color = Color3.fromRGB(70, 52, 36),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	local board = newPart({
+		Name = "LeaderboardBoard",
+		Size = Vector3.new(16, 10, 0.5),
+		CFrame = CFrame.new(bx, by, bz),
+		Color = Color3.fromRGB(38, 30, 22),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "LeaderboardFrame",
+		Size = Vector3.new(16.6, 10.6, 0.3),
+		CFrame = CFrame.new(bx, by, bz - 0.16),
+		Color = Color3.fromRGB(70, 52, 36),
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	local surface = Instance.new("SurfaceGui")
+	surface.Name = "LeaderboardSurface"
+	surface.Face = Enum.NormalId.Back
+	surface.CanvasSize = Vector2.new(880, 550)
+	surface.LightInfluence = 0
+	surface.AlwaysOnTop = false
+	surface.Parent = board
+
+	local defs = {
+		{ key = "coins", title = "MOST COINS", color = GOLD },
+		{ key = "time", title = "LONGEST SURVIVAL", color = GREEN },
+		{ key = "survived", title = "TIME SURVIVED", color = Color3.fromRGB(125, 200, 255) },
+		{ key = "boss", title = "BOSS KILLS", color = Color3.fromRGB(255, 150, 110) },
+	}
+	local labels = {}
+	for index, def in ipairs(defs) do
+		local col = (index - 1) % 2
+		local row = math.floor((index - 1) / 2)
+		local panel = Instance.new("Frame")
+		panel.Name = "Panel" .. index
+		panel.Position = UDim2.fromScale(0.02 + col * 0.49, 0.03 + row * 0.49)
+		panel.Size = UDim2.fromScale(0.47, 0.46)
+		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+		panel.BackgroundTransparency = 0.08
+		panel.BorderSizePixel = 0
+		panel.Parent = surface
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = panel
+
+		local header = Instance.new("TextLabel")
+		header.Position = UDim2.fromScale(0.04, 0.04)
+		header.Size = UDim2.new(0.92, 0, 0.2, 0)
+		header.BackgroundTransparency = 1
+		header.Font = Enum.Font.GothamBlack
+		header.TextScaled = true
+		header.TextXAlignment = Enum.TextXAlignment.Left
+		header.TextColor3 = def.color
+		header.Text = def.title
+		header.Parent = panel
+		local headerLimit = Instance.new("UITextSizeConstraint")
+		headerLimit.MaxTextSize = 36
+		headerLimit.Parent = header
+
+		local body = Instance.new("TextLabel")
+		body.Position = UDim2.fromScale(0.04, 0.26)
+		body.Size = UDim2.new(0.92, 0, 0.7, 0)
+		body.BackgroundTransparency = 1
+		body.Font = Enum.Font.GothamBold
+		body.TextScaled = true
+		body.TextXAlignment = Enum.TextXAlignment.Left
+		body.TextYAlignment = Enum.TextYAlignment.Top
+		body.TextColor3 = Color3.fromRGB(235, 238, 245)
+		body.Text = "Waiting for players..."
+		body.Parent = panel
+		local bodyLimit = Instance.new("UITextSizeConstraint")
+		bodyLimit.MaxTextSize = 27
+		bodyLimit.Parent = body
+
+		labels[def.key] = body
+	end
+	State.leaderboard = labels
+end
+
 	for _, child in ipairs(workspace:GetChildren()) do
 		if child.Name == "Baseplate" or child:IsA("SpawnLocation") then
 			child:Destroy()
 		end
 	end
 
-	-- Overcast, sunless grey wasteland day: dim diffuse light, heavy grey fog,
-	-- a thick cloud deck and no sun / moon / stars in the sky.
+	-- Overcast, sunless grey wasteland day: dim diffuse light, grey haze, a thick
+	-- cloud deck and no sun / moon / stars. The haze is light enough now that
+	-- the whole compact town is in view from the fort.
 	Lighting.ClockTime = 13
 	Lighting.Brightness = 1.6
 	Lighting.Ambient = Color3.fromRGB(100, 102, 104)
 	Lighting.OutdoorAmbient = Color3.fromRGB(124, 126, 128)
 	Lighting.FogColor = Color3.fromRGB(150, 152, 150)
-	Lighting.FogStart = 70
-	Lighting.FogEnd = 560
+	Lighting.FogStart = 110
+	Lighting.FogEnd = 720
 	Lighting.GlobalShadows = true
 
 	pcall(function()
@@ -9134,12 +9296,12 @@ local function buildWorld()
 	end)
 
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.5
+	atmosphere.Density = 0.42
 	atmosphere.Offset = 0.2
 	atmosphere.Color = Color3.fromRGB(126, 130, 130)
 	atmosphere.Decay = Color3.fromRGB(62, 66, 66)
 	atmosphere.Glare = 0.05
-	atmosphere.Haze = 2.8
+	atmosphere.Haze = 2.2
 	atmosphere.Parent = Lighting
 	State.atmosphere = atmosphere
 
@@ -9151,20 +9313,24 @@ local function buildWorld()
 	colorCorrection.Parent = Lighting
 	State.colorCorrection = colorCorrection
 
-	-- 1000 x 1000 world
+	-- Compact 430 x 470 world (was 1000 x 1000)
+	local mapW = MAP.maxX - MAP.minX
+	local mapD = MAP.maxZ - MAP.minZ
+	local mapCX = (MAP.minX + MAP.maxX) * 0.5
+	local mapCZ = (MAP.minZ + MAP.maxZ) * 0.5
 	newPart({
 		Name = "Ground",
-		Size = Vector3.new(1000, 2, 1000),
-		CFrame = CFrame.new(0, -1, 0),
+		Size = Vector3.new(mapW, 2, mapD),
+		CFrame = CFrame.new(mapCX, -1, mapCZ),
 		Color = Color3.fromRGB(32, 40, 34),
 		Material = Enum.Material.Grass,
 	}, workspace)
 
 	for _, spec in ipairs({
-		{ size = Vector3.new(1000, 24, 4), position = Vector3.new(0, 12, -495) },
-		{ size = Vector3.new(1000, 24, 4), position = Vector3.new(0, 12, 495) },
-		{ size = Vector3.new(4, 24, 1000), position = Vector3.new(-495, 12, 0) },
-		{ size = Vector3.new(4, 24, 1000), position = Vector3.new(495, 12, 0) },
+		{ size = Vector3.new(mapW + 12, 24, 4), position = Vector3.new(mapCX, 12, MAP.minZ - 2) },
+		{ size = Vector3.new(mapW + 12, 24, 4), position = Vector3.new(mapCX, 12, MAP.maxZ + 2) },
+		{ size = Vector3.new(4, 24, mapD + 12), position = Vector3.new(MAP.minX - 2, 12, mapCZ) },
+		{ size = Vector3.new(4, 24, mapD + 12), position = Vector3.new(MAP.maxX + 2, 12, mapCZ) },
 	}) do
 		newPart({
 			Name = "ForestWall",
@@ -9175,11 +9341,12 @@ local function buildWorld()
 		}, workspace)
 	end
 
-	-- roads
+	-- roads: one main road from the fort gate to the north edge and one cross
+	-- road through the middle of town.
 	newPart({
 		Name = "MainRoad",
-		Size = Vector3.new(18, 0.14, 455),
-		CFrame = CFrame.new(0, 0.07, 200),
+		Size = Vector3.new(18, 0.14, 198),
+		CFrame = CFrame.new(0, 0.07, 69),
 		Color = Color3.fromRGB(44, 44, 48),
 		Material = Enum.Material.Asphalt,
 		CanCollide = false,
@@ -9187,8 +9354,8 @@ local function buildWorld()
 	}, workspace)
 	newPart({
 		Name = "CrossRoad",
-		Size = Vector3.new(700, 0.14, 16),
-		CFrame = CFrame.new(0, 0.08, 110),
+		Size = Vector3.new(mapW, 0.14, 16),
+		CFrame = CFrame.new(0, 0.08, 68),
 		Color = Color3.fromRGB(44, 44, 48),
 		Material = Enum.Material.Asphalt,
 		CanCollide = false,
@@ -9197,14 +9364,18 @@ local function buildWorld()
 
 	-- dirt paths to the POIs
 	for _, spec in ipairs({
-		{ size = Vector3.new(84, 0.12, 8), position = Vector3.new(51, 0.06, 45) },
-		{ size = Vector3.new(88, 0.12, 8), position = Vector3.new(-53, 0.06, 15) },
-		{ size = Vector3.new(110, 0.12, 8), position = Vector3.new(64, 0.06, 155) },
-		{ size = Vector3.new(8, 0.12, 20), position = Vector3.new(-195, 0.06, 128) },
-		{ size = Vector3.new(153, 0.12, 8), position = Vector3.new(85, 0.06, 235) },
-		{ size = Vector3.new(139, 0.12, 8), position = Vector3.new(-78, 0.06, 255) },
-		{ size = Vector3.new(185, 0.12, 8), position = Vector3.new(-157.5, 0.06, -104) },
-		{ size = Vector3.new(29, 0.12, 8), position = Vector3.new(23, 0.06, 300) },
+		{ size = Vector3.new(79, 0.12, 7), position = Vector3.new(48.5, 0.06, -22) },
+		{ size = Vector3.new(8, 0.12, 19), position = Vector3.new(88, 0.06, -13) },
+		{ size = Vector3.new(79, 0.12, 7), position = Vector3.new(-48.5, 0.06, -22) },
+		{ size = Vector3.new(8, 0.12, 19), position = Vector3.new(-88, 0.06, -13) },
+		{ size = Vector3.new(10, 0.12, 10), position = Vector3.new(92, 0.06, 80) },
+		{ size = Vector3.new(10, 0.12, 10), position = Vector3.new(-92, 0.06, 80) },
+		{ size = Vector3.new(9, 0.12, 32), position = Vector3.new(-70, 0.06, 92) },
+		{ size = Vector3.new(9, 0.12, 46), position = Vector3.new(36, 0.06, 99) },
+		{ size = Vector3.new(8, 0.12, 50), position = Vector3.new(118, 0.06, 101) },
+		{ size = Vector3.new(38, 0.12, 7), position = Vector3.new(103, 0.06, 126) },
+		{ size = Vector3.new(9, 0.12, 108), position = Vector3.new(150, 0.06, -84) },
+		{ size = Vector3.new(9, 0.12, 106), position = Vector3.new(-150, 0.06, -83) },
 		{ size = Vector3.new(10, 0.12, 130), position = Vector3.new(0, 0.06, -174) },
 	}) do
 		newPart({
@@ -9231,8 +9402,12 @@ local function buildWorld()
 		CanQuery = false,
 	}, workspace)
 
+	-- Four wall pieces with a 16-stud open gate in the front so players can
+	-- walk straight out to town. Zombies still attack the wall pieces; if the
+	-- wall falls, the gate is open for them too.
 	local barrierSpecs = {
-		{ size = Vector3.new(116, 2.6, 2), position = Vector3.new(0, 1.3, -35) },
+		{ size = Vector3.new(50, 2.6, 2), position = Vector3.new(-33, 1.3, -35) },
+		{ size = Vector3.new(50, 2.6, 2), position = Vector3.new(33, 1.3, -35) },
 		{ size = Vector3.new(2, 2.6, 42), position = Vector3.new(-58, 1.3, -56) },
 		{ size = Vector3.new(2, 2.6, 42), position = Vector3.new(58, 1.3, -56) },
 	}
@@ -9264,15 +9439,15 @@ local function buildWorld()
 	for _, x in ipairs({ -9, 9 }) do
 		newPart({
 			Name = "SignPost",
-			Size = Vector3.new(0.5, 6.4, 0.5),
-			CFrame = CFrame.new(x, 3.2, -35),
+			Size = Vector3.new(0.5, 8.6, 0.5),
+			CFrame = CFrame.new(x, 4.3, -35),
 			Color = Color3.fromRGB(70, 52, 36),
 			Material = Enum.Material.Wood,
 			CanCollide = false,
 			CanQuery = false,
 		}, workspace)
 	end
-	makeSign("FORT ZOMBIE", Vector3.new(0, 6.6, -35), 18)
+	makeSign("FORT ZOMBIE", Vector3.new(0, 8.0, -35), 18, true)
 
 	-- How-to-play notice board beside the spawn path to the shop pads.
 	for _, x in ipairs({ 12, 28 }) do
@@ -9286,7 +9461,9 @@ local function buildWorld()
 			CanQuery = false,
 		}, workspace)
 	end
-	makeSign("HOW TO PLAY\nLOOT GUNS IN TOWN - Q SWAPS - SHIFT SPRINTS\nDIE = NEW RUN WITH ONLY THE PISTOL\nLEAVE ALIVE = YOUR RUN RESUMES WHEN YOU REJOIN", Vector3.new(20, 5.6, -76), 16)
+	makeSign("HOW TO PLAY\nLOOT GUNS IN TOWN - Q SWAPS - SHIFT SPRINTS\nDIE = NEW RUN WITH ONLY THE PISTOL\nLEAVE ALIVE = YOUR RUN RESUMES WHEN YOU REJOIN", Vector3.new(20, 5.6, -76), 16, true)
+
+	buildLeaderboardBoard()
 
 	for _, spec in ipairs({
 		{ position = Vector3.new(-22, 0, -54), size = Vector3.new(4, 4, 4) },
@@ -9441,62 +9618,60 @@ local function buildWorld()
 	-- STREETLIGHTS + CARS
 	----------------------------------------------------------------
 	for _, spot in ipairs({
-		Vector2.new(13, -8), Vector2.new(-13, 70),
-		Vector2.new(13, 170), Vector2.new(-13, 245),
-		Vector2.new(13, 330), Vector2.new(-13, 400),
+		Vector2.new(13, -18), Vector2.new(-13, 24), Vector2.new(13, 44),
+		Vector2.new(-13, 88), Vector2.new(13, 112), Vector2.new(-13, 146),
 	}) do
 		makeStreetlight(spot.X, spot.Y)
 	end
 
-	makeCar(13, 20, 0, Color3.fromRGB(120, 70, 60))
-	makeCar(-13, 90, 180, Color3.fromRGB(80, 100, 120))
-	makeCar(13, 210, 0, Color3.fromRGB(110, 110, 80))
-	makeCar(-13, 270, 180, Color3.fromRGB(90, 90, 90))
-	makeCar(13, 360, 0, Color3.fromRGB(100, 76, 70))
-	makeCar(-13, 410, 180, Color3.fromRGB(74, 92, 88))
+	makeCar(13, 6, 0, Color3.fromRGB(120, 70, 60))
+	makeCar(-13, 34, 180, Color3.fromRGB(80, 100, 120))
+	makeCar(13, 100, 0, Color3.fromRGB(110, 110, 80))
+	makeCar(-13, 130, 180, Color3.fromRGB(90, 90, 90))
+	makeCar(13, 156, 0, Color3.fromRGB(100, 76, 70))
 
 	----------------------------------------------------------------
 	-- DINER (food)
 	----------------------------------------------------------------
-	buildBuilding(110, 45, 34, 22, 9, Color3.fromRGB(120, 66, 58), Color3.fromRGB(54, 42, 38), {
+	buildBuilding(88, 12, 34, 22, 9, Color3.fromRGB(120, 66, 58), Color3.fromRGB(54, 42, 38), {
 		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Concrete,
 		floorColor = Color3.fromRGB(150, 146, 138), roofMaterial = Enum.Material.Metal,
 		trimColor = Color3.fromRGB(64, 68, 76), trimMaterial = Enum.Material.Metal,
 		foundationColor = Color3.fromRGB(92, 92, 96), foundationMaterial = Enum.Material.Concrete,
 		windowColor = Color3.fromRGB(250, 170, 110), roofUnit = true,
 	})
-	addAwning(110, 45, 22, 9, Color3.fromRGB(200, 70, 60))
-	makeSign("DINER", Vector3.new(110, 12, 34), 14)
-	makeTable(110, 50, 20, 4, 2.4)
-	makeFood(Vector3.new(102, 3.0, 50), "burger")
-	makeFood(Vector3.new(110, 2.65, 50), "soda")
-	makeFood(Vector3.new(118, 3.0, 50), "burger")
-	makeTable(120, 38, 4, 4, 2.1)
-	makeFood(Vector3.new(120, 2.35, 38), "soda")
-	makeLamp(Vector3.new(110, 6.4, 45), 1.5, 26)
+	addAwning(88, 12, 22, 9, Color3.fromRGB(200, 70, 60))
+	makeSign("DINER", Vector3.new(88, 12, 1), 14)
+	makeTable(88, 17, 20, 4, 2.4)
+	makeFood(Vector3.new(80, 3.0, 17), "burger")
+	makeFood(Vector3.new(88, 2.65, 17), "soda")
+	makeFood(Vector3.new(96, 3.0, 17), "burger")
+	makeTable(98, 5, 4, 4, 2.1)
+	makeFood(Vector3.new(98, 2.35, 5), "soda")
+	makeLamp(Vector3.new(88, 6.4, 12), 1.5, 26)
 
 	----------------------------------------------------------------
 	-- HOUSE A (food, flashlight, cash)
 	----------------------------------------------------------------
-	buildBuilding(-110, 15, 26, 20, 8, Color3.fromRGB(92, 92, 98), Color3.fromRGB(48, 44, 44), {
+	buildBuilding(-88, 10, 26, 20, 8, Color3.fromRGB(92, 92, 98), Color3.fromRGB(48, 44, 44), {
 		wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.WoodPlanks,
 		floorColor = Color3.fromRGB(80, 62, 46), roofMaterial = Enum.Material.Slate,
 		trimColor = Color3.fromRGB(60, 58, 62), trimMaterial = Enum.Material.Wood,
 		shutters = true, shutterColor = Color3.fromRGB(58, 76, 100), shutterMaterial = Enum.Material.Wood,
 		chimney = true, rails = true,
 	})
-	makeSign("ABANDONED HOUSE", Vector3.new(-110, 11, 5), 18)
-	makeTable(-110, 18, 6, 3, 2.3)
-	makeFood(Vector3.new(-111, 2.5, 18), "beans")
-	makeTable(-102, 10, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(-102, 1.8, 10))
-	makeCashStash(Vector3.new(-118, 0, 21), 45, "houseA_cash")
-	makeLamp(Vector3.new(-110, 6, 15), 1.4, 24)
+	makeSign("ABANDONED HOUSE", Vector3.new(-88, 11, 0), 18)
+	makeTable(-88, 13, 6, 3, 2.3)
+	makeFood(Vector3.new(-89, 2.5, 13), "beans")
+	makeTable(-80, 5, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(-80, 1.8, 5))
+	makeCashStash(Vector3.new(-96, 0, 16), 45, "houseA_cash")
+	makeLamp(Vector3.new(-88, 6, 10), 1.4, 24)
 
 	----------------------------------------------------------------
 	-- HOUSE B (medkit, flashlight, cash)
 	----------------------------------------------------------------
-	buildBuilding(-195, 145, 28, 22, 9, Color3.fromRGB(110, 96, 80), Color3.fromRGB(50, 40, 36), {
+	buildBuilding(-92, 96, 28, 22, 9, Color3.fromRGB(110, 96, 80), Color3.fromRGB(50, 40, 36), {
 		wallMaterial = Enum.Material.WoodPlanks, floorMaterial = Enum.Material.WoodPlanks,
 		floorColor = Color3.fromRGB(86, 66, 46), roofMaterial = Enum.Material.Slate,
 		trimColor = Color3.fromRGB(76, 62, 48), trimMaterial = Enum.Material.Wood,
@@ -9504,77 +9679,77 @@ local function buildWorld()
 		shutters = true, shutterColor = Color3.fromRGB(92, 60, 46), shutterMaterial = Enum.Material.Wood,
 		chimney = true, rails = true,
 	})
-	makeSign("ABANDONED HOUSE", Vector3.new(-195, 12, 134), 18)
-	makeTable(-195, 150, 7, 3, 2.3)
-	makeFood(Vector3.new(-195, 2.45, 150), "medkit")
-	makeTable(-188, 139, 4, 3, 1.8)
-	makeFood(Vector3.new(-188, 2.05, 139), "soda")
-	makeTable(-205, 155, 4, 3, 1.8)
-	makeFlashlightPickup(Vector3.new(-205, 1.825, 155))
-	makeCashStash(Vector3.new(-188, 0, 142), 55, "houseB_cash")
-	makeLamp(Vector3.new(-195, 6.8, 145), 1.4, 26)
+	makeSign("ABANDONED HOUSE", Vector3.new(-92, 12, 85), 18)
+	makeTable(-92, 101, 7, 3, 2.3)
+	makeFood(Vector3.new(-92, 2.45, 101), "medkit")
+	makeTable(-85, 90, 4, 3, 1.8)
+	makeFood(Vector3.new(-85, 2.05, 90), "soda")
+	makeTable(-102, 106, 4, 3, 1.8)
+	makeFlashlightPickup(Vector3.new(-102, 1.825, 106))
+	makeCashStash(Vector3.new(-85, 0, 93), 55, "houseB_cash")
+	makeLamp(Vector3.new(-92, 6.8, 96), 1.4, 26)
 
 	----------------------------------------------------------------
 	-- HOUSE C (food, cash)
 	----------------------------------------------------------------
-	buildBuilding(175, 235, 26, 20, 8, Color3.fromRGB(86, 94, 104), Color3.fromRGB(44, 46, 50), {
+	buildBuilding(88, 140, 26, 20, 8, Color3.fromRGB(86, 94, 104), Color3.fromRGB(44, 46, 50), {
 		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.WoodPlanks,
 		floorColor = Color3.fromRGB(84, 70, 56), roofMaterial = Enum.Material.Slate,
 		trimColor = Color3.fromRGB(60, 66, 78), trimMaterial = Enum.Material.Wood,
 		shutters = true, shutterColor = Color3.fromRGB(60, 70, 86), shutterMaterial = Enum.Material.Wood,
 		chimney = true, rails = true,
 	})
-	makeSign("ABANDONED HOUSE", Vector3.new(175, 11, 225), 18)
-	makeTable(175, 240, 6, 3, 2.3)
-	makeFood(Vector3.new(175, 2.9, 240), "burger")
-	makeTable(183, 230, 4, 3, 1.8)
-	makeFood(Vector3.new(183, 2.0, 230), "beans")
-	makeCashStash(Vector3.new(165, 0, 228), 45, "houseC_cash")
-	makeLamp(Vector3.new(175, 6, 235), 1.4, 24)
+	makeSign("ABANDONED HOUSE", Vector3.new(88, 11, 130), 18)
+	makeTable(88, 145, 6, 3, 2.3)
+	makeFood(Vector3.new(88, 2.9, 145), "burger")
+	makeTable(96, 135, 4, 3, 1.8)
+	makeFood(Vector3.new(96, 2.0, 135), "beans")
+	makeCashStash(Vector3.new(78, 0, 133), 45, "houseC_cash")
+	makeLamp(Vector3.new(88, 6, 140), 1.4, 24)
 
 	----------------------------------------------------------------
 	-- GUN SHOP (free guns + cash)
 	----------------------------------------------------------------
-	buildBuilding(135, 155, 32, 22, 10, Color3.fromRGB(74, 82, 96), Color3.fromRGB(38, 42, 50), {
+	buildBuilding(92, 96, 32, 22, 10, Color3.fromRGB(74, 82, 96), Color3.fromRGB(38, 42, 50), {
 		wallMaterial = Enum.Material.Concrete, floorMaterial = Enum.Material.Concrete,
 		floorColor = Color3.fromRGB(100, 102, 106), roofMaterial = Enum.Material.DiamondPlate,
 		trimColor = Color3.fromRGB(38, 42, 50), trimMaterial = Enum.Material.Metal,
 		foundationColor = Color3.fromRGB(72, 74, 80), foundationMaterial = Enum.Material.Concrete,
 		windowColor = Color3.fromRGB(90, 110, 130), roofUnit = true,
 	})
-	makeSign("GUN SHOP", Vector3.new(135, 13, 144), 14)
-	makeGunRack("smg", Vector3.new(124, 0, 150))
-	makeGunRack("viper", Vector3.new(124, 0, 153))
-	makeGunRack("shotgun", Vector3.new(124, 0, 156))
-	makeGunRack("rifle", Vector3.new(124, 0, 162))
-	makeGunRack("magnum", Vector3.new(124, 0, 147))
-	makeGunRack("sniper", Vector3.new(146, 0, 148))
-	makeGunRack("carbine", Vector3.new(146, 0, 154))
-	makeGunRack("autoshotgun", Vector3.new(146, 0, 160))
-	makeTable(141, 163, 16, 3, 2.4)
-	makeCashStash(Vector3.new(141, 2.3, 163), 70, "gunshop_cash")
-	makeLamp(Vector3.new(135, 7.4, 155), 1.6, 28)
+	makeSign("GUN SHOP", Vector3.new(92, 13, 85), 14)
+	makeGunRack("smg", Vector3.new(81, 0, 91))
+	makeGunRack("viper", Vector3.new(81, 0, 94))
+	makeGunRack("shotgun", Vector3.new(81, 0, 97))
+	makeGunRack("rifle", Vector3.new(81, 0, 103))
+	makeGunRack("magnum", Vector3.new(81, 0, 88))
+	makeGunRack("sniper", Vector3.new(103, 0, 89))
+	makeGunRack("carbine", Vector3.new(103, 0, 95))
+	makeGunRack("autoshotgun", Vector3.new(103, 0, 101))
+	makeTable(98, 104, 16, 3, 2.4)
+	makeCashStash(Vector3.new(98, 2.3, 104), 70, "gunshop_cash")
+	makeLamp(Vector3.new(92, 7.4, 96), 1.6, 28)
 
 	----------------------------------------------------------------
 	-- GAS STATION (food)
 	----------------------------------------------------------------
-	buildBuilding(-160, 255, 24, 18, 8, Color3.fromRGB(96, 88, 70), Color3.fromRGB(40, 40, 38), {
+	buildBuilding(-70, 140, 24, 18, 8, Color3.fromRGB(96, 88, 70), Color3.fromRGB(40, 40, 38), {
 		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
 		floorColor = Color3.fromRGB(110, 106, 96), roofMaterial = Enum.Material.Metal,
 		trimColor = Color3.fromRGB(64, 58, 46), trimMaterial = Enum.Material.Metal,
 		foundationColor = Color3.fromRGB(90, 86, 80), foundationMaterial = Enum.Material.Concrete,
 		roofUnit = true,
 	})
-	makeSign("GAS STATION", Vector3.new(-160, 11, 246), 16)
-	makeTable(-160, 258, 8, 3, 2.3)
-	makeFood(Vector3.new(-162, 2.55, 258), "soda")
-	makeFood(Vector3.new(-158, 2.9, 258), "burger")
-	makeFood(Vector3.new(-164, 2.5, 258), "beans")
-	for _, x in ipairs({ -170, -150 }) do
+	makeSign("GAS STATION", Vector3.new(-70, 11, 131), 16)
+	makeTable(-70, 143, 8, 3, 2.3)
+	makeFood(Vector3.new(-72, 2.55, 143), "soda")
+	makeFood(Vector3.new(-68, 2.9, 143), "burger")
+	makeFood(Vector3.new(-74, 2.5, 143), "beans")
+	for _, x in ipairs({ -80, -60 }) do
 		newPart({
 			Name = "CanopyPost",
 			Size = Vector3.new(0.5, 5, 0.5),
-			CFrame = CFrame.new(x, 2.5, 232),
+			CFrame = CFrame.new(x, 2.5, 117),
 			Color = Color3.fromRGB(70, 70, 66),
 			Material = Enum.Material.Metal,
 			CanCollide = false,
@@ -9583,36 +9758,37 @@ local function buildWorld()
 	newPart({
 		Name = "CanopyRoof",
 		Size = Vector3.new(26, 0.4, 14),
-		CFrame = CFrame.new(-160, 5.2, 232),
+		CFrame = CFrame.new(-70, 5.2, 117),
 		Color = Color3.fromRGB(120, 110, 90),
 		Material = Enum.Material.Metal,
 		CanCollide = true,
 	}, workspace)
-	for _, x in ipairs({ -166, -154 }) do
+	for _, x in ipairs({ -76, -64 }) do
 		newPart({
 			Name = "GasPump",
 			Size = Vector3.new(1.6, 3, 1.2),
-			CFrame = CFrame.new(x, 1.5, 232),
+			CFrame = CFrame.new(x, 1.5, 117),
 			Color = Color3.fromRGB(160, 60, 50),
 			Material = Enum.Material.CorrodedMetal,
 			CanCollide = true,
 		}, workspace)
 	end
-	makeLamp(Vector3.new(-160, 7, 255), 1.4, 24)
+	makeLamp(Vector3.new(-70, 7, 140), 1.4, 24)
 
 	----------------------------------------------------------------
 	-- CHURCH (medkits, flashlight, graveyard)
 	----------------------------------------------------------------
-	buildBuilding(-235, -75, 30, 42, 14, Color3.fromRGB(120, 116, 108), Color3.fromRGB(44, 42, 40), {
+	buildBuilding(-150, -165, 30, 42, 14, Color3.fromRGB(120, 116, 108), Color3.fromRGB(44, 42, 40), {
+		doorNorth = true,
 		wallMaterial = Enum.Material.Granite, floorMaterial = Enum.Material.Marble,
 		floorColor = Color3.fromRGB(120, 116, 110), roofMaterial = Enum.Material.Slate,
 		trimColor = Color3.fromRGB(86, 82, 76), trimMaterial = Enum.Material.Marble,
 		foundationColor = Color3.fromRGB(80, 78, 74), foundationMaterial = Enum.Material.Granite,
 		windowColor = Color3.fromRGB(150, 130, 90), rails = true,
 	})
-	makeSign("CHURCH", Vector3.new(-235, 17, -96), 12)
-	for _, z in ipairs({ -84, -78, -72 }) do
-		for _, x in ipairs({ -243, -227 }) do
+	makeSign("CHURCH", Vector3.new(-150, 17, -142), 12)
+	for _, z in ipairs({ -156, -162, -168 }) do
+		for _, x in ipairs({ -158, -142 }) do
 			newPart({
 				Name = "Pew",
 				Size = Vector3.new(9, 0.4, 1.6),
@@ -9634,18 +9810,18 @@ local function buildWorld()
 	newPart({
 		Name = "Altar",
 		Size = Vector3.new(8, 1.6, 2.4),
-		CFrame = CFrame.new(-235, 0.8, -60),
+		CFrame = CFrame.new(-150, 0.8, -180),
 		Color = Color3.fromRGB(104, 84, 62),
 		Material = Enum.Material.Wood,
 		CanCollide = true,
 	}, workspace)
-	makeFood(Vector3.new(-237, 1.6, -60), "medkit")
-	makeFood(Vector3.new(-233, 1.6, -60), "medkit")
-	makeFlashlightPickup(Vector3.new(-238, 1.55, -60))
+	makeFood(Vector3.new(-152, 1.6, -180), "medkit")
+	makeFood(Vector3.new(-148, 1.6, -180), "medkit")
+	makeFlashlightPickup(Vector3.new(-153, 1.55, -180))
 	newPart({
 		Name = "Steeple",
 		Size = Vector3.new(10, 6, 10),
-		CFrame = CFrame.new(-235, 17, -60),
+		CFrame = CFrame.new(-150, 17, -180),
 		Color = Color3.fromRGB(120, 116, 108),
 		Material = Enum.Material.Slate,
 		CanCollide = true,
@@ -9653,17 +9829,17 @@ local function buildWorld()
 	newPart({
 		Name = "SteepleRoof",
 		Size = Vector3.new(12, 0.6, 12),
-		CFrame = CFrame.new(-235, 20.3, -60),
+		CFrame = CFrame.new(-150, 20.3, -180),
 		Color = Color3.fromRGB(60, 58, 56),
 		Material = Enum.Material.Slate,
 		CanCollide = true,
 	}, workspace)
-	makeLamp(Vector3.new(-235, 8, -75), 1.6, 30)
+	makeLamp(Vector3.new(-150, 8, -165), 1.6, 30)
 
 	for index, spot in ipairs({
-		Vector2.new(-262, -40), Vector2.new(-252, -46), Vector2.new(-270, -52),
-		Vector2.new(-256, -30), Vector2.new(-244, -38), Vector2.new(-268, -30),
-		Vector2.new(-250, -22), Vector2.new(-262, -18),
+		Vector2.new(-190, -150), Vector2.new(-180, -154), Vector2.new(-188, -162),
+		Vector2.new(-172, -158), Vector2.new(-192, -170), Vector2.new(-178, -166),
+		Vector2.new(-184, -176), Vector2.new(-172, -174),
 	}) do
 		makeTombstone(spot.X, spot.Y, index * 17)
 	end
@@ -9671,21 +9847,22 @@ local function buildWorld()
 	----------------------------------------------------------------
 	-- WAREHOUSE (minigun + cash)
 	----------------------------------------------------------------
-	buildBuilding(235, 130, 46, 32, 13, Color3.fromRGB(86, 88, 92), Color3.fromRGB(40, 42, 46), {
+	buildBuilding(165, 138, 46, 32, 13, Color3.fromRGB(86, 88, 92), Color3.fromRGB(40, 42, 46), {
 		wallMaterial = Enum.Material.CorrodedMetal, floorMaterial = Enum.Material.Concrete,
 		floorColor = Color3.fromRGB(96, 96, 98), roofMaterial = Enum.Material.CorrodedMetal,
 		trimColor = Color3.fromRGB(48, 50, 56), trimMaterial = Enum.Material.DiamondPlate,
 		foundationColor = Color3.fromRGB(70, 72, 76), foundationMaterial = Enum.Material.Concrete,
 		windowColor = Color3.fromRGB(74, 90, 104), roofUnit = true,
 	})
-	makeSign("WAREHOUSE", Vector3.new(235, 16, 114), 16)
-	makeGunRack("minigun", Vector3.new(222, 0, 138))
-	makeGunRack("flamethrower", Vector3.new(248, 0, 134))
-	makeCashStash(Vector3.new(248, 0, 140), 80, "warehouse_cash")
-	makeTable(235, 120, 8, 3, 2.3)
-	makeFood(Vector3.new(235, 2.45, 120), "medkit")
+	makeSign("WAREHOUSE", Vector3.new(165, 16, 122), 16)
+	makeGunRack("minigun", Vector3.new(152, 0, 146))
+	makeGunRack("flamethrower", Vector3.new(178, 0, 142))
+	makeCashStash(Vector3.new(178, 0, 148), 80, "warehouse_cash")
+	makeTable(165, 128, 8, 3, 2.3)
+	makeFood(Vector3.new(165, 2.45, 128), "medkit")
 	for _, spot in ipairs({
-		Vector2.new(218, 120), Vector2.new(220, 126), Vector2.new(250, 118), Vector2.new(252, 126),
+		Vector2.new(148, 128), Vector2.new(150, 134),
+		Vector2.new(180, 126), Vector2.new(182, 134),
 	}) do
 		newPart({
 			Name = "WarehouseCrate",
@@ -9696,18 +9873,19 @@ local function buildWorld()
 			CanCollide = true,
 		}, workspace)
 	end
-	makeLamp(Vector3.new(235, 10, 130), 1.8, 34)
+	makeLamp(Vector3.new(165, 10, 138), 1.8, 34)
 
 	----------------------------------------------------------------
 	-- MILITARY CHECKPOINT (RPG)
 	----------------------------------------------------------------
-	makeSign("CHECKPOINT", Vector3.new(40, 9, 286), 16)
-	makeTent(40, 300)
-	makeGunRack("rpg", Vector3.new(40, 0, 300))
-	makeGunRack("plasma", Vector3.new(30, 0, 294))
-	makeGunRack("rocketpod", Vector3.new(50, 0, 294))
+	makeSign("CHECKPOINT", Vector3.new(36, 9, 124), 16)
+	makeTent(36, 138)
+	makeGunRack("rpg", Vector3.new(36, 0, 138))
+	makeGunRack("plasma", Vector3.new(26, 0, 132))
+	makeGunRack("rocketpod", Vector3.new(46, 0, 132))
 	for _, offset in ipairs({
-		Vector2.new(20, 292), Vector2.new(20, 296), Vector2.new(60, 292), Vector2.new(60, 296),
+		Vector2.new(16, 130), Vector2.new(16, 134),
+		Vector2.new(56, 130), Vector2.new(56, 134),
 	}) do
 		newPart({
 			Name = "CheckpointSandbag",
@@ -9718,7 +9896,7 @@ local function buildWorld()
 			CanCollide = true,
 		}, workspace)
 	end
-	for _, spot in ipairs({ Vector2.new(28, 306), Vector2.new(52, 306) }) do
+	for _, spot in ipairs({ Vector2.new(24, 144), Vector2.new(48, 144) }) do
 		newPart({
 			Name = "AmmoCrate",
 			Size = Vector3.new(4, 3, 3),
@@ -9728,7 +9906,7 @@ local function buildWorld()
 			CanCollide = true,
 		}, workspace)
 	end
-	makeFood(Vector3.new(28, 3.0, 306), "medkit")
+	makeFood(Vector3.new(24, 3.0, 144), "medkit")
 
 	----------------------------------------------------------------
 	-- MERCY HOSPITAL (mutant zone)
@@ -9864,13 +10042,14 @@ local function buildWorld()
 		makeLamp(Vector3.new(cx - 11, 8.2, cz), 1.5, 30)
 		makeLamp(Vector3.new(cx + 11, 8.2, cz), 1.5, 30)
 	end
-	placeSchool(-245, 240)
+	placeSchool(-178, 140)
 
 	----------------------------------------------------------------
 	-- POLICE HQ (south-east, armory)
 	----------------------------------------------------------------
 	local function placePoliceHQ(cx, cz)
 		buildBuilding(cx, cz, 44, 28, 11, Color3.fromRGB(66, 84, 122), Color3.fromRGB(34, 40, 52), {
+			doorNorth = true,
 			population = 14,
 			wallMaterial = Enum.Material.Brick, floorMaterial = Enum.Material.Pavement,
 			floorColor = Color3.fromRGB(122, 126, 134), roofMaterial = Enum.Material.Slate,
@@ -9878,55 +10057,60 @@ local function buildWorld()
 			foundationColor = Color3.fromRGB(84, 86, 92), foundationMaterial = Enum.Material.Concrete,
 			windowColor = Color3.fromRGB(96, 140, 190), roofUnit = true,
 		})
-		addAwning(cx, cz, 28, 11, Color3.fromRGB(40, 58, 96))
-		makeSign("POLICE HQ", Vector3.new(cx, 14.5, cz - 14), 20)
+		addAwning(cx, cz, 28, 11, Color3.fromRGB(40, 58, 96), true)
+		makeSign("POLICE HQ", Vector3.new(cx, 14.5, cz + 14), 20)
 		-- evidence lockup: four gun racks
 		makeGunRack("viper", Vector3.new(cx - 19, 0, cz - 7))
 		makeGunRack("carbine", Vector3.new(cx - 19, 0, cz - 1))
 		makeGunRack("autoshotgun", Vector3.new(cx - 19, 0, cz + 5))
 		makeGunRack("lmg", Vector3.new(cx + 19, 0, cz - 4))
-		-- confiscated cash + medkits on the front desk
-		makeTable(cx + 8, cz + 8, 12, 3, 2.4)
-		makeCashStash(Vector3.new(cx + 10, 2.3, cz + 8), 130, "policehq_cash")
-		makeFoodOnTable("medkit", cx + 4, cz + 8, 2.4)
-		makeFoodOnTable("medkit", cx + 6, cz + 8, 2.4)
-		makeTable(cx - 12, cz + 8, 6, 3, 1.8)
-		makeFlashlightPickup(Vector3.new(cx - 12, 1.825, cz + 8))
+		-- confiscated cash + medkits on the back desk (south wall, away from the door)
+		makeTable(cx + 8, cz - 8, 12, 3, 2.4)
+		makeCashStash(Vector3.new(cx + 10, 2.3, cz - 8), 130, "policehq_cash")
+		makeFoodOnTable("medkit", cx + 4, cz - 8, 2.4)
+		makeFoodOnTable("medkit", cx + 6, cz - 8, 2.4)
+		makeTable(cx - 12, cz - 8, 6, 3, 1.8)
+		makeFlashlightPickup(Vector3.new(cx - 12, 1.825, cz - 8))
 		makeLamp(Vector3.new(cx - 11, 8.4, cz), 1.6, 30)
 		makeLamp(Vector3.new(cx + 11, 8.4, cz), 1.6, 30)
 	end
-	placePoliceHQ(245, -235)
+	placePoliceHQ(150, -160)
 
 	----------------------------------------------------------------
 	-- RANDOM TOWN: 15 extra buildings placed fresh every server
 	----------------------------------------------------------------
+	-- Building lots. Each lot is a rectangle that never overlaps a landmark,
+	-- road or another lot; w/d is the largest building footprint the lot holds
+	-- with a 6-stud grassy margin all around. Every server shuffles which 15 of
+	-- the 16 lots are used and which building goes on which lot, so the town
+	-- changes every server but every building always fits.
+	local TOWN_LOTS = {
+		{ x = -170, z = -7, w = 48, d = 34 },   -- far south-west of the gate
+		{ x = -173, z = 36, w = 42, d = 26 },   -- west of the gate, behind the first row
+		{ x = 170, z = -7, w = 48, d = 34 },    -- far south-east of the gate
+		{ x = 173, z = 36, w = 42, d = 26 },    -- east of the gate, behind the first row
+		{ x = -37, z = 0, w = 34, d = 24 },     -- front row, left of the main road
+		{ x = -37, z = 37, w = 34, d = 24 },    -- front row, left of the main road (back)
+		{ x = 37, z = 0, w = 34, d = 24 },      -- front row, right of the main road
+		{ x = 37, z = 37, w = 34, d = 24 },     -- front row, right of the main road (back)
+		{ x = -165, z = 95, w = 40, d = 18 },   -- small lot west of House B
+		{ x = 165, z = 95, w = 40, d = 18 },    -- small lot east of the Gun Shop
+		{ x = -118, z = 138, w = 38, d = 30 },  -- between the School and the Gas Station
+		{ x = -101, z = -199, w = 38, d = 34 }, -- south-west flank (far)
+		{ x = -101, z = -149, w = 38, d = 34 }, -- south-west flank (near the fort)
+		{ x = 150, z = -215, w = 48, d = 34 },  -- south-east flank, behind Police HQ
+		{ x = 98, z = -202, w = 28, d = 32 },   -- south-east flank, west of Police HQ
+		{ x = 98, z = -146, w = 28, d = 32 },   -- south-east flank, near the fort
+	}
 	local blockers = {
-		{ minX = -76, maxX = 76, minZ = -116, maxZ = -18 },
-		{ minX = -372, maxX = -258, minZ = 14, maxZ = 106 },
-		{ minX = -278, maxX = -236, minZ = -58, maxZ = -12 },
-		{ minX = 22, maxX = 74, minZ = 280, maxZ = 320 },
-		{ minX = -178, maxX = -142, minZ = 220, maxZ = 270 },
-		{ minX = 4, maxX = 32, minZ = -34, maxZ = -6 },
-		{ minX = 5, maxX = 97, minZ = 37, maxZ = 53 },
-		{ minX = -101, maxX = -5, minZ = 7, maxZ = 23 },
-		{ minX = 5, maxX = 123, minZ = 147, maxZ = 163 },
-		{ minX = -203, maxX = -187, minZ = 114, maxZ = 142 },
-		{ minX = 4, maxX = 166, minZ = 227, maxZ = 243 },
-		{ minX = -152, maxX = -5, minZ = 247, maxZ = 263 },
-		{ minX = -254, maxX = -61, minZ = -112, maxZ = -96 },
-		{ minX = 5, maxX = 42, minZ = 292, maxZ = 308 },
-		{ minX = -10, maxX = 10, minZ = -244, maxZ = -104 },
-		{ minX = -14, maxX = 14, minZ = 86, maxZ = 114 },
-		{ minX = -14, maxX = 14, minZ = 156, maxZ = 184 },
-		{ minX = -114, maxX = -86, minZ = 66, maxZ = 94 },
-		{ minX = 86, maxX = 114, minZ = 66, maxZ = 94 },
-		{ minX = -164, maxX = -136, minZ = -34, maxZ = -6 },
-		{ minX = 136, maxX = 164, minZ = -34, maxZ = -6 },
-		{ minX = -104, maxX = -76, minZ = -154, maxZ = -126 },
-		{ minX = 76, maxX = 104, minZ = -154, maxZ = -126 },
-		{ minX = -214, maxX = -186, minZ = -74, maxZ = -46 },
-		{ minX = 186, maxX = 214, minZ = -74, maxZ = -46 },
-		{ minX = -64, maxX = -36, minZ = 186, maxZ = 214 },
+		{ minX = -76, maxX = 76, minZ = -116, maxZ = -18 },      -- fort + signs
+		{ minX = -42, maxX = 42, minZ = -292, maxZ = -228 },     -- hospital + porch
+		{ minX = MAP.minX, maxX = MAP.maxX, minZ = 55, maxZ = 80 }, -- cross road
+		{ minX = -14, maxX = 14, minZ = MAP.minZ, maxZ = MAP.maxZ }, -- main road
+		{ minX = 8, maxX = 66, minZ = 112, maxZ = 158 },         -- checkpoint
+		{ minX = -92, maxX = -48, minZ = 104, maxZ = 132 },      -- gas forecourt
+		{ minX = -196, maxX = -166, minZ = -180, maxZ = -146 },  -- graveyard
+		{ minX = -194, maxX = -138, minZ = -232, maxZ = -194 },  -- lake
 	}
 	for _, box in ipairs(State.buildings) do
 		table.insert(blockers, {
@@ -9934,60 +10118,48 @@ local function buildWorld()
 			minZ = box.minZ - 8, maxZ = box.maxZ + 8,
 		})
 	end
+	for _, lot in ipairs(TOWN_LOTS) do
+		table.insert(blockers, {
+			minX = lot.x - lot.w * 0.5 - 6, maxX = lot.x + lot.w * 0.5 + 6,
+			minZ = lot.z - lot.d * 0.5 - 6, maxZ = lot.z + lot.d * 0.5 + 6,
+		})
+	end
 
-	local placedRects = {}
 	local function overlaps(a, b)
 		return a.minX < b.maxX and a.maxX > b.minX and a.minZ < b.maxZ and a.maxZ > b.minZ
 	end
 
-	local function findSpot(width, depth)
-		for _ = 1, 500 do
-			local cx = math.random(-415, 415)
-			local cz = math.random(-415, 415)
-			local rect = {
-				minX = cx - width * 0.5 - 9,
-				maxX = cx + width * 0.5 + 9,
-				minZ = cz - depth * 0.5 - 9,
-				maxZ = cz + depth * 0.5 + 9,
-			}
-			if rect.minX > -480 and rect.maxX < 480 and rect.minZ > -480 and rect.maxZ < 480
-				and not (rect.maxX > -22 and rect.minX < 22)
-				and not (rect.maxZ > 96 and rect.minZ < 124) then
-				local blocked = false
-				for _, box in ipairs(blockers) do
-					if overlaps(rect, box) then
-						blocked = true
-						break
-					end
-				end
-				if not blocked then
-					for _, box in ipairs(placedRects) do
-						if overlaps(rect, box) then
-							blocked = true
-							break
-						end
-					end
-				end
-				if not blocked then
-					table.insert(placedRects, rect)
-					return cx, cz
-				end
+	-- Biggest buildings pick first so the mansion, farmhouse, police station and
+	-- military surplus always get one of the few large lots. 15 of the 16 lots
+	-- are used, chosen and filled fresh every server.
+	local defs = {}
+	for _, def in ipairs(NEW_TOWN) do
+		table.insert(defs, def)
+	end
+	table.sort(defs, function(a, b)
+		return a.w * a.d > b.w * b.d
+	end)
+	local freeLots = {}
+	for _, lot in ipairs(TOWN_LOTS) do
+		table.insert(freeLots, lot)
+	end
+	for _, def in ipairs(defs) do
+		local choices = {}
+		for _, lot in ipairs(freeLots) do
+			if def.w <= lot.w and def.d <= lot.d then
+				table.insert(choices, lot)
 			end
 		end
-		return nil, nil
-	end
-
-	for index, def in ipairs(NEW_TOWN) do
-		local cx, cz = findSpot(def.w, def.d)
-		if not cx then
-			local lot = FALLBACK_LOTS[index] or FALLBACK_LOTS[1]
-			cx, cz = lot[1], lot[2]
-			table.insert(placedRects, {
-				minX = cx - def.w * 0.5 - 9, maxX = cx + def.w * 0.5 + 9,
-				minZ = cz - def.d * 0.5 - 9, maxZ = cz + def.d * 0.5 + 9,
-			})
+		if #choices > 0 then
+			local lot = choices[math.random(#choices)]
+			for index = #freeLots, 1, -1 do
+				if freeLots[index] == lot then
+					table.remove(freeLots, index)
+					break
+				end
+			end
+			def.place(lot.x, lot.z)
 		end
-		def.place(cx, cz)
 	end
 
 	-- map sign outside the gate
@@ -10000,7 +10172,7 @@ local function buildWorld()
 		CanCollide = false,
 		CanQuery = false,
 	}, workspace)
-	makeSign("TOWN CHANGES EVERY SERVER - FOLLOW THE GLOWING SIGNS\nSCHOOL NORTH-WEST - POLICE HQ + HOSPITAL SOUTH - CHECKPOINT NORTH", Vector3.new(18, 5.6, -20), 16)
+	makeSign("TOWN MAP - HOSPITAL + POLICE HQ SOUTH - SCHOOL + GAS STATION WEST - CHECKPOINT + WAREHOUSE NORTH", Vector3.new(18, 5.6, -20), 16, true)
 	local mapLight = newPart({
 		Name = "MapSignLamp",
 		Size = Vector3.new(1, 0.6, 0.4),
@@ -10021,32 +10193,18 @@ local function buildWorld()
 	----------------------------------------------------------------
 	local natureRects = {}
 	local function findNatureSpot(size)
-		for _ = 1, 100 do
-			local x = math.random(-465, 465)
-			local z = math.random(-465, 465)
+		for _ = 1, 120 do
+			local x = math.random(MAP.minX + 12, MAP.maxX - 12)
+			local z = math.random(MAP.minZ + 12, MAP.maxZ - 12)
 			local rect = {
 				minX = x - size, maxX = x + size,
 				minZ = z - size, maxZ = z + size,
 			}
-			if rect.maxX > -22 and rect.minX < 22 then
-				continue
-			end
-			if rect.maxZ > 96 and rect.minZ < 124 then
-				continue
-			end
 			local blocked = false
 			for _, box in ipairs(blockers) do
 				if overlaps(rect, box) then
 					blocked = true
 					break
-				end
-			end
-			if not blocked then
-				for _, box in ipairs(placedRects) do
-					if overlaps(rect, box) then
-						blocked = true
-						break
-					end
 				end
 			end
 			if not blocked then
@@ -10065,30 +10223,30 @@ local function buildWorld()
 		return nil
 	end
 
-	for _ = 1, 38 do
+	for _ = 1, 16 do
 		local x, z = findNatureSpot(4)
 		if x then
 			makeTree(x, z)
 		end
 	end
-	for _ = 1, 22 do
+	for _ = 1, 9 do
 		local x, z = findNatureSpot(2.5)
 		if x then
 			makeBush(x, z)
 		end
 	end
-	for _ = 1, 16 do
+	for _ = 1, 7 do
 		local x, z = findNatureSpot(3)
 		if x then
 			makeRock(x, z)
 		end
 	end
 
-	-- lake
+	-- lake (small pond south-west of the church)
 	newPart({
 		Name = "Lake",
-		Size = Vector3.new(100, 0.25, 80),
-		CFrame = CFrame.new(-315, 0.12, 60),
+		Size = Vector3.new(54, 0.25, 34),
+		CFrame = CFrame.new(-166, 0.12, -213),
 		Color = Color3.fromRGB(42, 76, 96),
 		Material = Enum.Material.Glass,
 		Transparency = 0.2,
@@ -10100,19 +10258,20 @@ local function buildWorld()
 	-- ZOMBIE SPAWNS
 	----------------------------------------------------------------
 	State.spawnPoints = {
+		Vector3.new(0, 0, 20),
 		Vector3.new(0, 0, 100),
-		Vector3.new(0, 0, 170),
-		Vector3.new(-100, 0, 80),
-		Vector3.new(100, 0, 80),
-		Vector3.new(-150, 0, -20),
-		Vector3.new(150, 0, -20),
-		Vector3.new(-90, 0, -140),
-		Vector3.new(90, 0, -140),
-		Vector3.new(-200, 0, -60),
-		Vector3.new(200, 0, -60),
-		Vector3.new(-50, 0, 200),
+		Vector3.new(0, 0, 150),
+		Vector3.new(-60, 0, 68),
+		Vector3.new(60, 0, 68),
+		Vector3.new(-150, 0, 68),
+		Vector3.new(150, 0, 68),
+		Vector3.new(150, 0, -80),
+		Vector3.new(-150, 0, -80),
+		Vector3.new(-90, 0, -90),
+		Vector3.new(90, 0, -90),
 	}
 end
+
 
 ----------------------------------------------------------------
 -- PLAYERS
@@ -11014,7 +11173,8 @@ local function loadPlayer(player)
 			local saved = data.resume
 			if type(saved.x) == "number" and type(saved.y) == "number" and type(saved.z) == "number"
 				and type(saved.hp) == "number" and type(saved.maxHp) == "number"
-				and math.abs(saved.x) <= 500 and math.abs(saved.z) <= 500
+				and saved.x >= MAP.minX - 10 and saved.x <= MAP.maxX + 10
+				and saved.z >= MAP.minZ - 10 and saved.z <= MAP.maxZ + 10
 				and saved.y >= -80 and saved.y <= 140
 				and saved.hp > 0 and saved.maxHp >= 100 then
 				local maxHp = math.clamp(saved.maxHp, 100, 100000)
@@ -11358,8 +11518,8 @@ local DAY_LIGHTING = {
 	Ambient = Color3.fromRGB(100, 102, 104),
 	OutdoorAmbient = Color3.fromRGB(124, 126, 128),
 	FogColor = Color3.fromRGB(150, 152, 150),
-	FogStart = 70,
-	FogEnd = 560,
+	FogStart = 110,
+	FogEnd = 720,
 }
 
 local NIGHT_LIGHTING = {
@@ -11395,8 +11555,8 @@ local function tweenLighting(settings, isNight, isBlood, mechFog, duration)
 	end
 	if State.atmosphere then
 		TweenService:Create(State.atmosphere, info, {
-			Density = mechFog and 0.58 or (isNight and 0.45 or 0.5),
-			Haze = mechFog and 3.4 or (isNight and 2.2 or 2.8),
+			Density = mechFog and 0.58 or (isNight and 0.45 or 0.42),
+			Haze = mechFog and 3.4 or (isNight and 2.2 or 2.2),
 			Glare = isNight and 0.15 or 0.05,
 			Color = isBlood and Color3.fromRGB(120, 32, 32) or (isNight and Color3.fromRGB(70, 80, 100) or Color3.fromRGB(126, 130, 130)),
 			Decay = isBlood and Color3.fromRGB(60, 14, 16) or (isNight and Color3.fromRGB(30, 36, 52) or Color3.fromRGB(62, 66, 66)),
@@ -11721,6 +11881,7 @@ end)
 
 RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
+	local buildingAt = State.buildingAt
 
 	updateBunkerEncounter(now)
 	updateSupplyDrops(now)
@@ -11818,7 +11979,12 @@ RunService.Heartbeat:Connect(function(delta)
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if humanoid and humanoid.Health > 0 and root then
 				local hidden = zombie.kind == "ambient"
-					and ((State.wallAlive and insideBase(root.Position)) or insideBuilding(root.Position))
+					and State.wallAlive and insideBase(root.Position)
+				-- Bosses are too big for doorways and spitters would spit through
+				-- walls, so only regular chasers follow players into buildings.
+				if insideBuilding(root.Position) and (zombie.isBoss or zombie.variant == "spitter") then
+					hidden = true
+				end
 				if inBunker and not isInBunker(root.Position) then
 					hidden = true
 				end
@@ -11870,7 +12036,7 @@ RunService.Heartbeat:Connect(function(delta)
 			targetKind = "wander"
 		else
 			local point, structureDistance, kind, wire = nearestStructure(position)
-			if point and structureDistance < 95 then
+			if point and structureDistance < 60 then
 				targetPoint = point
 				targetKind = kind
 				targetWire = wire
@@ -11942,6 +12108,56 @@ RunService.Heartbeat:Connect(function(delta)
 		local distance = flat.Magnitude
 		local moved = false
 
+		-- Door routing. Zombies are moved by pivoting (no physics), so the only
+		-- thing that used to stop them at a building was the rectangle check in
+		-- this loop. Now a zombie outside a building you are in walks to that
+		-- building's door, steps through the doorway and chases you inside; an
+		-- interior zombie follows you out through the same door.
+		local zombieBuilding = buildingAt(position)
+		local targetBuilding = buildingAt(targetPoint)
+		local sameSpace = (zombieBuilding == nil and targetBuilding == nil)
+			or (zombieBuilding ~= nil and zombieBuilding == targetBuilding)
+		local doorMode = "direct"
+		local doorRef = nil
+		local moveGoal = targetPoint
+		local enterAtMouth = false
+		if targetBuilding and zombieBuilding ~= targetBuilding then
+			doorMode = "enter"
+			doorRef = targetBuilding
+			local outPoint = Vector3.new(targetBuilding.doorX, 0, targetBuilding.doorZ + targetBuilding.doorOut * 3.6)
+			local inPoint = Vector3.new(targetBuilding.doorX, 0, targetBuilding.doorZ - targetBuilding.doorOut * 3.6)
+			local dz = position.Z - targetBuilding.doorZ
+			enterAtMouth = math.abs(position.X - targetBuilding.doorX) < 2.8
+				and math.abs(dz) < 6.2
+				and dz * targetBuilding.doorOut > -0.4
+			moveGoal = enterAtMouth and inPoint or outPoint
+		elseif zombieBuilding and not targetBuilding then
+			doorMode = "exit"
+			doorRef = zombieBuilding
+			local outPoint = Vector3.new(zombieBuilding.doorX, 0, zombieBuilding.doorZ + zombieBuilding.doorOut * 3.6)
+			local inPoint = Vector3.new(zombieBuilding.doorX, 0, zombieBuilding.doorZ - zombieBuilding.doorOut * 3.6)
+			local dz = position.Z - zombieBuilding.doorZ
+			if math.abs(position.X - zombieBuilding.doorX) < 2.7 and dz * zombieBuilding.doorOut < 0.5 then
+				moveGoal = outPoint
+			else
+				moveGoal = inPoint
+			end
+		elseif zombieBuilding and targetBuilding and zombieBuilding == targetBuilding then
+			doorMode = "inside"
+			doorRef = zombieBuilding
+		end
+		-- Outside legs walk around blocking buildings corner by corner.
+		if doorMode == "direct" or (doorMode == "enter" and not enterAtMouth) then
+			moveGoal = State.routeGoal(zombie, position, moveGoal, now)
+		else
+			zombie.routeX = nil
+			zombie.routeZ = nil
+		end
+		local moveFlat = Vector3.new(moveGoal.X - position.X, 0, moveGoal.Z - position.Z)
+		local moveDistance = moveFlat.Magnitude
+		local canMove = (doorMode == "inside" and distance > 0.5)
+			or (doorMode ~= "inside" and moveDistance > 0.35)
+
 		if targetKind == "wire" and targetWire and not targetWire.dead and distance < 3.5 then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
@@ -11952,26 +12168,18 @@ RunService.Heartbeat:Connect(function(delta)
 				zombie.lastAttack = now
 				damageWall(zombie.structureDamage or CONFIG.zombieWallDamage)
 			end
-		elseif targetKind == "player" and distance < (zombie.variant == "doctor" and 6.8 or 5) then
+		elseif targetKind == "player" and distance < (zombie.variant == "doctor" and 6.8 or 5) and sameSpace then
 			if now - zombie.lastAttack > 1.2 then
 				zombie.lastAttack = now
 				local targetCharacter = targetPlayer.Character
 				local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
-				local canHit = true
-				if zombie.kind == "interior" and targetCharacter then
-					local root = targetCharacter:FindFirstChild("HumanoidRootPart")
-					local b = zombie.building
-					canHit = root ~= nil
-						and root.Position.X > b.minX - 1 and root.Position.X < b.maxX + 1
-						and root.Position.Z > b.minZ - 1 and root.Position.Z < b.maxZ + 1
-				end
-				if canHit and targetHumanoid and targetHumanoid.Health > 0 then
+				if targetHumanoid and targetHumanoid.Health > 0 then
 					zombie.attackAt = now
 					targetHumanoid:TakeDamage(zombie.damage)
 				end
 			end
-		elseif distance > 0.5 then
-			local direction = flat.Unit
+		elseif canMove then
+			local direction = moveFlat.Unit
 			local moveSpeed = zombie.speed
 			if zombie.variant == "sprinter" and targetKind == "player" then
 				if now >= (zombie.nextSprint or 0) then
@@ -11982,48 +12190,57 @@ RunService.Heartbeat:Connect(function(delta)
 					moveSpeed = zombie.sprintSpeed or CONFIG.sprinterBurstSpeed
 				end
 			end
-			local step = math.min(moveSpeed * delta, distance)
+			local step = math.min(moveSpeed * delta, math.max(moveDistance, 0.0001))
 
-			if zombie.kind == "interior" then
-				local b = zombie.building
-				local newX = math.clamp(position.X + direction.X * step, b.innerMinX + 0.8, b.innerMaxX - 0.8)
-				local newZ = math.clamp(position.Z + direction.Z * step, b.innerMinZ + 0.8, b.innerMaxZ - 0.8)
-				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.1
-				zombie.model:PivotTo(CFrame.lookAt(
-					Vector3.new(newX, zombie.baseY + bob, newZ),
-					Vector3.new(newX, zombie.baseY + bob, newZ) + direction
-				))
-				moved = true
-			elseif inBunker then
+			local newPosition = nil
+			local moveDirection = direction
+			if inBunker then
 				local newX = math.clamp(position.X + direction.X * step, BUNKER.minX - 1.5, BUNKER.maxX + 1.5)
 				local newZ = math.clamp(position.Z + direction.Z * step, BUNKER.minZ - 1.5, BUNKER.maxZ + 1.5)
-				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
-				zombie.model:PivotTo(CFrame.lookAt(
-					Vector3.new(newX, zombie.baseY + bob, newZ),
-					Vector3.new(newX, zombie.baseY + bob, newZ) + direction
-				))
-				moved = true
+				newPosition = Vector3.new(newX, position.Y, newZ)
+			elseif doorMode == "inside" then
+				local b = doorRef
+				local newX = math.clamp(position.X + direction.X * step, b.innerMinX + 0.8, b.innerMaxX - 0.8)
+				local newZ = math.clamp(position.Z + direction.Z * step, b.innerMinZ + 0.8, b.innerMaxZ - 0.8)
+				-- In the doorway itself do not clamp Z, so the zombie can walk
+				-- smoothly through the opening instead of snapping inside.
+				if math.abs(position.X - b.doorX) < 2.7
+					and (position.Z - b.doorZ) * b.doorOut > -3.4 then
+					newZ = position.Z + direction.Z * step
+				end
+				newPosition = Vector3.new(newX, position.Y, newZ)
 			else
-				local newPosition = nil
-				local moveDirection = direction
-				for _, angle in ipairs({ 0, 0.65, -0.65, 1.35, -1.35 }) do
+				for _, angle in ipairs({ 0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.1, -2.1 }) do
 					local candidateDirection = angle == 0 and direction or rotateFlat(direction, angle)
 					local candidate = position + candidateDirection * step
-					if not insideBuilding(candidate) then
+					local building = buildingAt(candidate)
+					local allowed = false
+					if doorMode == "direct" then
+						allowed = building == nil
+					elseif doorMode == "enter" then
+						if building == nil then
+							allowed = true
+						elseif building == targetBuilding then
+							allowed = math.abs(candidate.X - targetBuilding.doorX) < 3.2
+						end
+					elseif doorMode == "exit" then
+						allowed = building == nil or building == doorRef
+					end
+					if allowed then
 						newPosition = candidate
 						moveDirection = candidateDirection
 						break
 					end
 				end
+			end
 
-				if newPosition then
-					local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
-					zombie.model:PivotTo(CFrame.lookAt(
-						Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z),
-						Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z) + moveDirection
-					))
-					moved = true
-				end
+			if newPosition then
+				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
+				zombie.model:PivotTo(CFrame.lookAt(
+					Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z),
+					Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z) + moveDirection
+				))
+				moved = true
 			end
 		end
 		animateZombie(zombie, now, delta, moved)

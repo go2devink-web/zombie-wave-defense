@@ -1620,3 +1620,74 @@ lighting into an abandoned grey wasteland:
 
 - Playtest the new sky and tune Brightness / fog distance if it feels too dark
   or too bright.
+
+## 2026-12-18 - Compact town, real doors, physical leaderboard, no floating building names (v38)
+
+Playtest feedback: building-name text flooded the arena, the screen leaderboard
+covered half the screen, players and zombies could not get through doorways,
+and the 1000 x 1000 map was too spread out.
+
+- `MAP = { minX = -215, maxX = 215, minZ = -300, maxZ = 170 }` (430 x 470):
+  ground, forest walls, roads, dirt paths, streetlights, cars, nature (16
+  trees, 9 bushes, 7 rocks), pond (-166, -213, 54 x 34) and all landmarks
+  rebuilt around the fort and hospital. Day haze raised to FogStart 110 /
+  FogEnd 720 (Atmosphere Density 0.42, Haze 2.2) so the whole town is visible.
+- Landmark moves: diner (88, 12), House A (-88, 10), House B (-92, 96),
+  House C (88, 140), Gun Shop (92, 96), Gas Station (-70, 140, forecourt at
+  z 117), Church (-150, -165, now doorNorth, altar/steeple moved to south
+  end, graveyard to its west), Warehouse (165, 138), Checkpoint (36, 138),
+  School (-178, 140), Police HQ (150, -160, doorNorth + north awning, desks
+  moved to south wall). Hospital/bunker/Doctor stay at (0, -260).
+- Random town: 15 buildings now fill 15 of 16 fixed non-overlapping lots
+  (`TOWN_LOTS`); biggest footprints pick first so the mansion, farmhouse,
+  police station and surplus always fit; layout verified offline for zero
+  overlap/out-of-bounds and 5000/5000 successful placements.
+- Fort: front wall split into two pieces with an open 16-stud gate; sign
+  posts/FORT ZOMBIE sign raised; added `buildLeaderboardBoard()` - a wooden
+  16 x 10 stud board with posts and a SurfaceGui (2 x 2 panels: MOST COINS,
+  LONGEST SURVIVAL, TIME SURVIVED, BOSS KILLS) at (36, -86). Removed the
+  four-panel leaderboard from the HUD; `updateLeaderboards()` writes to
+  `State.leaderboard`.
+- Signs: `makeSign()` now only draws floating text when passed `withText =
+  true` (FORT ZOMBIE, HOW TO PLAY, TOWN MAP, lobby sign). All building name
+  boards remain as plain wooden boards with no floating text.
+- Doors: `buildBuilding()` door opening 5 x 4.2 -> 7 x 7 studs (avatars are
+  about 5.3 tall, so the wall above the old 4.2-stud doorway blocked the
+  player's head); porch lamp raised; cabin height 7 -> 9 and blackmarket
+  7 -> 8 (lintel wall), trailer 6 -> 8; building records carry
+  `doorX` / `doorZ` / `doorOut`.
+- Zombies: ambient zombies no longer ignore players inside buildings (except
+  bosses and spitters) and no longer refuse to enter building rectangles.
+  Heartbeat movement now routes through doorways: enter mode (approach the
+  door from outside, step through the corridor), exit mode (interior zombies
+  walk out to chase), inside mode (clamp to the room, smooth doorway
+  crossing). Attacking requires attacker and target in the same space. Bunker
+  movement is unchanged.
+- Outdoor navigation: `State.routeGoal()` / `State.segmentHitsBox()` (added
+  next to `State.buildingAt`) send a zombie around any building that blocks
+  the straight line to its goal, corner by corner (cached `routeX/routeZ` for
+  2.5s so it does not dither at corners). Simulated in Python: enter/exit
+  through south and north doors and walking around buildings all converge.
+- Map-dependent code updated: isOutdoorClear/randomOutdoorPoint ranges, mech
+  horde + poison placement bounds, boss charge bounds, resume position
+  validation, interiorActivateRange 80 / interiorDespawnRange 120, mutant
+  ambient bias radius 85, supply drop player clearance 26.
+- Luau register limit: kept new top-level locals to a minimum (TOWN_LOTS and
+  buildLeaderboardBoard nested inside buildWorld, buildingAt stored as
+  State.buildingAt, aliased inside the Heartbeat callback).
+
+**Verification**
+
+- Server and client compile cleanly with `luau-compile`; `luau-analyze` shows
+  no accidental globals (only Roblox built-ins).
+- Offline layout check: 0 lot/blocker overlaps, 0 out-of-bounds lots, 0
+  placement failures in 5000 shuffled trials.
+- Place rebuilt: ZombieWaveDefense.rbxlx (450.4 KB).
+- Not playtested in Studio. Worth checking: walk through every doorway and
+  the fort gate, open a shop and let zombies follow you in, read the physical
+  leaderboard at the fort, and check landmark spacing/visibility.
+
+**Next**
+
+- Playtest v38 in Studio and report anything that feels off (door widths,
+  zombie flow through doors, lot density, fog clarity).
