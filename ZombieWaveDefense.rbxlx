@@ -1141,6 +1141,7 @@ local State = {
 	unknownNextCheckAt = 0,
 	unknownWasNight = false,
 	unknownCave = nil,
+	unknownBehindUsed = false,
 	notesFound = {},
 	unknownActionAt = {},
 
@@ -13965,7 +13966,7 @@ end, Instance.new("RemoteEvent"))
 -- it thinks you aren't watching, and blinks away the instant you look straight
 -- at it. Sometimes a smile that is much too wide fades in on its face.
 State.UNKNOWN = {
-	spawnCheck = 0.05,           -- 5% chance on each eligible spawn check
+	spawnCheck = 0.10,           -- 10% chance on each eligible spawn check
 	checkInterval = 22,          -- seconds between eligible checks (night only)
 	cooldownMin = 75,            -- seconds after it leaves before another check can pass
 	cooldownMax = 150,
@@ -13976,6 +13977,9 @@ State.UNKNOWN = {
 	teleportMax = 9.5,
 	caveWatchLife = 30,          -- the cave-exit watcher stays until looked at (or this long)
 	lookGrace = 0.45,            -- cannot be blinked away in its first moments after appearing
+	behindYouChance = 0.8,       -- "IT'S BEHIND YOU" note: 80% if a stalker has actually spawned, 0% if not
+	behindLifetime = 9,          -- how long the behind-you figure waits for you to turn around
+	behindGlimpseSeconds = 0.35, -- how long it stays after you first look straight at it
 	treeMinDist = 9,
 	treeMaxDist = 46,
 	treeNearDist = 52,           -- reach when the player is in or near the forest belt
@@ -14017,6 +14021,7 @@ State.NOTE_LIST = {
 	{ id = "note_lake", text = "The prints lead into the north woods and don't come back out.\nI'm not going in there." },
 	{ id = "note_fort2", text = "If you're reading this, don't look for it.\nLooking makes it leave. Leaving makes you want to look again." },
 	{ id = "note_forecourt", text = "It only comes out at night.\nThat's what I keep telling myself." },
+	{ id = "note_behind_you", text = "IT'S BEHIND YOU." },
 	-- Found only inside the hidden cave.
 	{ id = "note_cave_1", cave = true, text = "It stands where the trees are thickest.\nI think it was here before the town. Before the trees." },
 	{ id = "note_cave_2", cave = true, text = "We followed the prints for hours.\nThey only exist when nobody is watching." },
@@ -14159,6 +14164,9 @@ State.readNote = function(player, noteId)
 		count += 1
 	end
 	State.showNote(player, def, count, isNew)
+	if noteId == "note_behind_you" then
+		State.tryBehindYouGlimpse(player, os.clock())
+	end
 end
 
 -- World notes (x, y, z, yaw). y sits just above each floor / ground / path.
@@ -14180,6 +14188,7 @@ State.addNote("note_lake", -131, 0.035, -213, 0.9)
 State.addNote("note_fort", 22, 0.095, -79.5, -0.3)
 State.addNote("note_fort2", 18.5, 0.095, -53, 0.5)
 State.addNote("note_forecourt", 164, 0.135, 25, 0.4)
+State.addNote("note_behind_you", -70, 0.125, 109.5, 0.45)
 
 ----------------------------------------------------------------
 -- NORTH FOREST (map extension: z 196 .. 372)
@@ -14855,7 +14864,7 @@ end
 -- on it again.
 State.teleportUnknown = function(now)
 	local ent = State.unknownEntity
-	if not ent or ent.mode == "cave" then
+	if not ent or ent.mode == "cave" or ent.mode == "behind" then
 		return false
 	end
 	local target = ent.target
@@ -14907,6 +14916,136 @@ State.teleportUnknown = function(now)
 	return true
 end
 
+-- "IT'S BEHIND YOU": reading this scrap only does something when UNKNOWN has
+-- actually spawned (a night stalker is out there right now). Then there is an
+-- 80% chance it is suddenly crouched right behind the reader at eye level; if
+-- no UNKNOWN has actually spawned, the chance is 0% and nothing happens.
+State.tryBehindYouGlimpse = function(player, now)
+	-- Once per server session ("zombie town"): after it has actually happened
+	-- the note never triggers it again for the rest of this session.
+	if State.unknownBehindUsed then
+		return false
+	end
+	local ent = State.unknownEntity
+	if not ent or ent.source ~= "check" or ent.mode == "behind" then
+		return false
+	end
+	if not State.isUnknownPlayerEligible(player) then
+		return false
+	end
+	if math.random() >= State.UNKNOWN.behindYouChance then
+		return false
+	end
+	if State.placeUnknownBehind(player, ent, now or os.clock()) then
+		State.unknownBehindUsed = true
+		return true
+	end
+	return false
+end
+
+-- Moves the stalker directly behind the reader in its bent ("peek") pose: its
+-- head sits ~5-8 studs behind them at eye level, facing them. It stays until
+-- they turn around and look straight at it (then it holds for a 0.35s glimpse
+-- before disappearing) or for 9 seconds if they never turn around.
+State.placeUnknownBehind = function(player, ent, now)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	local ppos = root.Position
+	local look = root.CFrame.LookVector
+	local lx, lz = look.X, look.Z
+	local lm = math.sqrt(lx * lx + lz * lz)
+	if lm < 0.1 then
+		lx, lz = 0, 1
+	else
+		lx, lz = lx / lm, lz / lm
+	end
+	-- The bent figure's head is 5.55 studs in front of its root, so the root
+	-- goes that much further behind the player.
+	local gy = State.mysteryGroundY(ppos.X, ppos.Z)
+	local chosen = nil
+	for _, headBack in ipairs({ 4.8, 5.8, 6.8, 8.0 }) do
+		local hx = ppos.X - lx * headBack
+		local hz = ppos.Z - lz * headBack
+		local rx = hx - lx * 5.55
+		local rz = hz - lz * 5.55
+		if rx > MAP.minX + 6 and rx < MAP.maxX - 6 and rz > MAP.minZ + 6 and rz < MAP.maxZ - 6
+			and not State.buildingAt(Vector3.new(rx, 0, rz))
+			and not insideBuilding(Vector3.new(rx, 0, rz)) then
+			-- nothing solid (wall, car, barricade) straight behind the player
+			-- between them and where the head will be
+			local ray = RaycastParams.new()
+			ray.FilterType = Enum.RaycastFilterType.Exclude
+			ray.FilterDescendantsInstances = { ch }
+			local hit = workspace:Raycast(
+				Vector3.new(ppos.X, gy + 3.4, ppos.Z),
+				Vector3.new(-lx, 0, -lz) * (headBack + 1.2),
+				ray
+			)
+			local blocked = hit ~= nil
+			if not blocked then
+				local params = OverlapParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				params.MaxParts = 20
+				local hits = workspace:GetPartBoundsInBox(CFrame.new(rx, 1.9, rz), Vector3.new(2.0, 3.2, 2.0), params)
+				for _, part in ipairs(hits) do
+					if part.CanCollide then
+						blocked = true
+						break
+					end
+				end
+			end
+			if not blocked then
+				chosen = { rx = rx, rz = rz }
+				break
+			end
+		end
+	end
+	if not chosen then
+		return false
+	end
+	local baseCF = CFrame.lookAt(Vector3.new(chosen.rx, gy, chosen.rz), Vector3.new(ppos.X, gy, ppos.Z))
+	local cfg = State.UNKNOWN
+	local model, smileParts = State.buildUnknownFigure(baseCF, "peek", false)
+	State.unknownNextId += 1
+	local id = State.unknownNextId
+	model:SetAttribute("UnknownEntity", true)
+	model:SetAttribute("UnknownId", id)
+	local old = ent.model
+	if old then
+		old:Destroy()
+	end
+	model.Parent = workspace
+	ent.model = model
+	ent.id = id
+	ent.mode = "behind"
+	ent.pose = "peek"
+	ent.target = player
+	ent.tree = nil
+	ent.position = Vector3.new(chosen.rx, 0, chosen.rz)
+	ent.homeCF = baseCF
+	ent.lastTreeCF = nil
+	ent.smileParts = smileParts
+	ent.smiling = false
+	ent.glimpseAt = nil
+	ent.lookableAt = now + cfg.lookGrace
+	ent.expireAt = now + cfg.behindLifetime
+	ent.nextTeleportAt = now + 999
+	ent.peek = 0
+	ent.peekTarget = 0
+	ent.peekNextAt = now + 999
+	if math.random() < cfg.smileChanceAtSpawn then
+		State.setUnknownSmile(ent, true, now)
+	else
+		ent.smileHideAt = nil
+		ent.smileNextRollAt = now + cfg.smileRollEveryMin
+			+ math.random() * (cfg.smileRollEveryMax - cfg.smileRollEveryMin)
+	end
+	return true
+end
+
 -- The client fires this the moment its camera is pointed straight at the
 -- figure's head with a clear line of sight. The server re-checks range and
 -- that the player is facing that way, then blinks the figure away silently.
@@ -14939,6 +15078,14 @@ State.onUnknownLook = function(player, entityId)
 			return
 		end
 	end
+	if ent.mode == "behind" then
+		-- "IT'S BEHIND YOU": the first direct look starts a tiny 0.35s glimpse
+		-- window; the figure holds still for it, then it is gone.
+		if not ent.glimpseAt then
+			ent.glimpseAt = now + State.UNKNOWN.behindGlimpseSeconds
+		end
+		return
+	end
 	State.vanishUnknown("looked")
 end
 
@@ -14957,9 +15104,16 @@ State.updateUnknownEntity = function(now)
 		State.vanishUnknown("expired")
 		return
 	end
+	-- Behind-you glimpse: once the player has looked straight at it, it stays
+	-- for a tiny moment and then disappears.
+	if ent.mode == "behind" and ent.glimpseAt and now >= ent.glimpseAt then
+		State.vanishUnknown("glimpsed")
+		return
+	end
 
 	-- While not looked at, it silently teleports to a new stalking spot.
-	if ent.mode ~= "cave" and now >= ent.nextTeleportAt then
+	-- (Cave watchers and the behind-you glimpse never teleport.)
+	if ent.mode ~= "cave" and ent.mode ~= "behind" and now >= ent.nextTeleportAt then
 		ent.nextTeleportAt = now + 2.5
 		if State.teleportUnknown(now) then
 			return

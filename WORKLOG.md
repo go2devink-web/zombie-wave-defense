@@ -2355,3 +2355,65 @@ forest, not only deep inside the woods.
 - Verified with `luau-compile` (clean) and a quick simulation of the scoring:
   facing the forest picks in-view trees, facing away still finds the nearest
   behind/side trunk within 52 studs. Place rebuilt; docs updated.
+
+### 2026-12-18 - v45.2: "IT'S BEHIND YOU." note, 80% behind-you glimpse (once per session), 10% spawn checks
+
+Follow-up requests: add an "it's behind you" note; if you turn around you see
+it for a tiny glimpse and then it disappears; 80% chance of spawning if the
+UNKNOWN actually spawned, 0% if it didn't; it can only happen once per server
+session ("zombie town"); and raise the UNKNOWN spawn chance to 10%.
+
+- **Spawn chance:** `State.UNKNOWN.spawnCheck` 0.05 -> **0.10** (10% per
+  eligible night check, still every 22s, night only, one at a time, 75-150s
+  cooldown after it leaves). 16 checks per night -> ~81% of full nights see at
+  least one appearance before cooldowns.
+- **New note:** `note_behind_you` with text `"IT'S BEHIND YOU."`, placed on
+  the west park path at (-70, 0.125, 109.5) in open space (park path top
+  0.1). Total notes 22 -> **23** (19 world + 4 cave); overlay counters use
+  `#State.NOTE_LIST` so they update automatically.
+- **Behind-you logic (`State.tryBehindYouGlimpse` / `State.placeUnknownBehind`,
+  called from `State.readNote` when `noteId == "note_behind_you"`):**
+  - Gate: only runs when `State.unknownEntity` exists with `source == "check"`
+    (a night stalker has actually spawned and is out right now) and its mode
+    is not already "behind"; a cave watcher or no entity -> **0%**, nothing
+    happens. Player must also pass `State.isUnknownPlayerEligible` (not in
+    the fort safe zone, lobby, bunker, cave or a non-house interior).
+  - Roll: `math.random() < State.UNKNOWN.behindYouChance` (0.8). A miss (20%)
+    does nothing and does not consume the one-time flag.
+  - Once per server session: `State.unknownBehindUsed` (added to `State`
+    table) is set only when the figure has actually been placed behind the
+    reader; after that the note never triggers it again until a new server.
+  - Placement: the bent "peek" figure is rebuilt facing the player with its
+    head level (y ~3.72) about 5-8 studs directly behind them (tries
+    headBack 4.8, 5.8, 6.8, 8.0; root = head + 5.55 further back). Rejects
+    spots outside the map / inside buildings, a wall/car/barricade on the
+    ray straight behind the player, or collidable overlap at the root; if
+    every distance is blocked it returns false (flag stays unused). New
+    `UnknownId`, old model destroyed, entity switches to `mode = "behind"`,
+    `pose = "peek"`, `expireAt = now + 9` (`behindLifetime`),
+    `lookableAt = now + 0.45` (`lookGrace`), smile rolls continue.
+  - Glimpse + vanish: `mode == "behind"` never teleports
+    (`teleportUnknown` and `updateUnknownEntity` both skip it). The first
+    valid `onUnknownLook` report (after the look grace) does not destroy it
+    immediately: it sets `ent.glimpseAt = now + 0.35`
+    (`behindGlimpseSeconds`) and the update loop calls `vanishUnknown(
+    "glimpsed")` once that time passes -> the player sees it held at eye
+    level for ~0.35s after their crosshair lands on it, then it is gone. If
+    the player never turns around it silently expires after 9s.
+- **Tests (`test_behind_you.luau`, Luau):** spawn check measured 0.0991 over
+  200k trials (want 0.10); no entity -> 0 behind-you events in 100k reads;
+  entity out -> 0.8017 on first read in 50k sessions, and a second read in the
+  same session never triggers; ineligible player or cave watcher -> 0 events;
+  glimpse simulation: looked at t=2.0 -> vanished t=2.55 (0.35s window +
+  loop tick), never looked -> vanished t=9.00; placement geometry verified
+  for 5 headings (head 4.8 behind, root 10.35 behind, facing the player).
+  `luau-compile` clean; place rebuilt (~613 KB).
+- README updated: 10% spawn text, the "IT'S BEHIND YOU." bullet (80% / 0% /
+  once per session / 0.35s glimpse / 9s timeout), 23 notes everywhere,
+  tuning numbers, roadmap line; WORKLOG this entry.
+
+**Next**
+
+- Playtest the note in Studio: start a night, wait for UNKNOWN to be out
+  (temporarily raise `spawnCheck` if needed), read the park-path note, turn
+  around. Check that it appears once per server only.
