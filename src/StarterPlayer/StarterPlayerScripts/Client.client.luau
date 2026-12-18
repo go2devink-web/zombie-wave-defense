@@ -19,6 +19,16 @@ local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
 local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 local placeEvent = ReplicatedStorage:WaitForChild("PlaceWood")
+local modEvent = ReplicatedStorage:WaitForChild("ModAction")
+
+-- Weapon mod panel reference (filled in once the HUD has loaded) so the M key
+-- can toggle the panel from anywhere.
+local modPanelRef = nil
+local function toggleModPanel()
+	if modPanelRef then
+		modPanelRef.Visible = not modPanelRef.Visible
+	end
+end
 
 -- Build mode state (toggled with B or the mobile BUILD button).
 local buildMode = false
@@ -231,6 +241,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		rotSteps = (rotSteps + 1) % 8
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.M then
+		toggleModPanel()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		setSprint(true)
 		return
@@ -302,6 +316,26 @@ end)
 teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
+
+-- Weapon mod panel. The panel itself is built by the server; clicking the
+-- MODS line (or pressing M) opens it, clicking a carried mod asks the server
+-- to attach it to the current gun, and REMOVE puts a slot's mod back in the bag.
+local modPanel = hud:WaitForChild("ModPanel")
+modPanelRef = modPanel
+hud:WaitForChild("ModsLine").Activated:Connect(toggleModPanel)
+for _, slot in ipairs({ "sight", "muzzle", "grip", "rounds" }) do
+	local row = modPanel:WaitForChild("SlotRow_" .. slot)
+	local removeButton = row:WaitForChild("Remove_" .. slot)
+	removeButton.Activated:Connect(function()
+		modEvent:FireServer("remove", slot)
+	end)
+end
+for index = 1, 8 do
+	local bagButton = modPanel:WaitForChild("Bag_" .. index)
+	bagButton.Activated:Connect(function()
+		modEvent:FireServer("attach", index)
+	end)
+end
 
 -- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
 -- to sprint, hold AIM to zoom in.
@@ -461,7 +495,7 @@ if isTouchDevice then
 
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES)"
+		hint.Text = "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES) - TAP MODS TO OPEN"
 	end
 end
 
@@ -532,7 +566,10 @@ local function updateAimCamera(delta)
 	local activeAim = aiming and player:GetAttribute("LobbyThirdPerson") ~= true
 	local targetFov = BASE_FOV
 	if activeAim then
-		targetFov = AIM_FOV[player:GetAttribute("EquippedWeapon") or "pistol"] or 50
+		-- Sight mods shrink the aimed field of view (ScopeZoom < 1 = more zoom).
+		local baseFov = AIM_FOV[player:GetAttribute("EquippedWeapon") or "pistol"] or 50
+		local zoom = tonumber(player:GetAttribute("ScopeZoom")) or 1
+		targetFov = math.clamp(baseFov * zoom, 12, 75)
 	end
 	if math.abs(camera.FieldOfView - targetFov) > 0.05 then
 		camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.min(1, delta * 12)

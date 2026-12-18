@@ -227,6 +227,11 @@ local CONFIG = {
 	maxBarricades = 450,
 	maxBarricadesPerPlayer = 70,
 	buildRange = 20,
+
+	-- Weapon mods (lootable attachments; any mod fits any gun, one per slot).
+	maxModBag = 8,
+	modRespawn = 70,
+	modActionCooldown = 0.12,
 }
 
 -- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
@@ -1121,6 +1126,11 @@ local State = {
 	barricadeTotal = 0,
 	buildCooldown = {},
 
+	-- Weapon mods.
+	modBag = {},
+	weaponMods = {},
+	modCooldown = {},
+
 	loadout = {},
 	weapon = {},
 	damageLevel = {},
@@ -1143,6 +1153,49 @@ local State = {
 	teamTeleporting = {},
 	saveDisabled = {},
 }
+
+----------------------------------------------------------------
+-- WEAPON MODS: lootable attachments that fit any gun.
+-- Four slots per weapon (SIGHT / MUZZLE / GRIP / ROUNDS); each mod is found
+-- as a case in the world, carried in a mod bag (8 slots) and attached from the
+-- in-game mod panel. Attached mods stay bound to that weapon type for you.
+----------------------------------------------------------------
+State.MOD_SLOT_ORDER = { "sight", "muzzle", "grip", "rounds" }
+State.MOD_SLOT_NAMES = { sight = "SIGHT", muzzle = "MUZZLE", grip = "GRIP", rounds = "ROUNDS" }
+State.MOD_LIST = {
+	-- SIGHTS: extra zoom and tighter spread while aiming (right click / AIM).
+	{ id = "reddot", name = "RED DOT", slot = "sight", color = Color3.fromRGB(255, 96, 80), desc = "+ZOOM, +AIM ACCURACY",
+		zoomMult = 0.82, aimSpreadMult = 0.72 },
+	{ id = "holo", name = "HOLO SIGHT", slot = "sight", color = Color3.fromRGB(96, 200, 255), desc = "++ZOOM, ++AIM ACCURACY",
+		zoomMult = 0.70, aimSpreadMult = 0.58 },
+	{ id = "scope", name = "SNIPER SCOPE", slot = "sight", color = Color3.fromRGB(200, 160, 255), desc = "HUGE ZOOM, +++AIM ACCURACY",
+		zoomMult = 0.50, aimSpreadMult = 0.40 },
+	-- MUZZLES: spread, damage/range or fire rate.
+	{ id = "compensator", name = "COMPENSATOR", slot = "muzzle", color = Color3.fromRGB(156, 166, 180), desc = "-30% SPREAD",
+		spreadMult = 0.70 },
+	{ id = "longbarrel", name = "LONG BARREL", slot = "muzzle", color = Color3.fromRGB(214, 174, 104), desc = "+18% DMG, +30% RANGE",
+		damageMult = 1.18, rangeMult = 1.30 },
+	{ id = "muzzlebrake", name = "MUZZLE BRAKE", slot = "muzzle", color = Color3.fromRGB(255, 150, 80), desc = "+16% FIRE RATE, -15% SPREAD",
+		cooldownMult = 0.86, spreadMult = 0.85 },
+	-- GRIPS: handling, spread or fire rate.
+	{ id = "foregrip", name = "FOREGRIP", slot = "grip", color = Color3.fromRGB(120, 200, 140), desc = "-28% SPREAD",
+		spreadMult = 0.72 },
+	{ id = "laser", name = "LASER SIGHT", slot = "grip", color = Color3.fromRGB(255, 70, 70), desc = "-38% SPREAD, RED TRACERS",
+		spreadMult = 0.62, tracerColor = Color3.fromRGB(255, 84, 70) },
+	{ id = "lighttrigger", name = "LIGHT TRIGGER", slot = "grip", color = Color3.fromRGB(250, 210, 90), desc = "+19% FIRE RATE",
+		cooldownMult = 0.84 },
+	-- ROUNDS: damage, piercing or burning.
+	{ id = "hollow", name = "HOLLOW POINT", slot = "rounds", color = Color3.fromRGB(255, 130, 70), desc = "+22% DAMAGE",
+		damageMult = 1.22 },
+	{ id = "ap", name = "ARMOR PIERCING", slot = "rounds", color = Color3.fromRGB(130, 180, 255), desc = "PIERCE +1, +5% DAMAGE",
+		pierceAdd = 1, damageMult = 1.05, blastMult = 1.08 },
+	{ id = "incendiary", name = "INCENDIARY", slot = "rounds", color = Color3.fromRGB(255, 96, 44), desc = "HITS SET ZOMBIES BURNING",
+		burn = 7, burnSeconds = 3, blastMult = 1.05 },
+}
+State.MOD_BY_ID = {}
+for _, def in ipairs(State.MOD_LIST) do
+	State.MOD_BY_ID[def.id] = def
+end
 
 local function newPart(props, parent)
 	local part = Instance.new("Part")
@@ -1834,6 +1887,27 @@ local function makeHUD(player)
 	materials.TextColor3 = Color3.fromRGB(226, 214, 190)
 	materials.Text = "WOOD 0  -  FUEL CANS 0"
 
+	-- Weapons mods summary line under the materials line. Clicking it (or
+	-- pressing M) opens the mod panel built further down.
+	local modsLine = Instance.new("TextButton")
+	modsLine.Name = "ModsLine"
+	modsLine.Position = UDim2.fromScale(0.015, 0.338)
+	modsLine.Size = UDim2.new(0.34, 0, 0.032, 0)
+	modsLine.BackgroundTransparency = 1
+	modsLine.AutoButtonColor = false
+	modsLine.Font = Enum.Font.GothamBold
+	modsLine.TextScaled = true
+	modsLine.TextXAlignment = Enum.TextXAlignment.Left
+	modsLine.TextColor3 = Color3.fromRGB(176, 206, 236)
+	modsLine.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	modsLine.TextStrokeTransparency = 0.55
+	modsLine.Text = "MODS: NONE  -  TAP OR PRESS M"
+	modsLine.Active = true
+	modsLine.Parent = gui
+	local modsLimit = Instance.new("UITextSizeConstraint")
+	modsLimit.MaxTextSize = 14
+	modsLimit.Parent = modsLine
+
 	local coins = makeHUDLabel(
 		gui, "Coins",
 		UDim2.fromScale(0.985, 0.015), UDim2.new(0.26, 0, 0.05, 0),
@@ -1904,7 +1978,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  M MODS  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -2024,6 +2098,137 @@ local function makeHUD(player)
 	teamDecline.Visible = false
 	teamFollow.Visible = false
 	teamLeave.Visible = false
+
+	-- Weapon mod panel (hidden until the MODS line or M is pressed).
+	local modPanel = Instance.new("Frame")
+	modPanel.Name = "ModPanel"
+	modPanel.Position = UDim2.fromScale(0.015, 0.382)
+	modPanel.Size = UDim2.new(0.3, 0, 0.52, 0)
+	modPanel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+	modPanel.BackgroundTransparency = 0.16
+	modPanel.BorderSizePixel = 0
+	modPanel.Active = true
+	modPanel.Visible = false
+	modPanel.Parent = gui
+	local modCorner = Instance.new("UICorner")
+	modCorner.CornerRadius = UDim.new(0, 8)
+	modCorner.Parent = modPanel
+	local modStroke = Instance.new("UIStroke")
+	modStroke.Color = Color3.fromRGB(90, 120, 160)
+	modStroke.Thickness = 1
+	modStroke.Transparency = 0.45
+	modStroke.Parent = modPanel
+	local modPadding = Instance.new("UIPadding")
+	modPadding.PaddingLeft = UDim.new(0, 8)
+	modPadding.PaddingRight = UDim.new(0, 8)
+	modPadding.PaddingTop = UDim.new(0, 6)
+	modPadding.PaddingBottom = UDim.new(0, 6)
+	modPadding.Parent = modPanel
+
+	local function makeModText(name, yScale, ySize, maxSize, color)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.Position = UDim2.fromScale(0, yScale)
+		label.Size = UDim2.new(1, 0, ySize, 0)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = color
+		label.Text = ""
+		label.Parent = modPanel
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = maxSize
+		limit.Parent = label
+		return label
+	end
+
+	local modTitle = makeModText("Title", 0.0, 0.06, 16, GOLD)
+	local modHelp = makeModText("Help", 0.062, 0.036, 11, Color3.fromRGB(170, 176, 190))
+	modHelp.Text = "CLICK A CARRIED MOD TO ATTACH IT TO THIS GUN"
+
+	local modSlots = {}
+	local modRemove = {}
+	for index, slot in ipairs(State.MOD_SLOT_ORDER) do
+		local row = Instance.new("Frame")
+		row.Name = "SlotRow_" .. slot
+		row.Position = UDim2.fromScale(0, 0.112 + (index - 1) * 0.078)
+		row.Size = UDim2.new(1, 0, 0.068, 0)
+		row.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+		row.BackgroundTransparency = 0.12
+		row.BorderSizePixel = 0
+		row.Active = true
+		row.Parent = modPanel
+		local rowCorner = Instance.new("UICorner")
+		rowCorner.CornerRadius = UDim.new(0, 6)
+		rowCorner.Parent = row
+		local slotLabel = Instance.new("TextLabel")
+		slotLabel.Name = "Label"
+		slotLabel.Position = UDim2.fromScale(0.03, 0.1)
+		slotLabel.Size = UDim2.new(0.67, 0, 0.8, 0)
+		slotLabel.BackgroundTransparency = 1
+		slotLabel.Font = Enum.Font.GothamBold
+		slotLabel.TextScaled = true
+		slotLabel.TextXAlignment = Enum.TextXAlignment.Left
+		slotLabel.TextColor3 = Color3.fromRGB(120, 126, 138)
+		slotLabel.Text = State.MOD_SLOT_NAMES[slot] .. ": EMPTY"
+		slotLabel.Parent = row
+		local slotLimit = Instance.new("UITextSizeConstraint")
+		slotLimit.MaxTextSize = 13
+		slotLimit.Parent = slotLabel
+		local removeButton = Instance.new("TextButton")
+		removeButton.Name = "Remove_" .. slot
+		removeButton.Position = UDim2.fromScale(0.72, 0.12)
+		removeButton.Size = UDim2.new(0.26, 0, 0.76, 0)
+		removeButton.BackgroundColor3 = Color3.fromRGB(150, 80, 80)
+		removeButton.BackgroundTransparency = 0.12
+		removeButton.BorderSizePixel = 0
+		removeButton.AutoButtonColor = false
+		removeButton.Font = Enum.Font.GothamBlack
+		removeButton.TextScaled = true
+		removeButton.TextColor3 = WHITE
+		removeButton.Text = "REMOVE"
+		removeButton.Visible = false
+		removeButton.Parent = row
+		local removeCorner = Instance.new("UICorner")
+		removeCorner.CornerRadius = UDim.new(0, 5)
+		removeCorner.Parent = removeButton
+		local removeLimit = Instance.new("UITextSizeConstraint")
+		removeLimit.MaxTextSize = 12
+		removeLimit.Parent = removeButton
+		modSlots[slot] = slotLabel
+		modRemove[slot] = removeButton
+	end
+
+	local modBagTitle = makeModText("BagTitle", 0.442, 0.04, 12, Color3.fromRGB(200, 208, 222))
+	local modBagRows = {}
+	for index = 1, CONFIG.maxModBag do
+		local rowButton = Instance.new("TextButton")
+		rowButton.Name = "Bag_" .. index
+		rowButton.Position = UDim2.fromScale(0, 0.492 + (index - 1) * 0.054)
+		rowButton.Size = UDim2.new(1, 0, 0.046, 0)
+		rowButton.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+		rowButton.BackgroundTransparency = 0.12
+		rowButton.BorderSizePixel = 0
+		rowButton.AutoButtonColor = false
+		rowButton.Font = Enum.Font.GothamBold
+		rowButton.TextScaled = true
+		rowButton.TextXAlignment = Enum.TextXAlignment.Left
+		rowButton.Text = ""
+		rowButton.Visible = false
+		rowButton.Parent = modPanel
+		local rowCorner = Instance.new("UICorner")
+		rowCorner.CornerRadius = UDim.new(0, 5)
+		rowCorner.Parent = rowButton
+		local rowPadding = Instance.new("UIPadding")
+		rowPadding.PaddingLeft = UDim.new(0, 6)
+		rowPadding.PaddingRight = UDim.new(0, 6)
+		rowPadding.Parent = rowButton
+		local rowLimit = Instance.new("UITextSizeConstraint")
+		rowLimit.MaxTextSize = 12
+		rowLimit.Parent = rowButton
+		table.insert(modBagRows, rowButton)
+	end
 
 	-- Screen-top super-boss bar used only while the Zombie Mech is alive.
 	local mechBar = Instance.new("Frame")
@@ -2147,6 +2352,14 @@ local function makeHUD(player)
 		hungerBar = hungerBar,
 		thirstBar = thirstBar,
 		materials = materials,
+		modsLine = modsLine,
+		modPanel = modPanel,
+		modTitle = modTitle,
+		modHelp = modHelp,
+		modSlots = modSlots,
+		modRemove = modRemove,
+		modBagTitle = modBagTitle,
+		modBagRows = modBagRows,
 		coins = coins,
 		weapon = weaponLabel,
 		skin = skinLabel,
@@ -2165,6 +2378,9 @@ local function makeHUD(player)
 		},
 	}
 	refreshTeamUi(player)
+	if State.refreshModUi then
+		State.refreshModUi(player)
+	end
 end
 
 local function showMessage(player, text, hold)
@@ -6258,6 +6474,11 @@ end
 equipWeapon = function(player, weaponId)
 	local weapon = WEAPON_BY_ID[weaponId] or WEAPON_BY_ID.pistol
 	player:SetAttribute("EquippedWeapon", weapon.id)
+	local mods = State.weaponMods[player] and State.weaponMods[player][weapon.id]
+	player:SetAttribute("ScopeZoom", State.modZoomFor and State.modZoomFor(player, weapon.id) or 1)
+	if State.refreshModUi then
+		State.refreshModUi(player)
+	end
 	local character = player.Character
 	if not character then
 		return
@@ -6301,6 +6522,9 @@ equipWeapon = function(player, weaponId)
 		handle.Material = skin.material
 	end
 	addGunDetailParts(tool, handle, weapon, skin, true)
+	if mods and State.addModVisuals then
+		State.addModVisuals(tool, handle, weapon, mods)
+	end
 
 	if backpack then
 		tool.Parent = backpack
@@ -6758,6 +6982,9 @@ local function explode(player, position, damageMultiplier, weapon)
 			if distance <= radius then
 				local falloff = 1 - 0.45 * (distance / radius)
 				damageZombie(zombie, baseDamage * damageMultiplier * falloff, player)
+				if weapon and weapon.burn and State.igniteZombie and not zombie.dead then
+					State.igniteZombie(zombie, player, weapon.burn, weapon.burnSeconds)
+				end
 			end
 		end
 	end
@@ -6854,7 +7081,9 @@ local function shoot(player, aimPoint)
 		return
 	end
 
-	local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+	local baseWeapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+	-- Attached mods fold into a modified copy of the weapon's stats.
+	local weapon = (State.effectiveWeapon and State.effectiveWeapon(player, baseWeapon)) or baseWeapon
 	local fireLevel = State.fireLevel[player] or 0
 	local cooldown = math.max(CONFIG.minCooldown, weapon.cooldown * (1 - CONFIG.firePerLevel * fireLevel))
 
@@ -6885,7 +7114,7 @@ local function shoot(player, aimPoint)
 	local pierce = math.max(1, weapon.pierce or 1)
 	local spread = weapon.spread
 	if State.aiming[player] and spread then
-		spread *= CONFIG.aimSpreadMultiplier
+		spread *= CONFIG.aimSpreadMultiplier * (weapon.aimSpreadMult or 1)
 	end
 
 	for pellet = 1, weapon.pellets do
@@ -6911,6 +7140,9 @@ local function shoot(player, aimPoint)
 				local zombie = model and State.zombieByModel[model]
 				if zombie and not zombie.dead then
 					damageZombie(zombie, weapon.damage * damageMultiplier, player)
+					if weapon.burn and State.igniteZombie and not zombie.dead then
+						State.igniteZombie(zombie, player, weapon.burn, weapon.burnSeconds)
+					end
 					hitsLeft -= 1
 					if hitsLeft <= 0 then
 						break
@@ -6932,6 +7164,9 @@ local function shoot(player, aimPoint)
 				local zombie = model and State.zombieByModel[model]
 				if zombie and not zombie.dead then
 					damageZombie(zombie, weapon.damage * damageMultiplier, player)
+					if weapon.burn and State.igniteZombie and not zombie.dead then
+						State.igniteZombie(zombie, player, weapon.burn, weapon.burnSeconds)
+					end
 				end
 			end
 		end
@@ -10534,6 +10769,25 @@ local function buildWorld()
 	State.makeWoodPickup(-196, 17, 0.3)
 	State.makeWoodPickup(-30, -62, 0.08)
 
+	-- Weapon mod cases: fort starter + shops, civic buildings and houses.
+	State.addModPickup("reddot", 11, -68, 0.08)       -- fort yard (starter)
+	State.addModPickup("reddot", 90, 64, 0.3)         -- gun shop
+	State.addModPickup("scope", 105, 66.5, 0.3)       -- gun shop, sniper corner
+	State.addModPickup("compensator", 92, 73.5, 0.3)  -- gun shop
+	State.addModPickup("holo", 121.5, 14, 0.3)        -- police HQ
+	State.addModPickup("ap", 108, -10, 0.3)           -- police HQ
+	State.addModPickup("lighttrigger", 52.5, 15, 0.3) -- school
+	State.addModPickup("hollow", -14, -239, 0.3)      -- hospital
+	State.addModPickup("foregrip", 14, -239, 0.3)     -- hospital
+	State.addModPickup("longbarrel", -190, 4, 0.3)    -- warehouse
+	State.addModPickup("incendiary", -206, 12, 0.3)   -- warehouse
+	State.addModPickup("muzzlebrake", -174, 109, 0.1) -- military checkpoint
+	State.addModPickup("laser", -106, 1, 0.3)         -- diner
+	State.addModPickup("hollow", -47.5, 18, 0.3)      -- house A
+	State.addModPickup("foregrip", 219.5, -3, 0.3)    -- house B
+	State.addModPickup("compensator", -121, 80, 0.3)  -- house C
+	State.addModPickup("holo", 180.5, 1.5, 0.3)       -- gas station
+
 
 	----------------------------------------------------------------
 	-- NEIGHBOURHOOD LANDMARKS (bigger, cleaner buildings)
@@ -11334,6 +11588,8 @@ local function setupPlayer(player)
 	State.thirst[player] = State.thirst[player] or 100
 	State.wood[player] = State.wood[player] or 0
 	State.fuelCans[player] = State.fuelCans[player] or 0
+	State.modBag[player] = State.modBag[player] or {}
+	State.weaponMods[player] = State.weaponMods[player] or {}
 
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
@@ -11896,6 +12152,28 @@ savePlayer = function(player)
 		bossKills[variant] = count
 	end
 
+	local modBag = {}
+	for _, modId in ipairs(State.modBag[player] or {}) do
+		if State.MOD_BY_ID[modId] then
+			table.insert(modBag, modId)
+		end
+	end
+	local weaponMods = {}
+	for weaponId, set in pairs(State.weaponMods[player] or {}) do
+		if WEAPON_BY_ID[weaponId] and type(set) == "table" then
+			local clean = {}
+			for slot, modId in pairs(set) do
+				local def = type(modId) == "string" and State.MOD_BY_ID[modId] or nil
+				if def and def.slot == slot then
+					clean[slot] = modId
+				end
+			end
+			if next(clean) then
+				weaponMods[weaponId] = clean
+			end
+		end
+	end
+
 	-- Save the live run only while the player is alive in town/bunker (not
 	-- in the lobby): position, HP and how long the streak has lasted.
 	local resume = nil
@@ -11934,6 +12212,8 @@ savePlayer = function(player)
 		thirst = math.floor(State.thirst[player] or 100),
 		wood = math.floor(State.wood[player] or 0),
 		fuelCans = math.floor(State.fuelCans[player] or 0),
+		modBag = modBag,
+		weaponMods = weaponMods,
 		bountyDay = State.bountyDay[player] or 0,
 		bountyKills = State.bountyKillCount[player] or 0,
 		bountySpecials = State.bountySpecialCount[player] or 0,
@@ -12043,6 +12323,33 @@ local function loadPlayer(player)
 		end
 		if type(data.fuelCans) == "number" then
 			State.fuelCans[player] = math.clamp(math.floor(data.fuelCans), 0, CONFIG.maxFuelCans)
+		end
+		if type(data.modBag) == "table" then
+			local restoredBag = {}
+			for _, modId in ipairs(data.modBag) do
+				if type(modId) == "string" and State.MOD_BY_ID[modId] and #restoredBag < CONFIG.maxModBag then
+					table.insert(restoredBag, modId)
+				end
+			end
+			State.modBag[player] = restoredBag
+		end
+		if type(data.weaponMods) == "table" then
+			local restoredSets = {}
+			for weaponId, set in pairs(data.weaponMods) do
+				if type(weaponId) == "string" and WEAPON_BY_ID[weaponId] and type(set) == "table" then
+					local clean = {}
+					for slot, modId in pairs(set) do
+						local def = type(modId) == "string" and State.MOD_BY_ID[modId] or nil
+						if def and def.slot == slot then
+							clean[slot] = modId
+						end
+					end
+					if next(clean) then
+						restoredSets[weaponId] = clean
+					end
+				end
+			end
+			State.weaponMods[player] = restoredSets
 		end
 		if type(data.bountyDay) == "number" then
 			State.bountyDay[player] = math.clamp(math.floor(data.bountyDay), 0, 100000000)
@@ -12916,6 +13223,517 @@ task.spawn(function(placeEvent)
 end, Instance.new("RemoteEvent"))
 
 ----------------------------------------------------------------
+-- WEAPON MODS: effects, bag/attach logic, mod pickups and gun visuals
+----------------------------------------------------------------
+-- Effective stats for one shot: a shallow copy of the weapon with the mods
+-- attached to it folded in. Explosive weapons fold damage/range into blast
+-- damage and rocket speed; everything else edits damage/range/pierce/spread/
+-- cooldown directly. Returns the base table untouched when nothing is attached.
+State.effectiveWeapon = function(player, base)
+	local sets = State.weaponMods[player]
+	local set = sets and sets[base.id]
+	if not set then
+		return base
+	end
+	local damageMult, spreadMult, aimSpreadMult, rangeMult, cooldownMult, blastMult = 1, 1, 1, 1, 1, 1
+	local pierceAdd, burn, burnSeconds, tracerColor = 0, 0, 0, nil
+	local any = false
+	for _, slot in ipairs(State.MOD_SLOT_ORDER) do
+		local def = State.MOD_BY_ID[set[slot] or ""]
+		if def then
+			any = true
+			damageMult *= def.damageMult or 1
+			spreadMult *= def.spreadMult or 1
+			aimSpreadMult *= def.aimSpreadMult or 1
+			rangeMult *= def.rangeMult or 1
+			cooldownMult *= def.cooldownMult or 1
+			blastMult *= def.blastMult or 1
+			pierceAdd += def.pierceAdd or 0
+			if (def.burn or 0) > burn then
+				burn = def.burn or 0
+				burnSeconds = def.burnSeconds or 0
+			end
+			if def.tracerColor then
+				tracerColor = def.tracerColor
+			end
+		end
+	end
+	if not any then
+		return base
+	end
+	local w = table.clone(base)
+	if base.rocket then
+		w.blastDamage = (base.blastDamage or 0) * damageMult * blastMult
+		w.projectileSpeed = (base.projectileSpeed or CONFIG.rocketSpeed) * rangeMult
+	else
+		w.damage = (base.damage or 0) * damageMult
+		w.range = (base.range or CONFIG.gunRange) * rangeMult
+		w.pierce = math.max(1, base.pierce or 1) + pierceAdd
+	end
+	w.spread = (base.spread or 0) * spreadMult
+	w.cooldown = (base.cooldown or 0.1) * cooldownMult
+	w.aimSpreadMult = aimSpreadMult
+	if burn > 0 then
+		w.burn = burn
+		w.burnSeconds = burnSeconds
+	end
+	if tracerColor then
+		w.tracerColor = tracerColor
+	end
+	return w
+end
+
+-- Incendiary Rounds: burn damage over time, refreshed by new hits.
+State.burningAttackers = setmetatable({}, { __mode = "k" })
+State.igniteZombie = function(zombie, player, dps, seconds)
+	if not zombie or zombie.dead then
+		return
+	end
+	local now = os.clock()
+	local untilTime = now + (seconds or 3)
+	if (zombie.burnUntil or 0) < untilTime then
+		zombie.burnUntil = untilTime
+		zombie.burnDps = math.max(zombie.burnDps or 0, dps or 7)
+		if player then
+			State.burningAttackers[zombie] = player
+		end
+		if (zombie.burnNext or 0) < now then
+			zombie.burnNext = now + 0.5
+		end
+	end
+end
+
+State.modZoomFor = function(player, weaponId)
+	local sets = State.weaponMods[player]
+	local set = sets and sets[weaponId]
+	local def = set and State.MOD_BY_ID[set.sight or ""]
+	return (def and def.zoomMult) or 1
+end
+
+-- Gun decoration: small parts welded to the Tool showing the attached mods.
+State.addModVisuals = function(tool, handle, weapon, mods)
+	if not mods then
+		return
+	end
+	local hs = weapon.handleSize or Vector3.new(0.3, 0.3, 1.5)
+	local topY = hs.Y * 0.5
+	local frontZ = -hs.Z * 0.5
+	local frontY = 0.05
+	for _, spec in ipairs(weapon.parts or {}) do
+		local size, offset, kind = spec[2], spec[3], spec[5]
+		local zExt = (kind == "cyl" and size.X or size.Z) * 0.5
+		local yExt = size.Y * 0.5
+		if offset.Y + yExt > topY then
+			topY = offset.Y + yExt
+		end
+		if offset.Z - zExt < frontZ then
+			frontZ = offset.Z - zExt
+			frontY = offset.Y
+		end
+	end
+	local gripZ = math.max(frontZ + hs.Z * 0.3, -hs.Z * 0.45)
+	local lowY = -hs.Y * 0.5
+	local function add(name, size, offset, color, material, shape)
+		local cylinder = shape == Enum.PartType.Cylinder
+		local rot = cylinder and CFrame.Angles(0, math.rad(90), 0) or CFrame.new()
+		local part = newPart({
+			Name = name,
+			Size = size,
+			CFrame = handle.CFrame * CFrame.new(offset) * rot,
+			Color = color,
+			Material = material or Enum.Material.SmoothPlastic,
+			Shape = shape or Enum.PartType.Block,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+			Massless = true,
+			Anchored = false,
+		}, tool)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = part
+		weld.Parent = part
+		return part
+	end
+
+	local sight = State.MOD_BY_ID[mods.sight or ""]
+	if sight then
+		if sight.id == "reddot" then
+			add("ModSight", Vector3.new(0.2, 0.2, 0.3), Vector3.new(0, topY + 0.1, 0.02),
+				Color3.fromRGB(42, 44, 52), Enum.Material.Metal)
+			add("ModSightLens", Vector3.new(0.14, 0.14, 0.05), Vector3.new(0, topY + 0.12, -0.14),
+				Color3.fromRGB(255, 78, 66), Enum.Material.Neon)
+		elseif sight.id == "holo" then
+			add("ModSight", Vector3.new(0.28, 0.24, 0.42), Vector3.new(0, topY + 0.12, 0),
+				Color3.fromRGB(52, 56, 66), Enum.Material.Metal)
+			add("ModSightLens", Vector3.new(0.18, 0.16, 0.05), Vector3.new(0, topY + 0.13, -0.22),
+				Color3.fromRGB(96, 200, 255), Enum.Material.Neon)
+		else
+			add("ModScope", Vector3.new(0.8, 0.24, 0.24), Vector3.new(0, topY + 0.2, 0),
+				Color3.fromRGB(36, 38, 44), Enum.Material.Metal, Enum.PartType.Cylinder)
+			add("ModScopeFront", Vector3.new(0.05, 0.2, 0.2), Vector3.new(0, topY + 0.2, -0.41),
+				Color3.fromRGB(190, 150, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+			add("ModScopeBack", Vector3.new(0.05, 0.18, 0.18), Vector3.new(0, topY + 0.2, 0.41),
+				Color3.fromRGB(130, 100, 190), Enum.Material.Neon, Enum.PartType.Cylinder)
+			add("ModScopeMountA", Vector3.new(0.14, 0.16, 0.12), Vector3.new(0, topY + 0.06, -0.24),
+				Color3.fromRGB(36, 38, 44), Enum.Material.Metal)
+			add("ModScopeMountB", Vector3.new(0.14, 0.16, 0.12), Vector3.new(0, topY + 0.06, 0.24),
+				Color3.fromRGB(36, 38, 44), Enum.Material.Metal)
+		end
+	end
+
+	local muzzle = State.MOD_BY_ID[mods.muzzle or ""]
+	if muzzle then
+		if muzzle.id == "compensator" then
+			add("ModMuzzle", Vector3.new(0.28, 0.26, 0.34), Vector3.new(0, frontY, frontZ - 0.14),
+				Color3.fromRGB(112, 118, 130), Enum.Material.Metal)
+		elseif muzzle.id == "longbarrel" then
+			add("ModBarrel", Vector3.new(0.8, 0.16, 0.16), Vector3.new(0, frontY, frontZ - 0.36),
+				Color3.fromRGB(58, 60, 68), Enum.Material.Metal, Enum.PartType.Cylinder)
+			add("ModBarrelTip", Vector3.new(0.12, 0.22, 0.22), Vector3.new(0, frontY, frontZ - 0.74),
+				Color3.fromRGB(214, 174, 104), Enum.Material.Metal, Enum.PartType.Cylinder)
+		else
+			add("ModMuzzle", Vector3.new(0.32, 0.28, 0.3), Vector3.new(0, frontY, frontZ - 0.13),
+				Color3.fromRGB(96, 82, 70), Enum.Material.Metal)
+			add("ModMuzzleGlow", Vector3.new(0.08, 0.18, 0.18), Vector3.new(0, frontY, frontZ - 0.31),
+				Color3.fromRGB(255, 150, 80), Enum.Material.Neon)
+		end
+	end
+
+	local grip = State.MOD_BY_ID[mods.grip or ""]
+	if grip then
+		if grip.id == "foregrip" then
+			add("ModForegrip", Vector3.new(0.16, 0.5, 0.2), Vector3.new(0, lowY - 0.24, gripZ),
+				Color3.fromRGB(40, 42, 48), Enum.Material.Rubber)
+			add("ModForegripCap", Vector3.new(0.2, 0.08, 0.24), Vector3.new(0, lowY - 0.02, gripZ),
+				Color3.fromRGB(120, 200, 140), Enum.Material.SmoothPlastic)
+		elseif grip.id == "laser" then
+			add("ModLaser", Vector3.new(0.18, 0.18, 0.32), Vector3.new(0, lowY - 0.08, gripZ - 0.08),
+				Color3.fromRGB(40, 42, 48), Enum.Material.Metal)
+			add("ModLaserTip", Vector3.new(0.1, 0.1, 0.06), Vector3.new(0, lowY - 0.08, gripZ - 0.26),
+				Color3.fromRGB(255, 60, 60), Enum.Material.Neon)
+		else
+			add("ModTriggerChip", Vector3.new(0.06, 0.16, 0.28), Vector3.new(hs.X * 0.5 + 0.02, -0.02, hs.Z * 0.16),
+				Color3.fromRGB(250, 210, 90), Enum.Material.Neon)
+		end
+	end
+
+	local rounds = State.MOD_BY_ID[mods.rounds or ""]
+	if rounds then
+		local color = Color3.fromRGB(255, 96, 44)
+		local material = Enum.Material.SmoothPlastic
+		if rounds.id == "hollow" then
+			color = Color3.fromRGB(255, 130, 70)
+		elseif rounds.id == "ap" then
+			color = Color3.fromRGB(130, 180, 255)
+			material = Enum.Material.Metal
+		else
+			material = Enum.Material.Neon
+		end
+		add("ModAmmoBand", Vector3.new(hs.X + 0.07, hs.Y + 0.07, 0.15), Vector3.new(0, 0, hs.Z * 0.14),
+			color, material)
+	end
+end
+
+-- Redraw the MODS line and the mod panel for a player's current weapon.
+State.refreshModUi = function(player)
+	local hud = State.hud[player]
+	if not hud or not hud.modsLine then
+		return
+	end
+	State.weaponMods[player] = State.weaponMods[player] or {}
+	State.modBag[player] = State.modBag[player] or {}
+	local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+	local set = State.weaponMods[player][weapon.id] or {}
+
+	local names = {}
+	for _, slot in ipairs(State.MOD_SLOT_ORDER) do
+		local def = State.MOD_BY_ID[set[slot] or ""]
+		if def then
+			table.insert(names, def.name)
+		end
+	end
+	hud.modsLine.Text = string.format(
+		"MODS (%d/4): %s  [M]",
+		#names,
+		#names > 0 and table.concat(names, " / ") or "NONE - TAP OR PRESS M"
+	)
+
+	hud.modTitle.Text = "WEAPON MODS  -  " .. weapon.name
+	for _, slot in ipairs(State.MOD_SLOT_ORDER) do
+		local def = State.MOD_BY_ID[set[slot] or ""]
+		local label = hud.modSlots[slot]
+		local removeButton = hud.modRemove[slot]
+		if label then
+			if def then
+				label.Text = string.format("%s: %s", State.MOD_SLOT_NAMES[slot], def.name)
+				label.TextColor3 = def.color
+				if removeButton then
+					removeButton.Visible = true
+				end
+			else
+				label.Text = State.MOD_SLOT_NAMES[slot] .. ": EMPTY"
+				label.TextColor3 = Color3.fromRGB(120, 126, 138)
+				if removeButton then
+					removeButton.Visible = false
+				end
+			end
+		end
+	end
+
+	local bag = State.modBag[player]
+	hud.modBagTitle.Text = string.format(
+		"CARRIED MODS (%d/%d) - CLICK ONE TO ATTACH",
+		#bag, CONFIG.maxModBag
+	)
+	for index, row in ipairs(hud.modBagRows or {}) do
+		local def = State.MOD_BY_ID[bag[index] or ""]
+		if def then
+			row.Visible = true
+			row.Text = string.format("%s  [%s]  %s", def.name, State.MOD_SLOT_NAMES[def.slot], def.desc)
+			row.TextColor3 = def.color
+		else
+			row.Visible = false
+		end
+	end
+end
+
+-- Attach the carried mod at bagIndex to the current weapon. If that slot is
+-- already taken the old mod drops back into the same bag spot (a swap).
+State.attachMod = function(player, bagIndex)
+	local index = tonumber(bagIndex)
+	if not index or index ~= math.floor(index) then
+		return
+	end
+	local bag = State.modBag[player]
+	local modId = bag and bag[index]
+	local def = modId and State.MOD_BY_ID[modId]
+	if not def then
+		return
+	end
+	local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+	local sets = State.weaponMods[player]
+	if not sets then
+		sets = {}
+		State.weaponMods[player] = sets
+	end
+	local set = sets[weapon.id]
+	if not set then
+		set = {}
+		sets[weapon.id] = set
+	end
+	local previous = set[def.slot]
+	set[def.slot] = modId
+	if previous then
+		bag[index] = previous
+	else
+		table.remove(bag, index)
+	end
+	equipWeapon(player, weapon.id)
+	State.refreshModUi(player)
+	if previous then
+		local oldDef = State.MOD_BY_ID[previous]
+		notify(player, "SWAPPED " .. (oldDef and oldDef.name or "MOD") .. " FOR " .. def.name .. " ON " .. weapon.name)
+	else
+		notify(player, "ATTACHED " .. def.name .. " TO " .. weapon.name)
+	end
+	SFX.atPlayer(player, "coin", 0.45)
+end
+
+-- Take the mod out of a slot on the current weapon and put it back in the bag.
+State.removeMod = function(player, slot)
+	if type(slot) ~= "string" then
+		return
+	end
+	local valid = false
+	for _, name in ipairs(State.MOD_SLOT_ORDER) do
+		if name == slot then
+			valid = true
+			break
+		end
+	end
+	if not valid then
+		return
+	end
+	local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+	local sets = State.weaponMods[player]
+	local set = sets and sets[weapon.id]
+	local modId = set and set[slot]
+	if not modId then
+		return
+	end
+	local bag = State.modBag[player]
+	if not bag then
+		bag = {}
+		State.modBag[player] = bag
+	end
+	if #bag >= CONFIG.maxModBag then
+		notify(player, "MOD BAG FULL (" .. CONFIG.maxModBag .. ") - ATTACH ONE FIRST")
+		return
+	end
+	set[slot] = nil
+	table.insert(bag, modId)
+	equipWeapon(player, weapon.id)
+	State.refreshModUi(player)
+	local def = State.MOD_BY_ID[modId]
+	notify(player, "REMOVED " .. (def and def.name or "MOD") .. " - BACK IN YOUR MOD BAG")
+end
+
+-- Lootable mod case: a small glowing weapon case that gives a carried mod and
+-- respawns after CONFIG.modRespawn seconds.
+State.addModPickup = function(modId, x, z, topY)
+	local def = State.MOD_BY_ID[modId]
+	if not def then
+		return
+	end
+	local base = topY or 0.03
+	local slotName = State.MOD_SLOT_NAMES[def.slot]
+	local model = Instance.new("Model")
+	model.Name = "ModCase_" .. modId
+	local parts = {}
+	local function cp(name, size, cframe, color, material, shape)
+		local p = newPart({
+			Name = name,
+			Size = size,
+			CFrame = cframe,
+			Color = color,
+			Material = material or Enum.Material.SmoothPlastic,
+			Shape = shape or Enum.PartType.Block,
+			CanCollide = false,
+			CanQuery = false,
+		}, model)
+		table.insert(parts, p)
+		return p
+	end
+	local main = cp("ModCaseBody", Vector3.new(1.9, 0.7, 1.15), CFrame.new(x, base + 0.35, z),
+		Color3.fromRGB(38, 42, 52), Enum.Material.Metal)
+	-- Only the body is mouse-targetable so the ClickDetector fires; the rest
+	-- of the case stays out of raycasts.
+	main.CanQuery = true
+	cp("ModCaseLid", Vector3.new(2.0, 0.16, 1.25), CFrame.new(x, base + 0.78, z),
+		Color3.fromRGB(56, 60, 72), Enum.Material.SmoothPlastic)
+	cp("ModCaseLatch", Vector3.new(0.34, 0.2, 0.12), CFrame.new(x, base + 0.55, z - 0.6),
+		Color3.fromRGB(190, 194, 204), Enum.Material.Metal)
+	cp("ModCaseStripe", Vector3.new(2.04, 0.1, 0.16), CFrame.new(x, base + 0.42, z - 0.57),
+		def.color, Enum.Material.Neon)
+	if def.slot == "sight" then
+		cp("ModIcon", Vector3.new(0.55, 0.15, 0.15), CFrame.new(x - 0.05, base + 0.94, z),
+			def.color, Enum.Material.Metal, Enum.PartType.Cylinder)
+		cp("ModIconLens", Vector3.new(0.05, 0.13, 0.13), CFrame.new(x + 0.24, base + 0.94, z),
+			Color3.fromRGB(255, 255, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+	elseif def.slot == "muzzle" then
+		cp("ModIcon", Vector3.new(0.6, 0.16, 0.16), CFrame.new(x, base + 0.94, z),
+			def.color, Enum.Material.Metal, Enum.PartType.Cylinder)
+	elseif def.slot == "grip" then
+		cp("ModIcon", Vector3.new(0.18, 0.46, 0.2), CFrame.new(x, base + 1.02, z) * CFrame.Angles(0, 0, math.rad(14)),
+			def.color, Enum.Material.SmoothPlastic)
+	else
+		for i = -1, 1 do
+			cp("ModIcon", Vector3.new(0.16, 0.38, 0.16), CFrame.new(x + i * 0.26, base + 0.98, z),
+				def.color, Enum.Material.Metal)
+		end
+	end
+	model.PrimaryPart = main
+	model.Parent = workspace
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "ModSign"
+	billboard.Size = UDim2.fromOffset(280, 66)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 40
+	billboard.Parent = main
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.55, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = def.color
+	title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	title.TextStrokeTransparency = 0.25
+	title.Text = def.name .. "  [" .. slotName .. "]"
+	title.Parent = billboard
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 16
+	titleLimit.Parent = title
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, 0, 0.42, 0)
+	sub.Position = UDim2.fromScale(0, 0.56)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(230, 236, 244)
+	sub.Text = def.desc .. " - CLICK TO COLLECT"
+	sub.Parent = billboard
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 11
+	subLimit.Parent = sub
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 14
+	click.Parent = main
+	local item = { ready = true }
+	click.MouseClick:Connect(function(player)
+		if not item.ready then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		local bag = State.modBag[player]
+		if not bag then
+			bag = {}
+			State.modBag[player] = bag
+		end
+		if #bag >= CONFIG.maxModBag then
+			notify(player, "MOD BAG FULL (" .. CONFIG.maxModBag .. ") - ATTACH OR REMOVE ONE FIRST")
+			return
+		end
+		table.insert(bag, modId)
+		State.refreshModUi(player)
+		notify(player, "PICKED UP " .. def.name .. " (" .. slotName .. " MOD) - PRESS M TO ATTACH")
+		SFX.atPlayer(player, "coin", 0.45)
+		item.ready = false
+		for _, part in ipairs(parts) do
+			part.Transparency = 1
+		end
+		billboard.Enabled = false
+		click.MaxActivationDistance = 0
+		task.delay(CONFIG.modRespawn, function()
+			if not item.ready then
+				item.ready = true
+				for _, part in ipairs(parts) do
+					part.Transparency = 0
+				end
+				billboard.Enabled = true
+				click.MaxActivationDistance = 14
+			end
+		end)
+	end)
+	return model
+end
+
+-- Remote: the client only says "attach bag slot N" or "remove the SIGHT mod";
+-- everything else (which weapon, whether it fits, bag limits) is decided here.
+task.spawn(function(modEvent)
+	modEvent.Name = "ModAction"
+	modEvent.Parent = ReplicatedStorage
+	modEvent.OnServerEvent:Connect(function(player, action, arg)
+		local now = os.clock()
+		if now - (State.modCooldown[player] or 0) < CONFIG.modActionCooldown then
+			return
+		end
+		State.modCooldown[player] = now
+		if action == "attach" then
+			State.attachMod(player, arg)
+		elseif action == "remove" then
+			State.removeMod(player, arg)
+		end
+	end)
+end, Instance.new("RemoteEvent"))
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -13103,6 +13921,9 @@ Players.PlayerRemoving:Connect(function(player)
 	State.wood[player] = nil
 	State.fuelCans[player] = nil
 	State.buildCooldown[player] = nil
+	State.modBag[player] = nil
+	State.weaponMods[player] = nil
+	State.modCooldown[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
@@ -13445,6 +14266,16 @@ RunService.Heartbeat:Connect(function(delta)
 					table.remove(State.zombies, index)
 					continue
 				end
+			end
+		end
+
+		-- Incendiary Rounds: burning zombies take damage twice a second.
+		if zombie.burnUntil and now < zombie.burnUntil and now >= (zombie.burnNext or 0) then
+			zombie.burnNext = now + 0.5
+			damageZombie(zombie, (zombie.burnDps or 6) * 0.5, State.burningAttackers[zombie])
+			if zombie.dead then
+				table.remove(State.zombies, index)
+				continue
 			end
 		end
 
@@ -13833,6 +14664,16 @@ local swapEvent = ReplicatedStorage:WaitForChild("SwapGun")
 local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
 local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 local placeEvent = ReplicatedStorage:WaitForChild("PlaceWood")
+local modEvent = ReplicatedStorage:WaitForChild("ModAction")
+
+-- Weapon mod panel reference (filled in once the HUD has loaded) so the M key
+-- can toggle the panel from anywhere.
+local modPanelRef = nil
+local function toggleModPanel()
+	if modPanelRef then
+		modPanelRef.Visible = not modPanelRef.Visible
+	end
+end
 
 -- Build mode state (toggled with B or the mobile BUILD button).
 local buildMode = false
@@ -14045,6 +14886,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		rotSteps = (rotSteps + 1) % 8
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.M then
+		toggleModPanel()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		setSprint(true)
 		return
@@ -14116,6 +14961,26 @@ end)
 teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
+
+-- Weapon mod panel. The panel itself is built by the server; clicking the
+-- MODS line (or pressing M) opens it, clicking a carried mod asks the server
+-- to attach it to the current gun, and REMOVE puts a slot's mod back in the bag.
+local modPanel = hud:WaitForChild("ModPanel")
+modPanelRef = modPanel
+hud:WaitForChild("ModsLine").Activated:Connect(toggleModPanel)
+for _, slot in ipairs({ "sight", "muzzle", "grip", "rounds" }) do
+	local row = modPanel:WaitForChild("SlotRow_" .. slot)
+	local removeButton = row:WaitForChild("Remove_" .. slot)
+	removeButton.Activated:Connect(function()
+		modEvent:FireServer("remove", slot)
+	end)
+end
+for index = 1, 8 do
+	local bagButton = modPanel:WaitForChild("Bag_" .. index)
+	bagButton.Activated:Connect(function()
+		modEvent:FireServer("attach", index)
+	end)
+end
 
 -- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
 -- to sprint, hold AIM to zoom in.
@@ -14275,7 +15140,7 @@ if isTouchDevice then
 
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES)"
+		hint.Text = "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES) - TAP MODS TO OPEN"
 	end
 end
 
@@ -14346,7 +15211,10 @@ local function updateAimCamera(delta)
 	local activeAim = aiming and player:GetAttribute("LobbyThirdPerson") ~= true
 	local targetFov = BASE_FOV
 	if activeAim then
-		targetFov = AIM_FOV[player:GetAttribute("EquippedWeapon") or "pistol"] or 50
+		-- Sight mods shrink the aimed field of view (ScopeZoom < 1 = more zoom).
+		local baseFov = AIM_FOV[player:GetAttribute("EquippedWeapon") or "pistol"] or 50
+		local zoom = tonumber(player:GetAttribute("ScopeZoom")) or 1
+		targetFov = math.clamp(baseFov * zoom, 12, 75)
 	end
 	if math.abs(camera.FieldOfView - targetFov) > 0.05 then
 		camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * math.min(1, delta * 12)

@@ -32,6 +32,9 @@ Nothing else to install. No models or assets to import.
 | Shoot | Hold left click | Hold **FIRE** |
 | Aim down sights (zoom + tighter spread) | Hold right click | Hold **AIM** |
 | Swap carried gun | **Q** | Tap **SWAP** |
+| Open / close the weapon mod panel | **M** (or click the **MODS** line under Materials) | Tap the **MODS** line |
+| Attach a carried mod (panel open) | Click the mod in the carried list | Tap it |
+| Take a mod off a slot | Click **REMOVE** next to the slot | Tap **REMOVE** |
 | Sprint (**+35% speed**) | Hold **Shift** | Hold **RUN** |
 | Loot / eat / buy / take a gun | Click it | Tap it |
 | Build mode on/off | **B** | Tap **BUILD** |
@@ -540,6 +543,45 @@ Gun racks across town give a weapon **for free**:
 
 No gun is sold at the fort — the town is the only place to get guns.
 
+## Weapon mods (find them, attach them to any gun)
+
+**12 lootable weapon attachments** are scattered around town in small glowing **mod cases**. Click a case to pick the mod up into your **mod bag** (8 slots); the case respawns after 70 seconds. Each mod fits **any gun** - pistol, SMG, sniper, minigun, rocket launcher, all of them - in one of **4 slots** per weapon: **SIGHT**, **MUZZLE**, **GRIP**, **ROUNDS**. A weapon can hold one mod per slot (4 at once).
+
+| Mod | Slot | Effect |
+|---|---|---|
+| **Red Dot** | Sight | + zoom and + aim accuracy (while aiming) |
+| **Holo Sight** | Sight | ++ zoom and ++ aim accuracy |
+| **Sniper Scope** | Sight | huge zoom (half the aimed FOV) and +++ aim accuracy |
+| **Compensator** | Muzzle | -30% bullet spread |
+| **Long Barrel** | Muzzle | +18% damage, +30% range (rockets: +18% blast, +30% rocket speed) |
+| **Muzzle Brake** | Muzzle | +16% fire rate, -15% spread |
+| **Foregrip** | Grip | -28% bullet spread |
+| **Laser Sight** | Grip | -38% bullet spread, shots leave bright red tracers |
+| **Light Trigger** | Grip | +19% fire rate |
+| **Hollow Point** | Rounds | +22% damage |
+| **Armor Piercing** | Rounds | bullets pierce +1 extra zombie, +5% damage (+8% blast on rockets) |
+| **Incendiary** | Rounds | hits set zombies burning (about 7 damage per second for 3 seconds, refreshed by new hits - works on rocket blasts too) |
+
+**How to use them:**
+- **Open the mod panel:** press **M** or click the **`MODS: ... [M]`** line on the left of the HUD (works on phone too - just tap it). The line always shows what is attached to the gun in your hands, e.g. `MODS (2/4): HOLO SIGHT / COMPENSATOR [M]`.
+- **Attach:** the panel shows the gun you are holding, its 4 slots, and the mods in your bag with a one-line effect. Click a carried mod and it goes straight onto that gun. If the slot already has a mod, the two **swap** (the old one drops back into your bag).
+- **Remove / move:** click **REMOVE** next to a slot to put that mod back in your bag (needs a free bag slot), then attach it to another gun. Mods stay attached to that weapon type for you, so if you drop a modded rifle and pick up another rifle later your mods are still on it.
+- **On the gun:** attached parts are modelled on the weapon in first person (scope tube, extended barrel, compensator, foregrip, laser box, coloured ammo band) and show on every gun, pistol to doomsday launcher.
+- **Scope zoom** works with the normal aim button: hold right click / **AIM** and the camera zooms to your gun's aim FOV multiplied by the sight (e.g. Sniper 26° with a Sniper Scope → 13°; Pistol 52° → 26°).
+- **Where the cases are (17 pickups):**
+  - **Fort yard** (starter): Red Dot
+  - **Gun Shop** (3): Red Dot, Sniper Scope (by the sniper rack), Compensator
+  - **Police HQ** (2): Holo Sight, Armor Piercing
+  - **Infected High School**: Light Trigger
+  - **Mercy Hospital** (2): Hollow Point, Foregrip
+  - **Warehouse** (2): Long Barrel, Incendiary
+  - **Military Checkpoint**: Muzzle Brake
+  - **Diner**: Laser Sight
+  - **House A**: Hollow Point · **House B**: Foregrip · **House C**: Compensator
+  - **Gas Station**: Holo Sight
+- **Multiplayer & saving:** cases are shared and respawn on a 70-second timer; bags and attachments are per player and saved with your DataStore progress, so they survive rejoining and dying (dying only strips your guns back to the pistol - your mods stay yours).
+- **Server authority:** the mod panel only sends "attach bag slot N" or "remove slot X". The server picks the weapon from your actual loadout, checks the mod is really in your bag, enforces the slot type, bag limit (8), a 0.12s action cooldown and validates saved data on load.
+
 ## The 21 guns
 
 | Gun | Damage | Cooldown | Notes | Found at |
@@ -640,6 +682,7 @@ Saved with Roblox DataStore:
 - **Boss kills per boss** (Abomination, Sprint Reaper, Mutant Colossus, The Doctor, Zombie Mech) — shown on the **BOSS KILLS** board
 - **Owned skins + your selected skin** (includes the exclusive MECH CORE from the Zombie Mech)
 - **Flashlight**
+- **Weapon mods** - the mods in your bag and the mods attached to each weapon type
 - **Permanent speed, health, damage and gun-slot levels**
 - **Level and XP** (plus any milestone skins, which are saved with owned skins)
 - **Daily login streak** (last claimed day + streak length) and **daily bounty progress + claims**
@@ -735,7 +778,7 @@ Content and numbers live at the top of
 - `buildWorld()` — the compact **480 x 496** neighbourhood map (`MAP` bounds): Fort Road, Main Street, Second Street, sidewalk curbs, dashed centre lines, 5 parked cars + **4 storage jeeps** (`makeJeep` with `State.jeeps` cargo and the click handler for storing/taking guns and food; `State.nearestJeep` / `State.refreshJeepCargo` are used by food pickups too), 18 streetlights (6 flagged broken), the fort's **WATER COOLER**, Row A fixed landmarks, Row B/C fixed buildings, the 15 random building lots, the park with the Military Checkpoint, the physical leaderboard board, the bigger 84 x 56 hospital, random nature, the pond, ~45 outdoor bloodstains and spawn points. The two landmark helpers are local functions inside it: `placeSchool()` (Row A, `46, 4`) and `placePoliceHQ()` (Row A, `115, 4`).
 - `buildBuilding()` — clean SmoothPlastic/Concrete/Glass walls, floors and roofs, foundation, door frames (**8 x 7.2 stud openings** so avatars fit), framed windows all along the side walls, porch lamps, flat roofs with fascia, optional chimney/porch rails, and one blood pool + drop on every building floor; records each building's `doorX` / `doorZ` / `doorOut` so zombies can route through the doorway. `makeSign()` only draws floating text on info signs (FORT ZOMBIE, HOW TO PLAY, NEIGHBOURHOOD MAP, lobby); building name boards stay blank.
 - `spawnZombieAt()` — normal/brute/runner/bloater/stalker/juggernaut/hive-mother stats and coin values, plus per-variant fields like `armor` (Juggernaut) and `brood` / `nextSummon` (Hive Mother). The Hive Mother's brood loop lives in the zombie heartbeat section, and the Juggernaut's 55% damage multiplier is applied in `damageZombie()`.
-- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `permDamage`, `level`, `xp`, `dailyDay`, `dailyStreak`, `bountyDay`, `bountyKills`, `bountySpecials`, `bountyBest`, `bountyClaimed`, `loadout`, `weapon`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS panels on the physical fort leaderboard (`buildLeaderboardBoard()` inside `buildWorld()`, `State.leaderboard` holds the four SurfaceGui labels); `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.
+- `savePlayer()` / `loadPlayer()` — the DataStore save shape: coins, bestSurvival, ownedSkins, skin, flashlight, permSpeed, permHealth, permSlots, `permDamage`, `level`, `xp`, `dailyDay`, `dailyStreak`, `bountyDay`, `bountyKills`, `bountySpecials`, `bountyBest`, `bountyClaimed`, `loadout`, `weapon`, `modBag`, `weaponMods`, `bossKills`, `resume` (live run: x/y/z, hp, maxHp, survived seconds) and teamCode. `bossKills` is incremented in `killZombie()`; `resume` is captured only while alive in town/bunker and consumed once by `State.applyResume()` (called from `onCharacterAdded()` and `loadPlayer()`). The Died handler in `onCharacterAdded()` resets `loadout`/`weapon` to the pistol and saves at once. `updateLeaderboards()` renders the MOST COINS / LONGEST SURVIVAL / TIME SURVIVED / BOSS KILLS panels on the physical fort leaderboard (`buildLeaderboardBoard()` inside `buildWorld()`, `State.leaderboard` holds the four SurfaceGui labels); `makeHUD()` / `updateHUD()` drive the top-middle `SurvivalTimerBar`.
 - Polish hooks: `State.updateSpeed(player)` centralises walk speed (aim 0.55×, sprint 1.35×) and is called by the `Sprint` and `Aim` RemoteEvents (both created inside `task.spawn` functions so they add no top-level locals) and by `applyPermanentStats()`; `equipWeapon()` writes the `EquippedWeapon` player attribute the client uses to pick the ADS zoom FOV; `shoot()` multiplies `weapon.spread` by `CONFIG.aimSpreadMultiplier` while aiming and adds `(State.permDamage[player] or 0) * CONFIG.permDamagePerLevel` to the damage multiplier; `spawnZombieAt()` tags every zombie model with the `Zombie` attribute and builds the 136x34 `SpecialHealthBar` BillboardGui on Juggernaut/Hive Mother torsos (its fill is updated in `damageZombie()`); `buildWorld()` places the HOW TO PLAY notice board posts + sign at (20, 5.6, -76); `Client.client.luau` reads `Zombie` for the red crosshair, sends `Sprint` on Shift / RUN and `Aim` on right click / AIM, lerps `Camera.FieldOfView` toward per-gun `AIM_FOV` while aiming, shows the `AimReticle` scope overlay, and builds the mobile FIRE / SWAP / RUN / AIM buttons.
 - Retention systems live in a block of `State.*` functions just before `killZombie()`: `State.xpNeed` / `State.addXP` / `State.grantMilestoneSkin`, `State.claimDaily` (called at the end of `loadPlayer()`), and `State.bountyReset` / `State.noteSurvival` / `State.claimBounties`. `killZombie()` calls the XP, kill-streak and bounty hooks; `updateLeaderboards()` calls `State.noteSurvival(player, survived)` every second; the Died handler resets `State.lifeKills` / `State.streakTier` and clears `State.aiming`; the gold DAILY BOUNTIES pad sits at (-20, 0.3, -76) and the HUD `Info` line shows `LEVEL n` and XP.
 - `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops (includes `doctor`).
@@ -745,7 +788,8 @@ Content and numbers live at the top of
 - `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.
 - `MECH_POISON` / `MECH_HORDE_MOVE` / `MECH_STOMP`, `startMechPoison()`, `startMechHorde()`, `startMechStomp()`, `pickMechPoisonTargets()`, `buildMechPoisonTube()` — the Mech's 18-circle poison barrage (below 75% HP), hand/tube build, green-ball flight, horde portal timings (horde mix in `MECH_HORDE_MIX`, 10 per call) and slow Crushing Stomp march (below 25% HP; speed, step timing, radius 8, 15 damage, 10–14s cooldown).
 - Building + vehicles (in the block just before `-- BOOT`): `State.placePlank()` (server-validated plank placement with overlap/range/cap checks), `State.addBarricade` / `removeBarricade` / `damageBarricade` / `barricadeBlock` / `nearestBarricade` (plank HP 100, spatial grid buckets of 12 studs), `State.attachHealthBar` / `updateHealthBar` (damage bars), `State.damageDoor` / `respawnDoor` (building doors: HP 160, slide-open for players, respawn 120s), `State.refreshVehicleLabel` / `refuelVehicle`, the `PlaceWood` RemoteEvent, and inside `buildWorld` the nested `makeVehicle(kind, x, z, angle, color)` (car / jeep with invisible `VehicleSeat`, `State.vehicles`, `State.jeeps`, cargo + click handlers), `State.makePickup("wood" | "fuel", x, z, topY)` and `State.makeWoodPickup` / `State.makeFuelPickup`. `Client.client.luau` owns build mode (`B`, `R`, ghost preview, `PlaceWood:FireServer`), the mobile BUILD button, and blocks shooting while building.
-- `DAY_LIGHTING` / `NIGHT_LIGHTING` / `BLOOD_NIGHT_LIGHTING` / `MECH_FOG_BY_PHASE` + `tweenLighting()` / `startDayNight()` — the day table is the grey wasteland look (ClockTime 13, Brightness 1.6, grey fog 110–760); `buildWorld()` creates the `WastelandSky` Sky (`CelestialBodiesShown = false` — no sun, moon or stars) and the `WastelandClouds` Clouds layer under Terrain (Cover 1, Density 0.95, grey 104/108/112), while `tweenLighting()` recolours the clouds for night (dark) and Blood Moon (dark red) and drives the Atmosphere / ColorCorrection (day: Saturation −0.22, Tint 236); `startDayNight()` flips day/night and picks Blood Moons (`State.dayNumber % 2 == 0`).
+- Weapon mods: `State.MOD_LIST` / `State.MOD_BY_ID` (right after the `State` table) hold the 12 mods - id, name, slot, label colour, description and effect numbers (`zoomMult`, `aimSpreadMult`, `spreadMult`, `damageMult`, `rangeMult`, `cooldownMult`, `pierceAdd`, `blastMult`, `burn` / `burnSeconds`, `tracerColor`); `CONFIG.maxModBag` (8), `CONFIG.modRespawn` (70 seconds) and `CONFIG.modActionCooldown` (0.12s) tune the bag, case respawn and panel rate limit. Case positions are the `State.addModPickup("modId", x, z, topY)` lines in `buildWorld()`. The logic lives in the block just before `-- BOOT`: `State.effectiveWeapon` (folds attached mods into a per-shot copy of the weapon), `State.igniteZombie` + the burn tick in the zombie heartbeat, `State.attachMod` / `State.removeMod` / `State.refreshModUi`, `State.addModPickup`, `State.addModVisuals` (welded gun parts), `State.modZoomFor`, and the `ModAction` RemoteEvent. `equipWeapon()` adds the visuals, sets the `ScopeZoom` player attribute and refreshes the HUD; `makeHUD()` builds the `ModsLine` button and the `ModPanel` (4 slot rows with REMOVE buttons + 8 `Bag_n` rows).
+- `DAY_LIGHTING` / `NIGHT_LIGHTING` / `BLOOD_NIGHT_LIGHTING` / `MECH_FOG_BY_PHASE` + `tweenLighting()` / `startDayNight()` - the day table is the grey wasteland look (ClockTime 13, Brightness 1.6, grey fog 110–760); `buildWorld()` creates the `WastelandSky` Sky (`CelestialBodiesShown = false` — no sun, moon or stars) and the `WastelandClouds` Clouds layer under Terrain (Cover 1, Density 0.95, grey 104/108/112), while `tweenLighting()` recolours the clouds for night (dark) and Blood Moon (dark red) and drives the Atmosphere / ColorCorrection (day: Saturation −0.22, Tint 236); `startDayNight()` flips day/night and picks Blood Moons (`State.dayNumber % 2 == 0`).
 - `currentAmbientTarget()` / `interiorTargetFor()` — Blood Moon doubles both horde targets.
 - `SUPPLY_*` constants, `SUPPLY_GUNS` (33-entry pool covering all 20 non-pistol guns), `spawnSupplyDrop()` / `openSupplyDrop()` — supply drop timing, beam, loot table and landing hints.
 - `animateZombie()` / `registerLimb()` — the procedural walk and attack animations for every zombie rig (including the Mech's arm-following hands/cannon and the poison hand pose).
@@ -762,7 +806,7 @@ ZombieWaveDefense.rbxlx          the double-click-and-play place
 build/build_rbxlx.py             packs the scripts into the place file
 default.project.json             Rojo project (optional dev workflow)
 src/ServerScriptService/Game.server.luau        map, zombies, loot, fort, shops, hospital
-src/StarterPlayer/StarterPlayerScripts/Client.client.luau  firing, Shift sprint, right-click ADS zoom + scope reticle, red target crosshair, mobile FIRE/SWAP/RUN/AIM buttons
+src/StarterPlayer/StarterPlayerScripts/Client.client.luau  firing, Shift sprint, right-click ADS zoom + scope reticle (scaled by ScopeZoom from sight mods), red target crosshair, mobile FIRE/SWAP/RUN/AIM/BUILD buttons, build ghost, mod panel wiring (M / MODS line / row buttons -> ModAction)
 ```
 
 ### Rebuild the place file
@@ -798,6 +842,8 @@ rojo serve
 - [x] Polish pass: Shift sprint (and mobile RUN button), red crosshair over zombies, overhead health bars on the Juggernaut and Hive Mother, PERMANENT DAMAGE lobby upgrade, HOW TO PLAY notice board
 - [x] Aim down sights: right click / mobile AIM button, per-gun zoom FOV, 55% tighter spread, scope reticle overlay
 - [x] Retention: XP + levels with milestone skins, daily login reward streak, per-life kill-streak bonuses, 3 daily bounties + gold bounty board pad
+- [x] Drivable fuel-burning cars + jeeps, fuel cans + wood pickups, freeform wooden barricades, physical doors that zombies smash down (v43)
+- [x] Weapon mods: 12 lootable attachments (Red Dot, Holo Sight, Sniper Scope, Compensator, Long Barrel, Muzzle Brake, Foregrip, Laser Sight, Light Trigger, Hollow Point, Armor Piercing, Incendiary) in 4 slots that fit any gun, with an M-key mod panel, gun visuals, scope zoom, burning rounds and saving (v44)
 - [ ] Custom audio packs and ambient background tracks
 - [ ] Sewers (the last of the "more town" ideas)
 - [ ] Custom uploaded textures and meshes (currently built-in materials + parts)
@@ -805,7 +851,7 @@ rojo serve
 ## Known limits
 
 - Balanced for 1–4 players; chaotic with 8.
-- Saved: coins, best survival, owned skins, boss kills, flashlight, permanent speed/health/damage/gun-slot levels, level + XP, daily login streak, daily bounty progress/claims, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol. Session-only: in-run damage/fire/health upgrades, per-life kill-streak progress and fort defenses.
+- Saved: coins, best survival, owned skins, boss kills, flashlight, weapon mods (mod bag + mods attached per weapon type), permanent speed/health/damage/gun-slot levels, level + XP, daily login streak, daily bounty progress/claims, and the live run (position, HP, max HP, survival timer, carried guns + selected gun). Dying clears the live run and its guns, resetting you to the pistol (mods are kept). Session-only: in-run damage/fire/health upgrades, per-life kill-streak progress and fort defenses.
 - Daily rewards and bounties roll over at UTC midnight (`math.floor(os.time() / 86400)`); the login reward is claimed automatically on the first join of each day.
 - The random part of the town is rebuilt every server, so resuming a run in a random building drops you on that spot in the new layout; fixed landmarks, the fort and the bunker are always in the same place.
 - Touch buttons appear on phones/tablets (detected when the client starts). If a Bluetooth keyboard is connected at join they stay hidden and the old tap-to-shoot input is used instead.

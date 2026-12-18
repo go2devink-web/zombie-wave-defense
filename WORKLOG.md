@@ -2052,3 +2052,98 @@ multiplayer-safe and integrated with inventory/HUD.
 
 - Playtest v43 in Studio; tune fuel burn, door/plank HP, vehicle handling or
   build limits if needed.
+
+## 2026-12-18 - Weapon mods: lootable scopes, muzzles, grips and rounds for any gun (v44)
+
+Requested: weapon modification like scopes and similar attachments that can be
+found in places around the map and attached to any weapon.
+
+- **Mods (`State.MOD_LIST` / `State.MOD_BY_ID`, defined right after the `State`
+  table):** 12 attachments in 4 slots - SIGHT, MUZZLE, GRIP, ROUNDS. One mod
+  per slot per weapon, any mod fits any gun (all 21, including rocket weapons
+  where damage/range fold into blast damage and rocket speed):
+  - Sight: `reddot` (zoom x0.82, aim spread x0.72), `holo` (x0.70, x0.58),
+    `scope` (x0.50, x0.40).
+  - Muzzle: `compensator` (spread x0.70), `longbarrel` (damage x1.18,
+    range x1.30), `muzzlebrake` (cooldown x0.86, spread x0.85).
+  - Grip: `foregrip` (spread x0.72), `laser` (spread x0.62, red tracer colour),
+    `lighttrigger` (cooldown x0.84).
+  - Rounds: `hollow` (damage x1.22), `ap` (pierce +1, damage x1.05,
+    blast x1.08), `incendiary` (burn 7 dps for 3s, blast x1.05).
+- **Per-player data:** `State.modBag[player]` (array of mod ids, max 8) and
+  `State.weaponMods[player][weaponId][slot] = modId`; `State.modCooldown`
+  rate-limits the panel remote. All three cleared in PlayerRemoving; defaulted
+  in setupPlayer; saved in savePlayer (`modBag`, `weaponMods`) and validated on
+  load in loadPlayer. Mods stay bound to a weapon type, so dying (which only
+  keeps the pistol) or storing a gun in a jeep never loses them.
+- **Mod pickups (`State.addModPickup`, 17 cases placed in buildWorld):** a
+  small glowing weapon case (body + lid + latch + category strip + a little
+  icon on the lid, billboard with mod name, slot and effect). Clicking adds the
+  mod to the bag (notifies "PRESS M TO ATTACH"), hides the case and respawns it
+  after `CONFIG.modRespawn = 70`s. Locations: fort yard (Red Dot starter), Gun
+  Shop x3 (Red Dot, Sniper Scope, Compensator), Police HQ x2 (Holo Sight,
+  Armor Piercing), School (Light Trigger), Hospital x2 (Hollow Point,
+  Foregrip), Warehouse x2 (Long Barrel, Incendiary), Checkpoint (Muzzle Brake),
+  Diner (Laser Sight), House A (Hollow Point), House B (Foregrip), House C
+  (Compensator), Gas Station (Holo Sight).
+- **Mod panel + HUD:** a `MODS (n/4): names [M]` TextButton under the materials
+  line (click or press **M** toggles the panel; works on phones) and a
+  `ModPanel` frame with the held gun's 4 slots (coloured mod name + REMOVE
+  button) and 8 carried-mod rows (name, slot, effect - click to attach).
+  `State.attachMod` swaps the old mod back into the same bag index if the slot
+  is occupied; `State.removeMod` returns a slot's mod to the bag (needs space).
+  `State.refreshModUi` redraws both the line and the panel; called from
+  `equipWeapon` (which now also runs for cycle/acquire/load/death) and from
+  every attach/remove/pickup. Hint lines mention M MODS.
+- **`ModAction` RemoteEvent:** client sends only `("attach", bagIndex)` or
+  `("remove", slot)`; server validates slot names, bag membership, size limits
+  and a 0.12s cooldown, picks the weapon from `State.weapon[player]` itself.
+- **Shooting integration:** `shoot()` now builds `weapon` from
+  `State.effectiveWeapon(player, baseWeapon)` (a `table.clone` of the base
+  weapon with mods folded in, or the base table untouched with no mods), so
+  cooldown, damage, range, pierce, spread, rocket blastDamage/projectileSpeed,
+  tracers and SFX all use the modded stats automatically. Aim spread is
+  multiplied by `CONFIG.aimSpreadMultiplier * weapon.aimSpreadMult`. Hitscan
+  and blast hits call `State.igniteZombie` when the weapon has `burn`; the
+  zombie heartbeat ticks burning zombies for `burnDps * 0.5` every 0.5s until
+  `burnUntil` (weak-keyed `State.burningAttackers` credits kill/coins to the
+  igniter, and a burn kill uses the existing `continue` cleanup path).
+- **Scope zoom:** `equipWeapon` sets the `ScopeZoom` player attribute (the
+  sight mod's `zoomMult`, else 1); the client's `updateAimCamera` now uses
+  `clamp(baseFOV * ScopeZoom, 12, 75)` instead of the flat `AIM_FOV` table.
+- **Gun visuals (`State.addModVisuals`):** welded, non-colliding parts added to
+  the Tool when `equipWeapon` builds it - red dot / holo box + glowing lens /
+  scope tube + lenses + mounts on top (lifted above the weapon's tallest
+  part), compensator box / long barrel cylinder + tip / muzzle brake + glow at
+  the front-most part, foregrip / laser box + red tip / gold trigger chip
+  underneath, and a coloured ammo band wrapped around the grip (copper, steel
+  blue, or neon orange for incendiary).
+- **Client (`Client.client.luau`):** waits for `ModAction`, toggles the panel on
+  **M** or the `ModsLine` button, wires the 4 `Remove_<slot>` buttons and 8
+  `Bag_<n>` buttons to `ModAction:FireServer`, updates the mobile hint.
+- **Fixes during the pass:** pickup cases set `CanQuery = true` on the body
+  part only (ClickDetector targeting), slot rows are `Active` so clicks on the
+  open panel do not leak through as gunfire, two case positions nudged off
+  doorway paths (Police HQ 121.5, 14; School 52.5, 15), mods line shortened to
+  `MODS (n/4): ... [M]`.
+- README: controls rows for the mod panel, new "Weapon mods" section (table of
+  all 12 mods, how to use, all 17 case spots, saving/server notes), saved
+  progress + tuning + roadmap + known limits updated.
+
+**Verification**
+
+- Server and client compile cleanly with `luau-compile`; `luau-analyze` shows
+  no accidental globals.
+- Place rebuilt: `ZombieWaveDefense.rbxlx` (~532 KB).
+- Not playtested in Studio. Worth checking: pick up the fort Red Dot case, press
+  M, attach it, aim and confirm the zoom; attach a scope to a sniper; attach
+  Incendiary to a rifle/SMG and watch burning zombies tick down; attach rounds
+  to a rocket launcher; remove and swap mods across two carried guns; verify
+  mods and the bag persist after rejoin and after dying; check the panel rows
+  on phone size.
+
+**Next**
+
+- Playtest v44 in Studio; tune mod numbers (`State.MOD_LIST`), case spawn spots
+  and `modRespawn` if needed. Possible follow-ups: more mod types (ammo
+  capacity, ricochet), mod rarities or a lobby mod-locker.
