@@ -139,7 +139,7 @@ Buildings are no longer one flat look. Each type uses real Roblox materials and 
 
 - **Wall materials:** painted wood planks (cabins, farmhouse, hunting store), brick (two-story, shops, police, pawn, diner, houses), concrete (pharmacy, clothing, gun shop, hospital), marble/granite (mansion, church), corrugated metal (trailer, surplus, gas station, warehouse) and diamond plate trim.
 - **Facade details:** concrete/stone foundation skirt, corner trim posts, door frame and lintel, a warm **porch lamp** above every door, **framed windows with mullions**, shutters on houses, striped fabric awnings with valance and posts, roof fascia, rooftop AC units, chimneys, gabled roof ridges and porch railings.
-- **Zombies (classic look):** every common zombie — regular, sprinter, crawler, spitter, bloater, 4-arm brute, 3-leg runner, the green tank (Armored Juggernaut) and the Hive Mother — is now a **smooth, plain green zombie in torn clothes**: smooth-plastic green skin, a torn grey-blue shirt with rips and ragged hems, torn dark trousers, dark eyes and no neon, armour or bone bits. Shape still tells them apart (4 arms, 3 legs, crawler body, big tank, etc.). The **Nightstalker is fully black** (skin, clothes and eyes). Bosses, The Doctor and the Zombie Mech keep their special boss designs.
+- **Zombies (classic look):** every common zombie is a **smooth, plain zombie in torn clothes**: smooth-plastic skin, a torn grey-blue shirt with rips and ragged hems, torn dark trousers, dark eyes and no neon, armour or bone bits. **Colours by type:** regular, crawler, spitter, bloater, 4-arm brute, the big tank (Armored Juggernaut) and the Hive Mother are **green**; the 3-legged runner is **yellow**; the sprinter is the **same size as the regular zombie but red**; and **only the Nightstalker is fully black** (skin, clothes and eyes). Shape still tells them apart (4 arms, 3 legs, crawler body, big tank, etc.). Bosses, The Doctor and the Zombie Mech keep their special boss designs.
 - **Guns:** every gun is built from multiple parts — slide, barrel, muzzle, grip, trigger guard, magazine, stock, scope and glow lenses.
 
 ## Mercy Hospital (the mutant zone)
@@ -158,7 +158,7 @@ A huge fixed hospital **south of the fort**, reached by the dirt path running so
 | Mutant | Look | HP | Speed | Damage | Coins |
 |---|---|---|---|---|---|
 | **4-Arm Brute** | four arms, smooth green skin, torn clothes | 150–180 | 5.2 (slow) | **20** | **30** |
-| **3-Leg Runner** | three legs, smooth green skin, torn clothes | 40–55 | **12.8 (fast)** | 8 | **15** |
+| **3-Leg Runner** | three legs, smooth **yellow** skin, torn clothes | 40–55 | **12.8 (fast)** | 8 | **15** |
 
 - The brute's four arms are not cosmetic: it hits almost twice as hard as a normal zombie and takes a lot of bullets.
 - The runner (12.8) outruns every common zombie except the **night Stalker (13.2)** and is hard to outrun in a straight line; use doors and corners. Bosses are faster still.
@@ -209,7 +209,7 @@ Every zombie — common, mutant, bosses and The Doctor — now animates in code:
 | Zombie | HP | Speed | Damage | Coins | Notes |
 |---|---|---|---|---|---|
 | **Regular** | 34–48 inside / 48–66 outside | 7 inside / 8.5 outside | 9 / 12 | 10 | the standard shambler |
-| **Sprinter** | 38 | 6.5 walk, **11 sprint burst** | 9 | 12 | bursts for 1.8s every ~5s while chasing |
+| **Sprinter** | 38 | 6.5 walk, **11 sprint burst** | 9 | 12 | regular-zombie size, **red skin**; bursts for 1.8s every ~5s while chasing |
 | **Crawler** | 20 | 5.5 | 5 | 5 | low to the ground; **10% chance to rise from any non-crawler, non-bloater, non-Hive-Mother corpse** |
 | **Spitter** | 60 | 4.5 | 8 melee + poison | 15 | spits poison from up to 65 studs |
 | **Bloater** | 110–130 | 4.0 (slow) | 12 + **death burst** | 25 | swollen toxic belly; **bursts into poison when killed** |

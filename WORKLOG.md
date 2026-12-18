@@ -1739,3 +1739,38 @@ zombie skin.
 
 - Playtest v39 in Studio; tweak greens/clothes shades or add torn-cloth
   details if anything looks off.
+
+## 2026-12-18 - Zombie colour pass: yellow runner, red regular-sized sprinter (v40)
+
+Feedback: brute, runner, crawler and tank must not be black; crawler green like
+the regular zombie, 3-legged runner yellow, 4-arm brute green with 4 arms, only
+the Nightstalker black; sprinter the same size as the regular zombie but red.
+
+- Added skin palettes in `buildZombieModel()`: `Y_SKIN` / `Y_SKIN_DARK` (yellow
+  232/200/66 + 188/156/48) and `R_SKIN` / `R_SKIN_DARK` (red 200/60/52 +
+  150/40/38).
+- `runner` (3 legs): head, arms, shirt tears and knee rips now yellow (`Y_SKIN`
+  replaced for the whole branch); clothes stay torn grey-blue shirt / dark
+  trousers.
+- `sprinter`: rewritten to the exact geometry and torn-cloth details of the
+  regular zombie (torso 1.8x1.8x0.9, head 1.15 at y 1.5, arms 0.5x1.7x0.5 at
+  +/-1.15, legs 0.7x1.7x0.7 at +/-0.5) with red skin (`R_SKIN`) and darker red
+  hands (`R_SKIN_DARK`); no longer lanky.
+- Checked the rest: `brute` (4 arms), `crawler`, `juggernaut` (tank),
+  `spitter`, `bloater`, `hivemother` and `normal` all use `Z_SKIN` green skin
+  with the same torn clothes; only `stalker` (Nightstalker) uses the
+  `ZB_*` black palette. Bosses unchanged.
+- README appearance bullet + tables updated (colours by type, sprinter row,
+  runner row).
+
+**Verification**
+
+- Server compiles cleanly with `luau-compile`; place rebuilt
+  (`ZombieWaveDefense.rbxlx`).
+- Not playtested in Studio. Worth checking: runner is yellow, sprinter is
+  regular-sized and red, brute/crawler/tank are green, Nightstalker is the
+  only all-black zombie.
+
+**Next**
+
+- Playtest v40 in Studio; tweak the yellow/red shades if needed.
