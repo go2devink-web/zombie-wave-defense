@@ -2333,3 +2333,25 @@ wide that only appears sometimes.
 - Playtest v45 in Studio; tune `State.UNKNOWN` (spawnCheck, footprintChance,
   timing, smile rate) and the wind volume if needed. Possible follow-ups:
   more note texts, cave markings detail, a photo-mode / sighting log.
+
+### 2026-12-18 - v45 follow-up: near-forest stalking
+
+Clarified that UNKNOWN should still stalk players who are merely near the
+forest, not only deep inside the woods.
+
+- Added `State.isNearForest(position)`: true for `z > 178` (from the backs of
+  the last row of houses / Row C northwards) or within 52 studs of any live
+  forest tree (including the trees around the hidden cave).
+- `State.findTreePeekPlacement` now uses `treeNearDist = 52` and accepts trees
+  in any direction when near the forest (in-front trees still score much
+  higher, so it prefers visible trunks; behind/side trees are used when those
+  are all that is nearby). Away from the forest the old in-view-only rule and
+  46-stud reach are unchanged.
+- `State.pickStalkPlacement` raises the tree-peek chance to 90% when
+  `isNearForest` (was 86% only at `z > 188`), so near-forest players get the
+  peeking-around-a-trunk stalker by default; house-window peeking still wins
+  when they are inside an abandoned house, and open-ground watcher remains the
+  fallback.
+- Verified with `luau-compile` (clean) and a quick simulation of the scoring:
+  facing the forest picks in-view trees, facing away still finds the nearest
+  behind/side trunk within 52 studs. Place rebuilt; docs updated.

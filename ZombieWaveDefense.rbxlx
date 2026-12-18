@@ -13978,6 +13978,7 @@ State.UNKNOWN = {
 	lookGrace = 0.45,            -- cannot be blinked away in its first moments after appearing
 	treeMinDist = 9,
 	treeMaxDist = 46,
+	treeNearDist = 52,           -- reach when the player is in or near the forest belt
 	smileChanceAtSpawn = 0.3,    -- chance the too-wide smile is already showing
 	smileRollEveryMin = 2.4,     -- while it watches, the smile occasionally appears
 	smileRollEveryMax = 5.0,
@@ -14586,8 +14587,29 @@ State.findWatchSpot = function(player)
 	return nil
 end
 
+-- "Near the forest" means anywhere in or near the tree belt (z > 178) - from
+-- the backs of the last row of houses northwards - or close to any forest
+-- tree (including the ones that grow around the hidden cave).
+State.isNearForest = function(position)
+	if position.Z > 178 and math.abs(position.X) < 246 then
+		return true
+	end
+	for _, tree in ipairs(State.forestTrees) do
+		if not tree.removed then
+			local dx = tree.x - position.X
+			local dz = tree.z - position.Z
+			if dx * dx + dz * dz <= 52 * 52 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Forest tree peeker: hides directly behind a thick trunk within sight of the
 -- player. The update loop slides it out sideways to peek around the trunk.
+-- In front trees are strongly preferred, but when the player is near the
+-- forest any nearby tree counts - even one behind them.
 State.findTreePeekPlacement = function(player, excludeTree)
 	local ch = player.Character
 	local root = ch and ch:FindFirstChild("HumanoidRootPart")
@@ -14604,21 +14626,24 @@ State.findTreePeekPlacement = function(player, excludeTree)
 		lx, lz = lx / lm, lz / lm
 	end
 	local cfg = State.UNKNOWN
+	local near = State.isNearForest(ppos)
+	local maxDist = near and cfg.treeNearDist or cfg.treeMaxDist
 	local best, bestScore = nil, -math.huge
 	for _, tree in ipairs(State.forestTrees) do
 		if not tree.removed and tree ~= excludeTree then
 			local dx = tree.x - ppos.X
 			local dz = tree.z - ppos.Z
 			local dist = math.sqrt(dx * dx + dz * dz)
-			if dist >= cfg.treeMinDist and dist <= cfg.treeMaxDist then
+			if dist >= cfg.treeMinDist and dist <= maxDist then
 				local ux, uz = dx / dist, dz / dist
 				local facing = ux * lx + uz * lz
-				if facing > -0.05 then
+				if facing > -0.05 or near then
 					local hx = tree.x - ux * (tree.half + 0.7)
 					local hz = tree.z - uz * (tree.half + 0.7)
 					if hx > MAP.minX + 6 and hx < MAP.maxX - 6 and hz > MAP.minZ + 6 and hz < MAP.maxZ - 6
 						and not insideBuilding(Vector3.new(hx, 0, hz)) then
-						local score = facing * 2.4 - math.abs(dist - 22) * 0.06 + math.random() * 0.9
+						local score = facing * (near and 2.0 or 2.4) + (near and 0.6 or 0)
+							- math.abs(dist - 22) * 0.06 + math.random() * 0.9
 						if score > bestScore then
 							best = tree
 							bestScore = score
@@ -14755,8 +14780,8 @@ State.pickStalkPlacement = function(player, excludeTree)
 	end
 	local treeSpot = State.findTreePeekPlacement(player, excludeTree)
 	if treeSpot then
-		local inForest = ppos.Z > 188
-		local chance = inForest and 0.86 or 0.6
+		-- Near the forest (or anywhere inside it) tree-peeking is the default.
+		local chance = State.isNearForest(ppos) and 0.9 or 0.6
 		if math.random() < chance then
 			return treeSpot
 		end
