@@ -184,8 +184,10 @@ local CONFIG = {
 
 	rocketSpeed = 120,
 	rocketRange = 300,
-	rocketRadius = 16,
-	rocketDamage = 170,
+	-- Fallback blast for any rocket weapon without blast fields (all four
+	-- launchers set their own blastRadius / blastDamage in WEAPONS).
+	rocketRadius = 12,
+	rocketDamage = 90,
 
 	foodRespawn = 45,
 	ammoRespawn = 55,
@@ -497,8 +499,8 @@ local WEAPONS = {
 		pellets = 1,
 		spread = 0,
 		rocket = true,
-		blastRadius = 12,
-		blastDamage = 120,
+		blastRadius = 10,
+		blastDamage = 85,
 		projectileSpeed = 95,
 		projectileSize = 0.42,
 		projectileColor = Color3.fromRGB(255, 190, 70),
@@ -530,8 +532,8 @@ local WEAPONS = {
 		pellets = 1,
 		spread = 0,
 		rocket = true,
-		blastRadius = 16,
-		blastDamage = 170,
+		blastRadius = 13,
+		blastDamage = 110,
 		projectileSpeed = 120,
 		projectileSize = 0.5,
 		projectileColor = Color3.fromRGB(255, 150, 50),
@@ -835,8 +837,8 @@ local WEAPONS = {
 		pellets = 1,
 		spread = 0,
 		rocket = true,
-		blastRadius = 9,
-		blastDamage = 115,
+		blastRadius = 8,
+		blastDamage = 70,
 		projectileSpeed = 150,
 		projectileSize = 0.34,
 		projectileColor = Color3.fromRGB(255, 170, 70),
@@ -874,8 +876,8 @@ local WEAPONS = {
 		pellets = 1,
 		spread = 0,
 		rocket = true,
-		blastRadius = 22,
-		blastDamage = 320,
+		blastRadius = 16,
+		blastDamage = 170,
 		projectileSpeed = 110,
 		projectileSize = 0.72,
 		projectileColor = Color3.fromRGB(255, 65, 35),
@@ -7570,7 +7572,11 @@ local function explode(player, position, damageMultiplier, weapon)
 			local zombiePosition = zombie.model:GetPivot().Position
 			local distance = (zombiePosition - position).Magnitude
 			if distance <= radius then
-				local falloff = 1 - 0.45 * (distance / radius)
+				-- AOE falloff (v54 balance): full blastDamage at the centre,
+				-- dropping to 35% at the edge of the radius (was 55%). One
+				-- launcher shot still hits every zombie in the radius, but it
+				-- takes more than one rocket to wipe a whole horde or a tank.
+				local falloff = 1 - 0.65 * (distance / radius)
 				damageZombie(zombie, baseDamage * damageMultiplier * falloff, player)
 				if weapon and weapon.burn and State.igniteZombie and not zombie.dead then
 					State.igniteZombie(zombie, player, weapon.burn, weapon.burnSeconds)

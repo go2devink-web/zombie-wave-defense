@@ -3245,3 +3245,36 @@ personal records of time survived and boss kills.
 - Playtest v54 in Studio: open the CHALLENGE BOARD pad, switch to ZOMBIE
   INDEX, check RECORDS page 1 and pages 2-3, kill a few zombie types and watch
   counts appear, then rejoin to confirm the index and records persist.
+
+### 2026-12-19 - v54 follow-up balance: explosive launchers weakened
+
+Owner concern: the Doomsday Launcher doing 320 blast damage in a 22-stud radius
+could deal ~3.2k damage in one shot (`explode()` really does hit every zombie
+inside the radius with falloff 1 - 0.45 * distance/radius = 100% centre, 55%
+edge). Rebalanced all four rocket launchers down and steepened the falloff:
+
+| Launcher | Old dmg / radius / cd | New dmg / radius / cd | New centre -> edge | Single-target DPS |
+|---|---|---|---|---|
+| Rocket Pod | 115 / 9 / 0.8s | **70 / 8 / 0.8s** | 70 -> 24.5 | 88 (was 144) |
+| Grenade Launcher | 120 / 12 / 0.9s | **85 / 10 / 0.9s** | 85 -> 29.8 | 94 (was 133) |
+| RPG | 170 / 16 / 1.5s | **110 / 13 / 1.5s** | 110 -> 38.5 | 73 (was 113) |
+| Doomsday Launcher | 320 / 22 / 2.1s | **170 / 16 / 2.1s** | 170 -> 59.5 | 81 (was 152) |
+
+- `explode()` falloff changed from `1 - 0.45 * t` (55% edge) to
+  `1 - 0.65 * t` (35% edge). CONFIG fallbacks `rocketRadius` 16 -> 12,
+  `rocketDamage` 170 -> 90 (not used by the four launchers, which all define
+  their own blast values).
+- Effect: centre damage drops 29-47%, radii shrink by 1-6 studs, and the edge
+  of every blast is much weaker (Doomsday edge 176 -> 59.5). A Juggernaut
+  (540 HP, 45% armor) now needs ~4-6 centre rockets instead of 2-3; a regular
+  60 HP zombie still dies to a centre hit from every launcher but only the
+  RPG and Doomsday kill it at the very edge; Rocket Pod / Grenade Launcher
+  edge hits (24.5 / 29.8) only finish weak zombies (crawlers, crows). A
+  10-zombie cluster spread across the blast takes ~46% of what it used to
+  from a Doomsday. Mods / damage upgrades still scale blast damage as before.
+- Tests: added `test_explosives.luau` (old vs new table, centre/edge kills,
+  Juggernaut rocket counts, Doomsday cluster total, boss DPS drop) - passes.
+  Server + client compile clean; other simulations unchanged. Place rebuilt.
+- README: launcher rows in "The 21 guns" (damage + radius), explosive
+  falloff bullet, tip 33 reworded to save rockets for crowds, WEAPONS tuning
+  bullet with the new numbers and falloff formula; WORKLOG this entry.
