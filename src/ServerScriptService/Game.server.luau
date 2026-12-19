@@ -2896,6 +2896,28 @@ local function updateHUD()
 				end
 			end
 
+			-- Compass waypoint for this player (the client compass shows it).
+			if State.finaleWaypoint then
+				local wx, wz, wlabel = State.finaleWaypoint(player)
+				if wx and wz and wlabel then
+					local rx = math.floor(wx + 0.5)
+					local rz = math.floor(wz + 0.5)
+					if player:GetAttribute("ObjectiveX") ~= rx then
+						player:SetAttribute("ObjectiveX", rx)
+					end
+					if player:GetAttribute("ObjectiveZ") ~= rz then
+						player:SetAttribute("ObjectiveZ", rz)
+					end
+					if player:GetAttribute("ObjectiveLabel") ~= wlabel then
+						player:SetAttribute("ObjectiveLabel", wlabel)
+					end
+				elseif player:GetAttribute("ObjectiveLabel") ~= nil then
+					player:SetAttribute("ObjectiveX", nil)
+					player:SetAttribute("ObjectiveZ", nil)
+					player:SetAttribute("ObjectiveLabel", nil)
+				end
+			end
+
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
@@ -4487,7 +4509,10 @@ local function killZombie(zombie, player)
 	})
 end
 
-local function damageZombie(zombie, amount, player)
+-- `quiet` is true for indirect damage (turret, barbed wire, molotov fire pool,
+-- incendiary burn ticks) so only direct shots / swings / throws pop the hit
+-- marker and the kill marker on that player's screen.
+local function damageZombie(zombie, amount, player, quiet)
 	if zombie.dead then
 		return
 	end
@@ -4506,6 +4531,11 @@ local function damageZombie(zombie, amount, player)
 			zombie.damageBy[player] = (zombie.damageBy[player] or 0) + dealt
 		end
 	end
+	-- Hit feedback: the client flashes the hitmarker on HitSeq changes and the
+	-- red kill marker on KillSeq changes (see the client hit feedback section).
+	if player and not quiet and amount > 0 and player.Parent then
+		player:SetAttribute("HitSeq", (player:GetAttribute("HitSeq") or 0) + 1)
+	end
 	zombie.hp -= amount
 	flashZombie(zombie)
 	if zombie.bossBar then
@@ -4515,6 +4545,9 @@ local function damageZombie(zombie, amount, player)
 		zombie.specialFill.Size = UDim2.fromScale(math.clamp(zombie.hp / zombie.maxHP, 0, 1), 1)
 	end
 	if zombie.hp <= 0 then
+		if player and not quiet and player.Parent then
+			player:SetAttribute("KillSeq", (player:GetAttribute("KillSeq") or 0) + 1)
+		end
 		-- The Mech's boss reward goes to whoever dealt the most damage to it,
 		-- even if somebody else landed the final hit.
 		local rewardPlayer = player
@@ -17174,7 +17207,7 @@ task.spawn(function()
 							local zpos = zombie.model:GetPivot().Position
 							local dx, dz = zpos.X - fire.position.X, zpos.Z - fire.position.Z
 							if dx * dx + dz * dz <= radiusSq and math.abs(zpos.Y - fire.position.Y) < 8 then
-								damageZombie(zombie, fire.dps * 0.5, fire.owner)
+								damageZombie(zombie, fire.dps * 0.5, fire.owner, true)
 								if not zombie.dead and State.igniteZombie then
 									State.igniteZombie(zombie, fire.owner, 6, 1.2)
 								end
@@ -18331,6 +18364,38 @@ task.spawn(function()
 		return nil
 	end
 
+	-- Compass waypoint for the finale (read by updateHUD, which copies it onto
+	-- the player's ObjectiveX / ObjectiveZ / ObjectiveLabel attributes for the
+	-- client compass). Returns world x, z and a short label, or nil.
+	State.finaleWaypoint = function(player)
+		local f = State.finale
+		local stage = f.stage
+		if stage == "core" then
+			if f.carrier == player then
+				return FINALE.labPos.X, FINALE.labPos.Z, "CURE LAB"
+			elseif f.pickup then
+				return f.pickup.basePos.X, f.pickup.basePos.Z, f.pickup.kind == "core" and "CURE CORE" or "CURE SERUM"
+			elseif f.carrier and f.carrier.Parent then
+				local pos = f.carrierPos
+				return (pos and pos.X or FINALE.labPos.X), (pos and pos.Z or FINALE.labPos.Z), "CORE CARRIER"
+			end
+		elseif stage == "defend_lab" then
+			return FINALE.labPos.X, FINALE.labPos.Z, "SYNTHESIZER"
+		elseif stage == "serum" then
+			if f.carrier == player then
+				return FINALE.beaconPos.X, FINALE.beaconPos.Z, "BEACON"
+			elseif f.pickup then
+				return f.pickup.basePos.X, f.pickup.basePos.Z, f.pickup.kind == "core" and "CURE CORE" or "CURE SERUM"
+			elseif f.carrier and f.carrier.Parent then
+				local pos = f.carrierPos
+				return (pos and pos.X or FINALE.beaconPos.X), (pos and pos.Z or FINALE.beaconPos.Z), "SERUM CARRIER"
+			end
+		elseif stage == "defend_fort" then
+			return FINALE.beaconPos.X, FINALE.beaconPos.Z, "BEACON"
+		end
+		return nil
+	end
+
 	-- Studio-only helper pad at the fort (never created in the live game):
 	-- each click moves the finale one step forward so the whole flow can be
 	-- tested without grinding to 1,000 kills and killing the Mech first.
@@ -18988,7 +19053,7 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 			if now - turret.lastShot > CONFIG.turretCooldown then
 				turret.lastShot = now
-				damageZombie(target, turretDamage(), turret.owner)
+				damageZombie(target, turretDamage(), turret.owner, true)
 				SFX.turret(turret.headPosition)
 				fireTracer(turret.headPosition + (direction or turret.lastDir) * 2.4, zombiePosition)
 			end
@@ -19018,7 +19083,7 @@ RunService.Heartbeat:Connect(function(delta)
 			local wire = nearestWire(position, CONFIG.wireContactRadius)
 			if wire then
 				zombie.wireTick = now + 0.5
-				damageZombie(zombie, wireContactDamage(), wire.owner)
+				damageZombie(zombie, wireContactDamage(), wire.owner, true)
 				if zombie.dead then
 					table.remove(State.zombies, index)
 					continue
@@ -19029,7 +19094,7 @@ RunService.Heartbeat:Connect(function(delta)
 		-- Incendiary Rounds: burning zombies take damage twice a second.
 		if zombie.burnUntil and now < zombie.burnUntil and now >= (zombie.burnNext or 0) then
 			zombie.burnNext = now + 0.5
-			damageZombie(zombie, (zombie.burnDps or 6) * 0.5, State.burningAttackers[zombie])
+			damageZombie(zombie, (zombie.burnDps or 6) * 0.5, State.burningAttackers[zombie], true)
 			if zombie.dead then
 				table.remove(State.zombies, index)
 				continue

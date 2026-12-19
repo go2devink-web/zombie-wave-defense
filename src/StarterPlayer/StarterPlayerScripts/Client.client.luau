@@ -1238,3 +1238,309 @@ do
 		playCurePulse(workspace:GetAttribute("CurePulseX"), workspace:GetAttribute("CurePulseZ"))
 	end)
 end
+
+----------------------------------------------------------------
+-- HIT FEEDBACK (client): a small white X flashes around the crosshair when
+-- one of your shots / swings / throws damages a zombie, and turns red and
+-- larger for a kill. Driven by the HitSeq / KillSeq player attributes that the
+-- server bumps in damageZombie (only for direct player damage - never for
+-- turrets, barbed wire, molotov fire pools or incendiary burn ticks).
+----------------------------------------------------------------
+do
+	local hitGui = Instance.new("ScreenGui")
+	hitGui.Name = "HitFeedback"
+	hitGui.ResetOnSpawn = false
+	hitGui.IgnoreGuiInset = true
+	hitGui.DisplayOrder = 26
+	hitGui.Parent = playerGui
+
+	local marker = Instance.new("Frame")
+	marker.Name = "Hitmarker"
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	marker.Position = UDim2.fromScale(0.5, 0.5)
+	marker.Size = UDim2.fromOffset(48, 48)
+	marker.BackgroundTransparency = 1
+	marker.BorderSizePixel = 0
+	marker.Visible = false
+	marker.Parent = hitGui
+
+	local bars = {}
+	for _, corner in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+		local bar = Instance.new("Frame")
+		bar.Name = "Tick"
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		bar.Rotation = (corner[1] == corner[2]) and -45 or 45
+		bar.Parent = marker
+		table.insert(bars, { frame = bar, ox = corner[1] * 10, oy = corner[2] * 10 })
+	end
+
+	local hitStart = 0
+	local hitIsKill = false
+
+	local function triggerHit(isKill)
+		local now = os.clock()
+		if isKill then
+			hitIsKill = true
+			hitStart = now
+		else
+			-- A kill bump arrives right after its hit bump; do not downgrade it
+			-- to a plain hit in that case.
+			if hitIsKill and now - hitStart < 0.08 then
+				return
+			end
+			hitIsKill = false
+			hitStart = now
+		end
+	end
+
+	player:GetAttributeChangedSignal("HitSeq"):Connect(function()
+		triggerHit(false)
+	end)
+	player:GetAttributeChangedSignal("KillSeq"):Connect(function()
+		triggerHit(true)
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		if hitStart <= 0 then
+			return
+		end
+		local elapsed = os.clock() - hitStart
+		local duration = hitIsKill and 0.42 or 0.24
+		if elapsed >= duration then
+			hitStart = 0
+			marker.Visible = false
+			return
+		end
+		local t = elapsed / duration
+		local alpha = math.clamp((1 - t) * 1.2, 0, 1)
+		local punch = math.min(1, t * 6)
+		local scale = hitIsKill and (1.45 - 0.4 * punch) or (1.25 - 0.25 * punch)
+		local color = hitIsKill and Color3.fromRGB(255, 110, 84) or Color3.fromRGB(255, 255, 255)
+		local length = (hitIsKill and 13 or 10) * scale
+		local thickness = hitIsKill and 3.5 or 3
+		marker.Visible = true
+		for _, entry in ipairs(bars) do
+			entry.frame.Size = UDim2.fromOffset(thickness, length)
+			entry.frame.Position = UDim2.new(0.5, entry.ox * scale, 0.5, entry.oy * scale)
+			entry.frame.BackgroundColor3 = color
+			entry.frame.BackgroundTransparency = 1 - alpha
+		end
+	end)
+end
+
+----------------------------------------------------------------
+-- COMPASS + LANDMARK / OBJECTIVE MARKERS (client)
+----------------------------------------------------------------
+-- A slim strip above the hint line that shows which way you are facing
+-- (N / NE / E / ...) and where the big fixed places are: FORT, HOSPITAL and
+-- the North FOREST. During the End the Infection finale it also points at your
+-- current goal (Cure Core, CURE LAB, SYNTHESIZER, Cure Serum, BEACON, carrier)
+-- from the ObjectiveX / ObjectiveZ / ObjectiveLabel player attributes the
+-- server sets in updateHUD. Hidden in the lobby and down in the bunker.
+do
+	local TextService = game:GetService("TextService")
+	local SPAN_HALF = 68 -- degrees shown to either side of the centre notch
+
+	local compassGui = Instance.new("ScreenGui")
+	compassGui.Name = "CompassGui"
+	compassGui.ResetOnSpawn = false
+	compassGui.IgnoreGuiInset = true
+	compassGui.DisplayOrder = 18
+	compassGui.Parent = playerGui
+
+	local STRIP_W = isTouchDevice and 330 or 470
+	local STRIP_H = 40
+	local strip = Instance.new("Frame")
+	strip.Name = "Strip"
+	strip.AnchorPoint = Vector2.new(0.5, 1)
+	strip.Position = isTouchDevice and UDim2.new(0.5, 0, 1, -306) or UDim2.new(0.5, 0, 1, -84)
+	strip.Size = UDim2.fromOffset(STRIP_W, STRIP_H)
+	strip.BackgroundColor3 = Color3.fromRGB(10, 14, 18)
+	strip.BackgroundTransparency = 0.32
+	strip.BorderSizePixel = 0
+	strip.Active = false
+	strip.Parent = compassGui
+
+	local stripCorner = Instance.new("UICorner")
+	stripCorner.CornerRadius = UDim.new(0, 12)
+	stripCorner.Parent = strip
+
+	local stripStroke = Instance.new("UIStroke")
+	stripStroke.Color = Color3.fromRGB(120, 145, 155)
+	stripStroke.Thickness = 1
+	stripStroke.Transparency = 0.62
+	stripStroke.Parent = strip
+
+	-- Centre notch: the exact direction the camera is facing.
+	local notch = Instance.new("Frame")
+	notch.Name = "Notch"
+	notch.AnchorPoint = Vector2.new(0.5, 0)
+	notch.Position = UDim2.new(0.5, 0, 0, 0)
+	notch.Size = UDim2.fromOffset(2, 9)
+	notch.BackgroundColor3 = Color3.fromRGB(255, 236, 200)
+	notch.BackgroundTransparency = 0.3
+	notch.BorderSizePixel = 0
+	notch.ZIndex = 4
+	notch.Parent = strip
+
+	local function makeLabel(name, color, zindex, textSize)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = textSize or 13
+		label.TextColor3 = color
+		label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		label.TextStrokeTransparency = 0.55
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.Size = UDim2.fromOffset(10, 18)
+		label.Text = ""
+		label.Visible = false
+		label.ZIndex = zindex or 1
+		label.Parent = strip
+		return label
+	end
+
+	local widthCache = {}
+	local function textWidth(text, size)
+		local key = size .. "|" .. text
+		local cached = widthCache[key]
+		if cached then
+			return cached
+		end
+		local ok, bounds = pcall(function()
+			return TextService:GetTextSize(text, size, Enum.Font.GothamBold, Vector2.new(1000, 40))
+		end)
+		local width
+		if ok and bounds then
+			width = bounds.X
+		else
+			width = #text * size * 0.62
+		end
+		if #widthCache > 600 then
+			table.clear(widthCache)
+		end
+		widthCache[key] = width
+		return width
+	end
+
+	local function wrap180(angle)
+		return ((angle + 180) % 360) - 180
+	end
+
+	-- North is +Z (the North Forest is north), east is +X - the same compass
+	-- the map signs and the README use.
+	local CARDINALS = {
+		{ text = "N", bearing = 0, color = Color3.fromRGB(255, 150, 120), size = 14 },
+		{ text = "NE", bearing = 45, color = Color3.fromRGB(160, 174, 184), size = 10 },
+		{ text = "E", bearing = 90, color = Color3.fromRGB(232, 238, 242), size = 14 },
+		{ text = "SE", bearing = 135, color = Color3.fromRGB(160, 174, 184), size = 10 },
+		{ text = "S", bearing = 180, color = Color3.fromRGB(232, 238, 242), size = 14 },
+		{ text = "SW", bearing = 225, color = Color3.fromRGB(160, 174, 184), size = 10 },
+		{ text = "W", bearing = 270, color = Color3.fromRGB(232, 238, 242), size = 14 },
+		{ text = "NW", bearing = 315, color = Color3.fromRGB(160, 174, 184), size = 10 },
+	}
+	local LANDMARKS = {
+		{ text = "FORT", x = 0, z = -34, color = Color3.fromRGB(255, 196, 120) },
+		{ text = "HOSPITAL", x = 0, z = -260, color = Color3.fromRGB(255, 140, 130) },
+		{ text = "FOREST", x = 0, z = 286, color = Color3.fromRGB(150, 224, 170) },
+	}
+
+	local cardinalLabels = {}
+	for index, info in ipairs(CARDINALS) do
+		cardinalLabels[index] = makeLabel("Cardinal" .. index, info.color, 1, info.size)
+	end
+	local landmarkLabels = {}
+	for index, info in ipairs(LANDMARKS) do
+		landmarkLabels[index] = makeLabel("Landmark" .. index, info.color, 2, 12)
+	end
+	local waypointLabel = makeLabel("Waypoint", Color3.fromRGB(130, 255, 225), 3, 12)
+
+	local function placeOnStrip(label, bearing, heading, text, baseColor, dist)
+		local rel = wrap180(bearing - heading)
+		local clamped = math.clamp(rel, -SPAN_HALF, SPAN_HALF)
+		local shown = string.format("%s  %d", text, math.floor((dist or 0) + 0.5))
+		if rel < -SPAN_HALF then
+			shown = "< " .. shown
+		elseif rel > SPAN_HALF then
+			shown = shown .. " >"
+		end
+		local width = textWidth(shown, 12)
+		local usable = STRIP_W * 0.5 - 44
+		local centerX = STRIP_W * 0.5 + (clamped / SPAN_HALF) * usable
+		local left = math.clamp(centerX - width * 0.5, 4, math.max(4, STRIP_W - width - 4))
+		label.Text = shown
+		label.Position = UDim2.fromOffset(left, 19)
+		label.Size = UDim2.fromOffset(width + 4, 18)
+		label.TextColor3 = baseColor
+		label.TextTransparency = (rel < -SPAN_HALF or rel > SPAN_HALF) and 0.28 or 0
+		label.Visible = true
+	end
+
+	local lastHeading = 0
+	RunService.RenderStepped:Connect(function()
+		local character = player.Character
+		local camera = workspace.CurrentCamera
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not camera or not root or not humanoid or humanoid.Health <= 0
+			or player:GetAttribute("LobbyThirdPerson") == true
+			or root.Position.Y < -20 then
+			if compassGui.Enabled then
+				compassGui.Enabled = false
+			end
+			return
+		end
+		if not compassGui.Enabled then
+			compassGui.Enabled = true
+		end
+		local look = camera.CFrame.LookVector
+		if math.abs(look.X) + math.abs(look.Z) > 0.02 then
+			lastHeading = math.deg(math.atan2(look.X, look.Z))
+		end
+		local heading = lastHeading
+		local px, pz = root.Position.X, root.Position.Z
+
+		for index, info in ipairs(CARDINALS) do
+			local label = cardinalLabels[index]
+			local rel = wrap180(info.bearing - heading)
+			if math.abs(rel) <= SPAN_HALF then
+				local usable = STRIP_W * 0.5 - 18
+				local x = STRIP_W * 0.5 + (rel / SPAN_HALF) * usable
+				local w = textWidth(info.text, info.size)
+				label.Text = info.text
+				label.Position = UDim2.fromOffset(math.clamp(x - w * 0.5, 2, STRIP_W - w - 2), info.size >= 14 and 1 or 4)
+				label.Size = UDim2.fromOffset(w + 4, 17)
+				label.TextColor3 = info.color
+				label.Visible = true
+			else
+				label.Visible = false
+			end
+		end
+
+		for index, info in ipairs(LANDMARKS) do
+			local dx, dz = info.x - px, info.z - pz
+			local dist = math.sqrt(dx * dx + dz * dz)
+			local bearing = math.deg(math.atan2(dx, dz))
+			placeOnStrip(landmarkLabels[index], bearing, heading, info.text, info.color, dist)
+		end
+
+		local wlabel = player:GetAttribute("ObjectiveLabel")
+		local wx = tonumber(player:GetAttribute("ObjectiveX"))
+		local wz = tonumber(player:GetAttribute("ObjectiveZ"))
+		if wlabel and wx and wz then
+			local dx, dz = wx - px, wz - pz
+			local dist = math.sqrt(dx * dx + dz * dz)
+			local bearing = math.deg(math.atan2(dx, dz))
+			placeOnStrip(waypointLabel, bearing, heading, wlabel, Color3.fromRGB(130, 255, 225), dist)
+			local offEdge = math.abs(wrap180(bearing - heading)) > SPAN_HALF
+			local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5)
+			waypointLabel.TextTransparency = offEdge and 0.25 or (pulse * 0.22)
+		else
+			waypointLabel.Visible = false
+		end
+	end)
+end

@@ -2784,3 +2784,56 @@ Requested: "add the end all infection goal at the end".
   through the finale: unlock -> core -> click synthesizer -> skip timer ->
   serum -> click beacon -> skip timer -> victory).
 - Remaining roadmap ideas: custom audio packs, sewers, custom textures/meshes.
+
+### 2026-12-19 - v50: playability pass (compass + finale waypoint, hit / kill markers)
+
+After deciding to keep building the game before adding Robux passes, this pass
+closes the two biggest "feel" gaps: you could not tell which way anything was
+(random town, no compass), and shooting zombies gave no per-hit feedback.
+
+- **Compass strip (client, `CompassGui`, DisplayOrder 18):** slim rounded strip
+  above the bottom hint line (470 px wide x 40, 330 px on touch and placed
+  higher at bottom -306 so it clears the mobile buttons). Shows N / NE / E /
+  SE / S / SW / W / NW across a 136-degree window (`SPAN_HALF = 68`), a centre
+  notch for where the camera points, and the fixed landmarks `FORT (0, -34)`
+  orange, `HOSPITAL (0, -260)` red, `FOREST (0, 286)` green with distance in
+  studs (e.g. `HOSPITAL  200`). Bearings use `atan2(dx, dz)` with north = +Z
+  (same as the map), camera heading from `LookVector` (last heading kept when
+  looking straight up/down). Markers beyond the window clamp to the strip edge
+  and get `< ` / ` >` arrows; text widths measured with
+  `TextService:GetTextSize` and cached. Hidden in the lobby
+  (`LobbyThirdPerson`) and below y -20 (B7 bunker), or when dead.
+- **Finale waypoint:** `State.finaleWaypoint(player)` in the finale block
+  returns x, z, label per stage: core -> `CURE CORE` pickup / `CURE LAB` if you
+  carry it / `CORE CARRIER` if someone else does; defend_lab -> `SYNTHESIZER`;
+  serum -> `CURE SERUM` / `BEACON` if you carry it / `SERUM CARRIER`; defend_fort
+  -> `BEACON`; locked/cooldown -> none. `updateHUD` copies it onto the
+  `ObjectiveX` / `ObjectiveZ` (rounded ints, only set when changed) and
+  `ObjectiveLabel` player attributes (cleared to nil when inactive). Client
+  draws it as a pulsing mint marker on top of the landmarks.
+- **Hit / kill markers:** `damageZombie(zombie, amount, player, quiet)` now
+  bumps `HitSeq` on the player for every direct hit and `KillSeq` when that hit
+  kills; `quiet = true` is passed from the four indirect sources (molotov fire
+  pool, turret, barbed wire, incendiary burn tick) so they don't flash the
+  marker. Client `HitFeedback` ScreenGui (DisplayOrder 26) draws a 4-bar X
+  around the crosshair: white, 0.24s, slight inward punch on hit; red-orange,
+  bigger, 0.42s on kill (a kill arriving within 0.08s of its hit bump keeps the
+  red marker). Hidden between hits.
+- **Tests:** `luau-compile` clean for server and client; `luau-analyze` only the
+  usual Roblox globals. Luau logic simulation (7 checks) passed: heading
+  convention (+Z=0 N, +X=90 E, -Z=180 S, -X=W), landmark bearings/distances
+  from fort spawn, wrap180 edge cases, strip placement/clamping/arrows,
+  waypoint rules for every stage + carrier vs follower, hit gating (direct vs
+  quiet vs no player), and the kill-overrides-hit client state. Place rebuilt
+  (~730 KB). Existing finale and loadout simulations still pass.
+- README: controls notes (compass, hit marker), finale section (compass
+  waypoint bullet), tuning bullet, project layout, roadmap, known limits;
+  WORKLOG this entry.
+
+**Next**
+
+- Playtest v50 in Studio: check compass readability and marker overlap, hit
+  marker feel with each weapon type, and the cyan waypoint through the finale
+  with the FINALE TEST pad.
+- More polish ideas: damage numbers / low-HP vignette, small map overlay, more
+  guns or a new area (sewers).
