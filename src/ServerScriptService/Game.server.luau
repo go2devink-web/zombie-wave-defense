@@ -362,8 +362,12 @@ local WEAPONS = {
 	{
 		id = "flamethrower",
 		name = "FLAMETHROWER",
+		-- v54 balance: 7 dmg / 0.06s gave 467 DPS in its sweet spot - the top
+		-- boss DPS in the game. A light trim only: cooldown 0.06s -> 0.066s
+		-- (424 DPS, about -9%), so shots-to-kill are unchanged and it still
+		-- melts crowds up close.
 		damage = 7,
-		cooldown = 0.06,
+		cooldown = 0.066,
 		pellets = 4,
 		spread = 0.14,
 		range = 38,

@@ -818,7 +818,7 @@ Six close-up / thrown weapons live in the same loadout as your guns: same slots,
 | **Battle Rifle** | 46 | 0.26s | scoped all-rounder | Gun Shop, Police, Hunting |
 | **Assault Carbine** | 27 | 0.115s | fast, accurate rifle | Gun Shop, Police, Police HQ |
 | **Auto Shotgun** | 7 × 11 | 0.40s | rapid drum-fed 7-pellet shotgun | Gun Shop, Police, Police HQ |
-| **Flamethrower** | 4 × 7 | 0.06s | **38-stud flame cone**, melts crowds up close | Warehouse, Hardware Store |
+| **Flamethrower** | 4 × 7 | 0.066s | **38-stud flame cone**, melts crowds up close (424 max DPS) | Warehouse, Hardware Store |
 | **Frost Cannon** | 5 × 5 | 0.055s | **42-stud icy cone**, 5-pellet cyan spray | Hardware Store |
 | **Crossbow** | 230 | 1.0s | **pierces 3 zombies**, 380-stud range, green bolt | Hunting Store |
 | **Sniper** | 260 | 1.15s | **pierces 4 zombies**, 520-stud range, cyan shot | Gun Shop, Hunting Store |

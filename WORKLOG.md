@@ -3299,3 +3299,28 @@ Owner request: make the Doomsday Launcher a tiny bit better for its rarity
 - README: Doomsday row in "The 21 guns" (200 blast), explosive falloff bullet
   (200 centre / 70 edge, 5 Juggernaut rockets vs 9-15 for the others), tuning
   bullet (Doomsday Launcher 200 / 16); WORKLOG this entry.
+
+### 2026-12-19 - v54 follow-up balance: Flamethrower gets a light trim
+
+Audit of the Flamethrower (7 dmg x 4 pellets, 0.06s cooldown, +-8 deg, 38
+range): no per-target damage cooldown at all - `damageZombie` has no i-frames,
+so all 4 pellets of one shot can hit the same zombie at once, and every shot
+14.3-16.7 times a second can hit it again (server cooldown only, clamped at
+CONFIG.minCooldown 0.045 with fire-rate upgrades / Light Trigger + Muzzle
+Brake). That made its close-range single-target DPS 467 (top boss DPS in the
+game: above Plasma 409, Minigun 345, LMG 275).
+
+Owner asked for only a little nerf (an initial bigger trim of 6 dmg / 0.07s,
+-27%, was reverted straight away before anything was committed):
+- `WEAPONS.flamethrower.cooldown` 0.06 -> **0.066** (damage stays 7 x 4 =
+  28/shot, spread/range/pellets unchanged). DPS 466.7 -> **424.2 (-9.1%)**;
+  shots/s 16.67 -> 15.15; pellet hits/s 66.7 -> 60.6; heavy pool life 18.0s ->
+  19.8s (one +50 crate 3.3s). Shots-to-kill are unchanged (a 60 HP regular
+  zombie still drops in 2 full hits). With maxed Fire Rate pad 530 DPS;
+  Light Trigger + Muzzle Brake 587; the 0.045 cap still tops out at 622.
+  Effective single-target DPS by distance, hip-fire: 8 studs 424, 12 studs
+  352, 16 studs 252, 20 studs 168, 26 studs 99, 32 studs 66, 38 studs 47;
+  aiming (spread x0.45): 424 out to ~20 studs, 362 at 26, 295 at 32, 229 at 38.
+  Armored Juggernaut (55% taken): 233 DPS.
+- README: Flamethrower row in "The 21 guns" now shows 0.066s and 424 max DPS.
+  Server + client compile clean; place rebuilt (~848 KB).
