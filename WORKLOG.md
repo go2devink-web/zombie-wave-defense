@@ -3082,3 +3082,106 @@ Owner feedback: bosses like The Doctor should have a 10-minute spawn cooldown -
 - Checks: server compiles clean, BUNKER.respawnDelay = 600 verified from the
   source, no `respawnDelay = 90` left, spawn call sites reviewed; place rebuilt
   (~793 KB). WORKLOG this entry.
+
+### 2026-12-19 - v53: Challenge Board - daily + weekly challenges, 25 achievements, 24 titles
+
+Requested: daily challenges, weekly challenges, achievements for retention,
+plus titles (like THE UNKNOWN SURVIVOR, ZOMBIE SLAYER, CUREBORN and more).
+
+- **Replaced the old fixed 3 daily bounties** with a full "CHALLENGES +
+  ACHIEVEMENTS + TITLES" block before BOOT (`task.spawn` wrapper; removed the
+  old bounty block, `bounty*` CONFIG numbers/State fields/save fields; CONFIG
+  `bountySpecialVariants` renamed `specialKillVariants`).
+- **Daily challenges:** pool of 10, 3 picked per UTC day by a deterministic
+  LCG shuffle (same 3 for everyone on the server that day): ZOMBIE HUNTER (40
+  kills, 300c/80xp), MUTANT CULL (4 specials, 400c/100xp), SURVIVOR (4:00,
+  350c/90xp), BIRD CONTROL (8 crows, 320c/85xp), DOG CATCHER (6 dogs,
+  320c/85xp), CLOSE QUARTERS (12 melee kills, 350c/90xp), THROW DOWN (10
+  throwable kills, 350c/90xp), SCRAP RUN (6 crates, 260c/70xp), BOARD UP (8
+  planks, 300c/80xp), PAPER TRAIL (1 note, 300c/80xp). Reset 00:00 UTC.
+- **Weekly challenges:** pool of 10, 3 picked per Monday-based UTC week:
+  WEEKLY EXTERMINATOR (350 kills, 1500c/300xp), WEEKLY MUTANT CULL (25
+  specials, 1800c/350xp), BOSS HUNTER (5 bosses, 2000c/400xp), WEEKLY BIRD
+  CONTROL (40 crows), WEEKLY DOG CATCHER (30 dogs), WEEKLY SCRAP RUN (35
+  crates), WEEKLY CLOSE QUARTERS (60 melee kills), CURE THE TOWN (1 cure,
+  2500c/500xp), WEEKLY MARATHON (6:00), WEEKLY BUILDER (40 planks). Reset
+  Monday 00:00 UTC (`math.floor((day + 3) / 7)`).
+- **25 permanent achievements** (auto-paid the moment they unlock, with a
+  notification + save): FIRST BLOOD, CENTURY, THE THOUSAND, APOCALYPSE LEGEND,
+  MUTANT HUNTER, SKY FALL, KENNEL BREAKER, UP CLOSE, DEADLY ARM, GIANT SLAYER,
+  BOSS COLLECTOR, MALPRACTICE (Doctor), MECHANIC (Mech), CUREBRINGER,
+  STRAIN BREAKER (3 cures), NOTE KEEPER (10 notes), UNEXPLAINED (all 23 ->
+  title THE UNKNOWN SURVIVOR), SURVIVOR (5:00), UNTOUCHABLE (8:00), HANDYMAN,
+  GUARDIAN ANGEL (3 revives), SUPPLY LINE (50 crates), DOWN THE HOLE (cave),
+  SEASONED (level 10), VETERAN (level 25). Progress uses lifetime counters plus
+  existing saved sources (bossKills, notesFound, cures, bestSurvival, level)
+  so older saves get credit.
+- **24 titles** (one per achievement that has a `title`, NO TITLE = unequip):
+  ZOMBIE HUNTER, ZOMBIE SLAYER, APOCALYPSE LEGEND, MUTANT BREAKER, CROW
+  SCARER, PACK BREAKER, BRAWLER, LETHAL ARM, GIANT SLAYER, BOSS COLLECTOR,
+  DOCTOR'S NIGHTMARE, MECH WRECKER, CUREBORN, STRAIN BREAKER, NOTE KEEPER,
+  THE UNKNOWN SURVIVOR, SURVIVOR, UNTOUCHABLE, FORT BUILDER, GUARDIAN ANGEL,
+  SUPPLY RUNNER, CAVE DIVER, SEASONED, VETERAN. Equipped title draws a gold
+  `PlayerTitle` BillboardGui above the character's head (all players see it,
+  lobby included); `State.equipTitle` validates the unlock, saves, and
+  `State.refreshPlayerTitle` re-attaches on respawn and after load.
+- **UI:** the gold pad at (-20, 0.3, -76) is now the CHALLENGE BOARD and opens
+  `ChallengePanel` (built in makeHUD via `State.createChallengePanel`):
+  title, 4 tabs (DAILY / WEEKLY / ACHIEVEMENTS / TITLES), 10 reusable row
+  buttons (title / desc+progress / reward / state), CLAIM ALL COMPLETED,
+  PREV / NEXT pager, page or reset-countdown label, hint line, X close.
+  Rows: click a completed daily/weekly to claim; on ACHIEVEMENTS nothing is
+  clickable (auto-paid); on TITLES click an unlocked title to equip (or NO
+  TITLE). 25 achievements / 25 title rows = 3 pages of 10. Client wires every
+  button to the new `ChallengeAction` RemoteEvent ("tab", "claimRow",
+  "claimAll", "page", "equipTitle", "close"), and `challengePanelOpen()` stops
+  mouse/touch firing while the panel is open.
+- **Tracking hooks:** `State.trackStat(player, key, n)` (daily + weekly +
+  lifetime, completion toast once via `*Notified`, then checkAchievements) and
+  `State.trackBestStat` (max-of; used by `State.noteSurvival` = "survive").
+  `State.trackKill(player, zombie)` is called from killZombie and counts kills,
+  specials (`CONFIG.specialKillVariants`), bosses, crows, dogs, and melee /
+  throwable kills via `zombie.lastHitKind` - `damageZombie` gained a 5th `kind`
+  parameter set to "melee" in `State.meleeAttack`, "throw" for thrown weapon
+  hits and molotov fire-pool ticks, cleared by other player damage. Other
+  hooks: planks (`placePlank`), notes (`readNote`, new finds only), cave entry
+  (`updateUnknownCave` transition), revives (downed loop records
+  `entry.helper`; the helper gets the credit), crates (`addAmmoBox`), cures
+  (`finishVictory`).
+- **Saving:** savePlayer now writes `challengeDaily = { day, stats, claimed }`,
+  `challengeWeekly = { week, stats, claimed }`, `lifetimeStats`,
+  `achievements`, `title` (replacing bountyDay/bountyKills/bountySpecials/
+  bountyBest/bountyClaimed). loadPlayer validates everything against the
+  current defs; PlayerRemoving cleans the new State tables; a 0.5s loop calls
+  `ensurePeriods` + `checkAchievements` for every player, handles midnight /
+  Monday rollovers and refreshes an open panel (progress + countdowns).
+- **Tests:** `luau-compile` clean for server and client; `luau-analyze` only
+  the usual Roblox globals. New `check_challenges.py` parsed the real source:
+  daily pool 10, weekly pool 10, achievements 25 (unique ids/stats), titles 24
+  (+ NO TITLE = 25 rows = 3 pages); all server hooks present; old bounty
+  references gone; all 6 ChallengeAction actions handled; client wiring for 4
+  tabs + close + claim-all + prev/next + 10 rows present. New Luau simulation
+  (12 groups) passed: calendar (Sat 13:30 -> daily 10h30m / weekly 1d 10h;
+  Monday/Sunday boundaries; week index flips on Monday), pickThree (40
+  different daily sets in 41 days, deterministic, distinct), FIRST BLOOD on
+  first kill, melee/throw/crow/special counters, daily ZOMBIE HUNTER completes
+  once at 40 and claim pays 300 / double + unfinished claims refused, 4
+  specials -> MUTANT CULL, first boss -> GIANT SLAYER title, best-of survival
+  (5:00 SURVIVOR title, daily 4:00 + weekly 6:00 claims), saved-source
+  achievements (notes 10/23, cures, level 10, bossKills), title equip gating +
+  NO TITLE, daily/weekly rollover isolation, claimAll (+3800 coins test) and
+  pagination. Earlier ammo / v51 / finale / loadout / compass-hit sims still
+  pass. Place rebuilt (~830 KB).
+- README: status note, summary, heading, replaced the bounty block with a
+  pointer, new big "Challenges, achievements and titles" section (daily table,
+  weekly table, rules, achievements table with rewards + titles, titles
+  paragraph, panel controls), saved progress, tips 44 + 46, tuning bullets
+  (CONFIG specialKillVariants + retention + new challenges bullet), savePlayer
+  shape, roadmap, known limits; WORKLOG this entry.
+
+**Next**
+
+- Playtest v53 in Studio: open the CHALLENGE BOARD pad, check all four tabs
+  and paging, claim a completed daily, confirm achievement toast + payout,
+  equip a title and see the gold tag above your character (also after
+  respawn), and rejoin to confirm challenges / achievements / title persist.

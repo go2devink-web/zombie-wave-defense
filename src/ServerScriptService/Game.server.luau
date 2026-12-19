@@ -52,19 +52,11 @@ local CONFIG = {
 		{ kills = 50, coins = 250, name = "UNSTOPPABLE" },
 		{ kills = 100, coins = 500, name = "LEGENDARY" },
 	},
-	bountySpecialVariants = {
+	-- Variants that count as "special" mutants for challenges / achievements.
+	specialKillVariants = {
 		brute = true, juggernaut = true, hivemother = true,
 		boss1 = true, boss2 = true, boss3 = true, doctor = true, mech = true,
 	},
-	bountyKills = 40,
-	bountyKillsReward = 300,
-	bountyKillsXP = 80,
-	bountySpecials = 4,
-	bountySpecialsReward = 400,
-	bountySpecialsXP = 100,
-	bountySurvive = 240,
-	bountySurviveReward = 350,
-	bountySurviveXP = 90,
 
 	hordeSafetyLimit = 350,
 	ambientStart = 8,
@@ -1276,11 +1268,20 @@ local State = {
 	dailyStreak = {},
 	lifeKills = {},
 	streakTier = {},
-	bountyDay = {},
-	bountyKillCount = {},
-	bountySpecialCount = {},
-	bountyBestRun = {},
-	bountyClaimMask = {},
+	-- Challenges + achievements + titles (see the block of the same name before BOOT).
+	dailyDay = {},
+	dailyStats = {},
+	dailyClaimed = {},
+	dailyNotified = {},
+	weeklyWeek = {},
+	weeklyStats = {},
+	weeklyClaimed = {},
+	weeklyNotified = {},
+	lifetimeStats = {},
+	achievements = {},
+	selectedTitle = {},
+	challengeTab = {},
+	challengePage = {},
 	phase = "day",
 	dayNumber = 1,
 	phaseEndsAt = 0,
@@ -2689,8 +2690,16 @@ local function makeHUD(player)
 	noteCountLimit.MaxTextSize = 12
 	noteCountLimit.Parent = noteCount
 
+	-- Survivor Challenges panel (daily / weekly / achievements / titles),
+	-- hidden until the gold CHALLENGE BOARD pad at the fort is clicked.
+	local challengeUi = nil
+	if State.createChallengePanel then
+		challengeUi = State.createChallengePanel(gui)
+	end
+
 	State.hud[player] = {
 		gui = gui,
+		challenge = challengeUi,
 		mechBar = mechBar,
 		mechFill = mechFill,
 		mechHp = mechHp,
@@ -4421,88 +4430,9 @@ State.claimDaily = function(player)
 	end
 end
 
--- DAILY BOUNTIES ----------------------------------------------
-State.bountyReset = function(player)
-	local day = math.floor(os.time() / 86400)
-	if State.bountyDay[player] == day then
-		return
-	end
-	State.bountyDay[player] = day
-	State.bountyKillCount[player] = 0
-	State.bountySpecialCount[player] = 0
-	State.bountyBestRun[player] = 0
-	State.bountyClaimMask[player] = 0
-end
-
-State.noteSurvival = function(player, seconds)
-	State.bountyReset(player)
-	local before = State.bountyBestRun[player] or 0
-	if seconds > before then
-		State.bountyBestRun[player] = seconds
-		if seconds >= CONFIG.bountySurvive and before < CONFIG.bountySurvive
-			and math.floor((State.bountyClaimMask[player] or 0) / 4) % 2 == 0 then
-			notify(player, "BOUNTY COMPLETE: SURVIVOR - CLAIM AT THE BOUNTY BOARD")
-		end
-	end
-end
-
-State.claimBounties = function(player)
-	State.bountyReset(player)
-	local stats = getStats(player)
-	if not stats or not stats:FindFirstChild("Coins") then
-		return
-	end
-	local claimed = State.bountyClaimMask[player] or 0
-	local liveBest = State.bountyBestRun[player] or 0
-	local startedAt = State.survivalStart[player]
-	if startedAt then
-		liveBest = math.max(liveBest, math.max(0, os.clock() - startedAt))
-		State.bountyBestRun[player] = liveBest
-	end
-	local names = {}
-	local totalCoins = 0
-	local totalXP = 0
-	if math.floor(claimed / 1) % 2 == 0 and (State.bountyKillCount[player] or 0) >= CONFIG.bountyKills then
-		claimed += 1
-		table.insert(names, "ZOMBIE HUNTER")
-		totalCoins += CONFIG.bountyKillsReward
-		totalXP += CONFIG.bountyKillsXP
-	end
-	if math.floor(claimed / 2) % 2 == 0 and (State.bountySpecialCount[player] or 0) >= CONFIG.bountySpecials then
-		claimed += 2
-		table.insert(names, "MUTANT CULL")
-		totalCoins += CONFIG.bountySpecialsReward
-		totalXP += CONFIG.bountySpecialsXP
-	end
-	if math.floor(claimed / 4) % 2 == 0 and liveBest >= CONFIG.bountySurvive then
-		claimed += 4
-		table.insert(names, "SURVIVOR")
-		totalCoins += CONFIG.bountySurviveReward
-		totalXP += CONFIG.bountySurviveXP
-	end
-	State.bountyClaimMask[player] = claimed
-	if #names > 0 then
-		stats.Coins.Value += totalCoins
-		notify(player, "BOUNTY CLAIMED: " .. table.concat(names, ", ") .. "  +" .. totalCoins .. " COINS")
-		SFX.atPlayer(player, "levelUp")
-		State.addXP(player, totalXP)
-		if savePlayer then
-			task.spawn(function()
-				savePlayer(player)
-			end)
-		end
-	else
-		local killCount = math.min(State.bountyKillCount[player] or 0, CONFIG.bountyKills)
-		local specialCount = math.min(State.bountySpecialCount[player] or 0, CONFIG.bountySpecials)
-		notify(player, string.format(
-			"BOUNTIES: KILLS %d/%d - SPECIALS %d/%d - SURVIVE %s/%s",
-			killCount, CONFIG.bountyKills,
-			specialCount, CONFIG.bountySpecials,
-			formatDuration(math.min(liveBest, CONFIG.bountySurvive)),
-			formatDuration(CONFIG.bountySurvive)
-		))
-	end
-end
+-- (The old fixed 3-bounty system was replaced by the CHALLENGES +
+-- ACHIEVEMENTS + TITLES block before BOOT, which defines State.noteSurvival,
+-- State.trackStat, State.trackKill, claiming, the panel and titles.)
 
 local function killZombie(zombie, player)
 	if zombie.dead then
@@ -4567,22 +4497,11 @@ local function killZombie(zombie, player)
 				SFX.atPlayer(player, "levelUp")
 			end
 
-			-- Daily bounty progress.
-			State.bountyReset(player)
-			local beforeKills = State.bountyKillCount[player] or 0
-			State.bountyKillCount[player] = beforeKills + 1
-			local claimedMask = State.bountyClaimMask[player] or 0
-			if beforeKills < CONFIG.bountyKills and State.bountyKillCount[player] >= CONFIG.bountyKills
-				and claimedMask % 2 == 0 then
-				notify(player, "BOUNTY COMPLETE: ZOMBIE HUNTER - CLAIM AT THE BOUNTY BOARD")
-			end
-			if CONFIG.bountySpecialVariants[zombie.variant] then
-				local beforeSpecials = State.bountySpecialCount[player] or 0
-				State.bountySpecialCount[player] = beforeSpecials + 1
-				if beforeSpecials < CONFIG.bountySpecials and State.bountySpecialCount[player] >= CONFIG.bountySpecials
-					and math.floor(claimedMask / 2) % 2 == 0 then
-					notify(player, "BOUNTY COMPLETE: MUTANT CULL - CLAIM AT THE BOUNTY BOARD")
-				end
+			-- Daily / weekly challenges + achievements: kills, specials, bosses,
+			-- infected animals and melee / throwable kills (see the CHALLENGES +
+			-- ACHIEVEMENTS + TITLES block before BOOT).
+			if State.trackKill then
+				State.trackKill(player, zombie)
 			end
 		end
 	end
@@ -4633,10 +4552,17 @@ end
 
 -- `quiet` is true for indirect damage (turret, barbed wire, molotov fire pool,
 -- incendiary burn ticks) so only direct shots / swings / throws pop the hit
--- marker and the kill marker on that player's screen.
-local function damageZombie(zombie, amount, player, quiet)
+-- marker and the kill marker on that player's screen. `kind` records what
+-- landed the hit ("melee" / "throw", or nil for shots and other damage) so
+-- killZombie can credit melee and throwable kills for challenges.
+local function damageZombie(zombie, amount, player, quiet, kind)
 	if zombie.dead then
 		return
+	end
+	if kind then
+		zombie.lastHitKind = kind
+	elseif player then
+		zombie.lastHitKind = nil
 	end
 	if zombie.armor and amount > 0 then
 		-- Armored Juggernauts shrug off part of every hit; show a rare plate ping.
@@ -12633,6 +12559,9 @@ local function onCharacterAdded(player, character)
 		State.weapon[player] = bestCarried(State.loadout[player])
 	end
 	equipWeapon(player, State.weapon[player])
+	if State.refreshPlayerTitle then
+		State.refreshPlayerTitle(player)
+	end
 	-- Ammo defaults (the save restore in loadPlayer overwrites these if it
 	-- arrives later; dying resets them through State.resetAmmoForNewLife).
 	if State.startingAmmo and not State.ammo[player] then
@@ -13332,6 +13261,46 @@ savePlayer = function(player)
 		}
 	end
 
+	local dailyStatsOut = {}
+	local dailyClaimedOut = {}
+	local dailyDayOut = 0
+	local weeklyStatsOut = {}
+	local weeklyClaimedOut = {}
+	local weeklyWeekOut = 0
+	local lifetimeOut = {}
+	local achievementsOut = {}
+	if State.ensureChallenges then
+		State.ensureChallenges(player)
+	end
+	dailyDayOut = State.dailyDay[player] or 0
+	for stat, value in pairs(State.dailyStats[player] or {}) do
+		if type(value) == "number" and value > 0 then
+			dailyStatsOut[stat] = math.floor(value)
+		end
+	end
+	for id in pairs(State.dailyClaimed[player] or {}) do
+		table.insert(dailyClaimedOut, id)
+	end
+	weeklyWeekOut = State.weeklyWeek[player] or 0
+	for stat, value in pairs(State.weeklyStats[player] or {}) do
+		if type(value) == "number" and value > 0 then
+			weeklyStatsOut[stat] = math.floor(value)
+		end
+	end
+	for id in pairs(State.weeklyClaimed[player] or {}) do
+		table.insert(weeklyClaimedOut, id)
+	end
+	for stat, value in pairs(State.lifetimeStats[player] or {}) do
+		if type(value) == "number" and value > 0 then
+			lifetimeOut[stat] = math.floor(value)
+		end
+	end
+	for id in pairs(State.achievements[player] or {}) do
+		if State.ACHIEVEMENT_BY_ID and State.ACHIEVEMENT_BY_ID[id] then
+			table.insert(achievementsOut, id)
+		end
+	end
+
 	local data = {
 		coins = stats.Coins.Value,
 		bestSurvival = State.bestSurvival[player] or 0,
@@ -13355,11 +13324,11 @@ savePlayer = function(player)
 		notesFound = notesFound,
 		throwAmmo = throwAmmo,
 		ammo = ammo,
-		bountyDay = State.bountyDay[player] or 0,
-		bountyKills = State.bountyKillCount[player] or 0,
-		bountySpecials = State.bountySpecialCount[player] or 0,
-		bountyBest = math.floor(State.bountyBestRun[player] or 0),
-		bountyClaimed = State.bountyClaimMask[player] or 0,
+		challengeDaily = { day = dailyDayOut, stats = dailyStatsOut, claimed = dailyClaimedOut },
+		challengeWeekly = { week = weeklyWeekOut, stats = weeklyStatsOut, claimed = weeklyClaimedOut },
+		lifetimeStats = lifetimeOut,
+		achievements = achievementsOut,
+		title = State.selectedTitle[player] or "",
 		loadout = loadout,
 		weapon = State.weapon[player] or "pistol",
 		bossKills = bossKills,
@@ -13502,16 +13471,80 @@ local function loadPlayer(player)
 			end
 			State.notesFound[player] = restoredNotes
 		end
-		if type(data.bountyDay) == "number" then
-			State.bountyDay[player] = math.clamp(math.floor(data.bountyDay), 0, 100000000)
-			State.bountyKillCount[player] = type(data.bountyKills) == "number"
-				and math.clamp(math.floor(data.bountyKills), 0, 1000000) or 0
-			State.bountySpecialCount[player] = type(data.bountySpecials) == "number"
-				and math.clamp(math.floor(data.bountySpecials), 0, 1000000) or 0
-			State.bountyBestRun[player] = type(data.bountyBest) == "number"
-				and math.clamp(data.bountyBest, 0, 1000000) or 0
-			State.bountyClaimMask[player] = type(data.bountyClaimed) == "number"
-				and math.clamp(math.floor(data.bountyClaimed), 0, 7) or 0
+		-- Challenges + achievements + titles (validated against the current defs).
+		if type(data.lifetimeStats) == "table" then
+			local restoredLife = {}
+			for stat, value in pairs(data.lifetimeStats) do
+				if type(stat) == "string" and type(value) == "number" and value > 0 then
+					restoredLife[stat] = math.clamp(math.floor(value), 0, 1000000000)
+				end
+			end
+			State.lifetimeStats[player] = restoredLife
+		end
+		if type(data.achievements) == "table" then
+			local restoredAch = {}
+			for _, id in ipairs(data.achievements) do
+				if type(id) == "string" and State.ACHIEVEMENT_BY_ID and State.ACHIEVEMENT_BY_ID[id] then
+					restoredAch[id] = true
+				end
+			end
+			State.achievements[player] = restoredAch
+		end
+		if type(data.challengeDaily) == "table" then
+			local daily = data.challengeDaily
+			if type(daily.day) == "number" then
+				State.dailyDay[player] = math.clamp(math.floor(daily.day), 0, 100000000)
+			end
+			local restoredStats = {}
+			if type(daily.stats) == "table" then
+				for stat, value in pairs(daily.stats) do
+					if type(stat) == "string" and type(value) == "number" and value > 0 then
+						restoredStats[stat] = math.clamp(math.floor(value), 0, 1000000000)
+					end
+				end
+			end
+			State.dailyStats[player] = restoredStats
+			local restoredClaimed = {}
+			if type(daily.claimed) == "table" then
+				for _, id in ipairs(daily.claimed) do
+					if type(id) == "string" then
+						restoredClaimed[id] = true
+					end
+				end
+			end
+			State.dailyClaimed[player] = restoredClaimed
+			State.dailyNotified[player] = {}
+		end
+		if type(data.challengeWeekly) == "table" then
+			local weekly = data.challengeWeekly
+			if type(weekly.week) == "number" then
+				State.weeklyWeek[player] = math.clamp(math.floor(weekly.week), 0, 100000000)
+			end
+			local restoredStats = {}
+			if type(weekly.stats) == "table" then
+				for stat, value in pairs(weekly.stats) do
+					if type(stat) == "string" and type(value) == "number" and value > 0 then
+						restoredStats[stat] = math.clamp(math.floor(value), 0, 1000000000)
+					end
+				end
+			end
+			State.weeklyStats[player] = restoredStats
+			local restoredClaimed = {}
+			if type(weekly.claimed) == "table" then
+				for _, id in ipairs(weekly.claimed) do
+					if type(id) == "string" then
+						restoredClaimed[id] = true
+					end
+				end
+			end
+			State.weeklyClaimed[player] = restoredClaimed
+			State.weeklyNotified[player] = {}
+		end
+		if type(data.title) == "string" and data.title ~= "" then
+			local titleDef = State.ACHIEVEMENT_BY_ID and State.ACHIEVEMENT_BY_ID[data.title]
+			if titleDef and titleDef.title and State.achievements[player] and State.achievements[player][data.title] then
+				State.selectedTitle[player] = data.title
+			end
 		end
 
 		if type(data.bossKills) == "table" then
@@ -13640,6 +13673,9 @@ local function loadPlayer(player)
 			end
 			if State.weapon[player] then
 				equipWeapon(player, State.weapon[player])
+			end
+			if State.refreshPlayerTitle then
+				State.refreshPlayerTitle(player)
 			end
 		end
 		State.applyResume(player)
@@ -14641,6 +14677,9 @@ State.placePlank = function(player, position, normal, rotSteps)
 	}, workspace)
 	part:SetAttribute("Barricade", true)
 	State.addBarricade(part, player, "plank")
+	if State.trackStat then
+		State.trackStat(player, "planks", 1)
+	end
 end
 
 State.damageDoor = function(door, amount, attacker)
@@ -15433,6 +15472,9 @@ State.readNote = function(player, noteId)
 	end
 	local isNew = not found[noteId]
 	found[noteId] = true
+	if isNew and State.trackStat then
+		State.trackStat(player, "notes", 1)
+	end
 	local count = 0
 	for _ in pairs(found) do
 		count += 1
@@ -17215,7 +17257,12 @@ State.updateUnknownCave = function(now)
 		if hum and hum.Health > 0 and root and not playerInLobby(player) then
 			local pos = root.Position
 			if State.caveContains(cave, pos) then
-				cave.wasInside[player] = true
+				if not cave.wasInside[player] then
+					cave.wasInside[player] = true
+					if State.trackStat then
+						State.trackStat(player, "cave", 1)
+					end
+				end
 			elseif cave.wasInside[player] then
 				cave.wasInside[player] = nil
 				local px = pos.X - cave.cx
@@ -17447,7 +17494,7 @@ State.meleeAttack = function(player, weapon, origin, direction, dmgMult)
 		local zombie = entry.zombie
 		if not zombie.dead then
 			hitCount += 1
-			damageZombie(zombie, weapon.damage * dmgMult, player)
+			damageZombie(zombie, weapon.damage * dmgMult, player, false, "melee")
 			if weapon.burn and State.igniteZombie and not zombie.dead then
 				State.igniteZombie(zombie, player, weapon.burn, weapon.burnSeconds or 3)
 			end
@@ -17582,12 +17629,12 @@ State.throwWeapon = function(player, weapon, origin, direction, dmgMult, now, ai
 					proj:Destroy()
 					State.spawnMolotovFire(hitPoint, player, weapon, dmgMult)
 					if hitZombie and not hitZombie.dead then
-						damageZombie(hitZombie, weapon.damage * dmgMult, player)
+						damageZombie(hitZombie, weapon.damage * dmgMult, player, false, "throw")
 					end
 					break
 				end
 				if hitZombie and not hitZombie.dead then
-					damageZombie(hitZombie, weapon.damage * dmgMult, player)
+					damageZombie(hitZombie, weapon.damage * dmgMult, player, false, "throw")
 					if weapon.burn and State.igniteZombie and not hitZombie.dead then
 						State.igniteZombie(hitZombie, player, weapon.burn, weapon.burnSeconds or 3)
 					end
@@ -17742,7 +17789,7 @@ task.spawn(function()
 							local zpos = zombie.model:GetPivot().Position
 							local dx, dz = zpos.X - fire.position.X, zpos.Z - fire.position.Z
 							if dx * dx + dz * dz <= radiusSq and math.abs(zpos.Y - fire.position.Y) < 8 then
-								damageZombie(zombie, fire.dps * 0.5, fire.owner, true)
+								damageZombie(zombie, fire.dps * 0.5, fire.owner, true, "throw")
 								if not zombie.dead and State.igniteZombie then
 									State.igniteZombie(zombie, fire.owner, 6, 1.2)
 								end
@@ -18179,6 +18226,10 @@ task.spawn(function()
 			end
 		end)
 		State.reviveCount[player] = (State.reviveCount[player] or 0) + 1
+		if byTeam and entry and entry.helper and entry.helper ~= player and State.trackStat then
+			-- Credit the teammate who stood close and pulled them up.
+			State.trackStat(entry.helper, "revives", 1)
+		end
 		if equipWeapon then
 			equipWeapon(player, State.weapon[player] or "pistol")
 		end
@@ -18300,16 +18351,19 @@ task.spawn(function()
 						humanoid.Health = 1
 					end
 					local helperNear = false
+					local helperPlayer = nil
 					for _, other in ipairs(Players:GetPlayers()) do
 						if other ~= player and not downed[other] and not playerInLobby(other) then
 							local otherHum, otherRoot = getHumanoid(other)
 							if otherHum and otherHum.Health > 0 and otherRoot
 								and (otherRoot.Position - root.Position).Magnitude <= DOWN.teamRadius then
 								helperNear = true
+								helperPlayer = other
 								break
 							end
 						end
 					end
+					entry.helper = helperPlayer
 					if helperNear then
 						entry.progress = math.min(1, entry.progress + 0.2 / DOWN.teamSeconds)
 					else
@@ -18650,6 +18704,9 @@ task.spawn(function()
 			end
 			notify(player, "+" .. added .. " " .. def.short .. " AMMO  (" .. total .. "/" .. def.cap .. ")")
 			SFX.atPlayer(player, "coin", 0.5)
+			if State.trackStat then
+				State.trackStat(player, "crates", 1)
+			end
 			item.ready = false
 			for _, part in ipairs(parts) do
 				part.Transparency = 1
@@ -18701,6 +18758,1006 @@ task.spawn(function()
 								notify(player, "OUT OF ALL AMMO - SCAVENGED " .. added .. " LOOSE " .. TYPES[targetType].short .. " ROUNDS")
 							end
 						end
+					end
+				end
+			end
+		end
+	end)
+end)
+
+----------------------------------------------------------------
+-- CHALLENGES + ACHIEVEMENTS + TITLES
+----------------------------------------------------------------
+-- Replaces the old fixed 3-bounty system with a retention loop:
+--   * DAILY CHALLENGES - 3 picked from a pool of 10 each UTC day (kills,
+--     specials, survival, crows, dogs, melee kills, throwable kills, ammo
+--     crates, planks, notes). Claimed for coins + XP; reset at 00:00 UTC.
+--   * WEEKLY CHALLENGES - 3 picked from a pool of 10 each week (Monday 00:00
+--     UTC) with much bigger goals and rewards.
+--   * ACHIEVEMENTS - 25 permanent one-time goals (kills, bosses, Doctor, Mech,
+--     cures, notes including all 23 = THE UNKNOWN SURVIVOR, animals, melee /
+--     throwable kills, survival, building, revives, crates, cave, levels).
+--     They pay out automatically (coins + XP) and most unlock a TITLE.
+--   * TITLES - cosmetic nameplates shown above your character (e.g. ZOMBIE
+--     SLAYER, CUREBORN, THE UNKNOWN SURVIVOR, DOCTOR'S NIGHTMARE...). Pick one
+--     in the panel's TITLES tab; saved between sessions.
+-- The gold CHALLENGE BOARD pad at the fort opens the panel (server-built UI in
+-- makeHUD via State.createChallengePanel; buttons talk to the server over the
+-- ChallengeAction RemoteEvent wired in the client).
+task.spawn(function()
+	local DAY_SECONDS = 86400
+	local PAGE_SIZE = 10
+
+	local function dayIndex()
+		return math.floor(os.time() / DAY_SECONDS)
+	end
+
+	local function weekIndex()
+		-- Weeks start Monday 00:00 UTC (1970-01-01 was a Thursday, hence +3).
+		return math.floor((dayIndex() + 3) / 7)
+	end
+
+	State.challengeDayIndex = dayIndex
+	State.challengeWeekIndex = weekIndex
+
+	local DAILY_POOL = {
+		{ id = "kills", stat = "kills", title = "ZOMBIE HUNTER", desc = "Kill 40 zombies", goal = 40, coins = 300, xp = 80 },
+		{ id = "specials", stat = "specials", title = "MUTANT CULL", desc = "Kill 4 special mutants or bosses", goal = 4, coins = 400, xp = 100 },
+		{ id = "survive", stat = "survive", title = "SURVIVOR", desc = "Survive 4:00 in a single run", goal = 240, coins = 350, xp = 90 },
+		{ id = "crows", stat = "crows", title = "BIRD CONTROL", desc = "Shoot down 8 infected crows", goal = 8, coins = 320, xp = 85 },
+		{ id = "dogs", stat = "dogs", title = "DOG CATCHER", desc = "Put down 6 infected dogs", goal = 6, coins = 320, xp = 85 },
+		{ id = "melee", stat = "melee", title = "CLOSE QUARTERS", desc = "Kill 12 zombies with melee weapons", goal = 12, coins = 350, xp = 90 },
+		{ id = "throws", stat = "throws", title = "THROW DOWN", desc = "Kill 10 zombies with throwables", goal = 10, coins = 350, xp = 90 },
+		{ id = "crates", stat = "crates", title = "SCRAP RUN", desc = "Open 6 ammo crates", goal = 6, coins = 260, xp = 70 },
+		{ id = "planks", stat = "planks", title = "BOARD UP", desc = "Place 8 wooden planks", goal = 8, coins = 300, xp = 80 },
+		{ id = "notes", stat = "notes", title = "PAPER TRAIL", desc = "Find 1 mysterious note", goal = 1, coins = 300, xp = 80 },
+	}
+	local WEEKLY_POOL = {
+		{ id = "kills", stat = "kills", title = "WEEKLY EXTERMINATOR", desc = "Kill 350 zombies this week", goal = 350, coins = 1500, xp = 300 },
+		{ id = "specials", stat = "specials", title = "WEEKLY MUTANT CULL", desc = "Kill 25 special mutants or bosses", goal = 25, coins = 1800, xp = 350 },
+		{ id = "bosses", stat = "bosses", title = "BOSS HUNTER", desc = "Defeat 5 bosses (milestone bosses, The Doctor or the Mech)", goal = 5, coins = 2000, xp = 400 },
+		{ id = "crows", stat = "crows", title = "WEEKLY BIRD CONTROL", desc = "Shoot down 40 infected crows", goal = 40, coins = 1400, xp = 300 },
+		{ id = "dogs", stat = "dogs", title = "WEEKLY DOG CATCHER", desc = "Put down 30 infected dogs", goal = 30, coins = 1400, xp = 300 },
+		{ id = "crates", stat = "crates", title = "WEEKLY SCRAP RUN", desc = "Open 35 ammo crates", goal = 35, coins = 1200, xp = 260 },
+		{ id = "melee", stat = "melee", title = "WEEKLY CLOSE QUARTERS", desc = "Kill 60 zombies with melee weapons", goal = 60, coins = 1500, xp = 320 },
+		{ id = "cures", stat = "cures", title = "CURE THE TOWN", desc = "End the infection once this week", goal = 1, coins = 2500, xp = 500 },
+		{ id = "survive", stat = "survive", title = "WEEKLY MARATHON", desc = "Survive 6:00 in a single run", goal = 360, coins = 1600, xp = 330 },
+		{ id = "planks", stat = "planks", title = "WEEKLY BUILDER", desc = "Place 40 wooden planks", goal = 40, coins = 1400, xp = 300 },
+	}
+
+	-- `title` = the nameplate this achievement unlocks (optional).
+	local ACHIEVEMENTS = {
+		{ id = "first_blood", name = "FIRST BLOOD", desc = "Kill your first zombie", stat = "kills", goal = 1, coins = 50, xp = 20 },
+		{ id = "century", name = "CENTURY", desc = "Kill 100 zombies", stat = "kills", goal = 100, coins = 250, xp = 60, title = "ZOMBIE HUNTER" },
+		{ id = "thousand", name = "THE THOUSAND", desc = "Kill 1,000 zombies", stat = "kills", goal = 1000, coins = 1000, xp = 200, title = "ZOMBIE SLAYER" },
+		{ id = "legend", name = "APOCALYPSE LEGEND", desc = "Kill 5,000 zombies", stat = "kills", goal = 5000, coins = 3000, xp = 500, title = "APOCALYPSE LEGEND" },
+		{ id = "mutant_hunter", name = "MUTANT HUNTER", desc = "Kill 25 special mutants", stat = "specials", goal = 25, coins = 500, xp = 100, title = "MUTANT BREAKER" },
+		{ id = "sky_fall", name = "SKY FALL", desc = "Shoot down 50 infected crows", stat = "crows", goal = 50, coins = 400, xp = 90, title = "CROW SCARER" },
+		{ id = "kennel_breaker", name = "KENNEL BREAKER", desc = "Put down 50 infected dogs", stat = "dogs", goal = 50, coins = 400, xp = 90, title = "PACK BREAKER" },
+		{ id = "up_close", name = "UP CLOSE", desc = "Kill 50 zombies with melee weapons", stat = "melee", goal = 50, coins = 400, xp = 90, title = "BRAWLER" },
+		{ id = "deadly_arm", name = "DEADLY ARM", desc = "Kill 50 zombies with throwables", stat = "throws", goal = 50, coins = 400, xp = 90, title = "LETHAL ARM" },
+		{ id = "giant_slayer", name = "GIANT SLAYER", desc = "Defeat your first boss", stat = "bosses", goal = 1, coins = 300, xp = 80, title = "GIANT SLAYER" },
+		{ id = "boss_collector", name = "BOSS COLLECTOR", desc = "Defeat 25 bosses in total", stat = "bosses", goal = 25, coins = 2000, xp = 350, title = "BOSS COLLECTOR" },
+		{ id = "malpractice", name = "MALPRACTICE", desc = "Defeat The Doctor in B7", stat = "doctor", goal = 1, coins = 500, xp = 120, title = "DOCTOR'S NIGHTMARE" },
+		{ id = "mechanic", name = "MECHANIC", desc = "Destroy the Zombie Mech", stat = "mech", goal = 1, coins = 1000, xp = 250, title = "MECH WRECKER" },
+		{ id = "curebringer", name = "CUREBRINGER", desc = "End the infection once", stat = "cures", goal = 1, coins = 1500, xp = 400, title = "CUREBORN" },
+		{ id = "strain_breaker", name = "STRAIN BREAKER", desc = "End the infection 3 times", stat = "cures", goal = 3, coins = 3000, xp = 600, title = "STRAIN BREAKER" },
+		{ id = "note_keeper", name = "NOTE KEEPER", desc = "Find 10 mysterious notes", stat = "notes", goal = 10, coins = 400, xp = 100, title = "NOTE KEEPER" },
+		{ id = "unexplained", name = "UNEXPLAINED", desc = "Find all 23 mysterious notes", stat = "notes", goal = 23, coins = 1500, xp = 300, title = "THE UNKNOWN SURVIVOR" },
+		{ id = "survivor", name = "SURVIVOR", desc = "Survive 5:00 in a single run", stat = "bestSurvive", goal = 300, coins = 300, xp = 80, title = "SURVIVOR" },
+		{ id = "untouchable", name = "UNTOUCHABLE", desc = "Survive 8:00 in a single run", stat = "bestSurvive", goal = 480, coins = 800, xp = 160, title = "UNTOUCHABLE" },
+		{ id = "handyman", name = "HANDYMAN", desc = "Place 10 wooden planks", stat = "planks", goal = 10, coins = 250, xp = 60, title = "FORT BUILDER" },
+		{ id = "guardian", name = "GUARDIAN ANGEL", desc = "Revive downed teammates 3 times", stat = "revives", goal = 3, coins = 400, xp = 100, title = "GUARDIAN ANGEL" },
+		{ id = "supply_line", name = "SUPPLY LINE", desc = "Open 50 ammo crates", stat = "crates", goal = 50, coins = 400, xp = 90, title = "SUPPLY RUNNER" },
+		{ id = "down_the_hole", name = "DOWN THE HOLE", desc = "Enter the hidden cave in the North Forest", stat = "cave", goal = 1, coins = 500, xp = 120, title = "CAVE DIVER" },
+		{ id = "seasoned", name = "SEASONED", desc = "Reach level 10", stat = "level", goal = 10, coins = 300, xp = 60, title = "SEASONED" },
+		{ id = "veteran", name = "VETERAN", desc = "Reach level 25", stat = "level", goal = 25, coins = 800, xp = 150, title = "VETERAN" },
+	}
+	local ACHIEVEMENT_BY_ID = {}
+	for _, def in ipairs(ACHIEVEMENTS) do
+		ACHIEVEMENT_BY_ID[def.id] = def
+	end
+	State.ACHIEVEMENTS = ACHIEVEMENTS
+	State.ACHIEVEMENT_BY_ID = ACHIEVEMENT_BY_ID
+
+	-- Title rows for the TITLES tab: NO TITLE first, then every achievement
+	-- that grants a title (id = the achievement id, "none" = no title).
+	local TITLE_ROWS = {
+		{ id = "none", name = "NO TITLE", desc = "Show no title above your head", achievement = nil, rewardText = "ALWAYS AVAILABLE" },
+	}
+	for _, def in ipairs(ACHIEVEMENTS) do
+		if def.title then
+			table.insert(TITLE_ROWS, {
+				id = def.id, name = def.title, achievement = def.id,
+				desc = "Unlock: " .. def.name .. " - " .. def.desc,
+				rewardText = "TITLE",
+			})
+		end
+	end
+	State.TITLE_ROWS = TITLE_ROWS
+
+	-- Deterministic LCG pick of 3 pool entries for a seed (day / week number).
+	local function pickThree(pool, seed)
+		local indices = {}
+		for i = 1, #pool do
+			indices[i] = i
+		end
+		local state = (math.floor(seed) * 7919 + 12345) % 2147483647
+		if state <= 0 then
+			state += 104729
+		end
+		for i = #indices, 2, -1 do
+			state = (state * 48271) % 2147483647
+			local j = 1 + (state % i)
+			indices[i], indices[j] = indices[j], indices[i]
+		end
+		local picked = {}
+		for i = 1, math.min(3, #indices) do
+			picked[i] = pool[indices[i]]
+		end
+		return picked
+	end
+
+	local cachedDailyDay, cachedDailyDefs = nil, nil
+	local cachedWeeklyWeek, cachedWeeklyDefs = nil, nil
+	local function dailyFor(day)
+		if cachedDailyDay ~= day then
+			cachedDailyDay = day
+			cachedDailyDefs = pickThree(DAILY_POOL, day)
+		end
+		return cachedDailyDefs
+	end
+	local function weeklyFor(week)
+		if cachedWeeklyWeek ~= week then
+			cachedWeeklyWeek = week
+			cachedWeeklyDefs = pickThree(WEEKLY_POOL, week * 31 + 7)
+		end
+		return cachedWeeklyDefs
+	end
+
+	local function ensurePeriods(player)
+		local day = dayIndex()
+		if State.dailyDay[player] ~= day then
+			State.dailyDay[player] = day
+			State.dailyStats[player] = {}
+			State.dailyClaimed[player] = {}
+			State.dailyNotified[player] = {}
+		end
+		if not State.dailyStats[player] then State.dailyStats[player] = {} end
+		if not State.dailyClaimed[player] then State.dailyClaimed[player] = {} end
+		if not State.dailyNotified[player] then State.dailyNotified[player] = {} end
+		local week = weekIndex()
+		if State.weeklyWeek[player] ~= week then
+			State.weeklyWeek[player] = week
+			State.weeklyStats[player] = {}
+			State.weeklyClaimed[player] = {}
+			State.weeklyNotified[player] = {}
+		end
+		if not State.weeklyStats[player] then State.weeklyStats[player] = {} end
+		if not State.weeklyClaimed[player] then State.weeklyClaimed[player] = {} end
+		if not State.weeklyNotified[player] then State.weeklyNotified[player] = {} end
+		if not State.lifetimeStats[player] then State.lifetimeStats[player] = {} end
+		if not State.achievements[player] then State.achievements[player] = {} end
+	end
+	State.ensureChallenges = ensurePeriods
+
+	local function formatCountdown(seconds)
+		seconds = math.max(0, math.floor(seconds))
+		local days = math.floor(seconds / 86400)
+		local hours = math.floor((seconds % 86400) / 3600)
+		local minutes = math.floor((seconds % 3600) / 60)
+		if days > 0 then
+			return string.format("%dd %dh", days, hours)
+		elseif hours > 0 then
+			return string.format("%dh %02dm", hours, minutes)
+		end
+		return string.format("%dm", math.max(1, minutes))
+	end
+
+	local function dailyResetIn()
+		return DAY_SECONDS - (os.time() % DAY_SECONDS)
+	end
+
+	local function weeklyResetIn()
+		local rem = (dayIndex() + 3) % 7
+		local untilMidnight = DAY_SECONDS - (os.time() % DAY_SECONDS)
+		return untilMidnight + ((6 - rem) % 7) * DAY_SECONDS
+	end
+
+	local function formatProgressText(stat, value, goal, capped)
+		value = math.max(0, value)
+		if capped then
+			value = math.min(value, goal)
+		end
+		if stat == "survive" or stat == "bestSurvive" then
+			return formatDuration(value) .. " / " .. formatDuration(goal)
+		end
+		return tostring(math.floor(value)) .. " / " .. tostring(goal)
+	end
+
+	-- Achievement progress: lifetime counters, plus older saved sources
+	-- (bossKills, notesFound, cures, bestSurvival, level) so veterans keep credit.
+	local function achievementProgressFor(player, stat)
+		local life = State.lifetimeStats[player] or {}
+		if stat == "level" then
+			return State.level[player] or 1
+		elseif stat == "notes" then
+			local count = 0
+			for _ in pairs(State.notesFound[player] or {}) do
+				count += 1
+			end
+			return math.max(life.notes or 0, count)
+		elseif stat == "cures" then
+			return math.max(life.cures or 0, State.cures[player] or 0)
+		elseif stat == "bestSurvive" then
+			return math.max(life.survive or 0, State.bestSurvival[player] or 0)
+		elseif stat == "bosses" then
+			local total = 0
+			for _, count in pairs(State.bossKills[player] or {}) do
+				total += count
+			end
+			return math.max(life.bosses or 0, total)
+		elseif stat == "doctor" then
+			local kills = State.bossKills[player]
+			return (kills and kills.doctor) or 0
+		elseif stat == "mech" then
+			local kills = State.bossKills[player]
+			return (kills and kills.mech) or 0
+		end
+		return life[stat] or 0
+	end
+
+	local function notifyPeriod(player, period)
+		local isDaily = period == "daily"
+		local defs = isDaily and dailyFor(dayIndex()) or weeklyFor(weekIndex())
+		local stats = isDaily and State.dailyStats[player] or State.weeklyStats[player]
+		local claimed = isDaily and State.dailyClaimed[player] or State.weeklyClaimed[player]
+		local notified = isDaily and State.dailyNotified[player] or State.weeklyNotified[player]
+		for _, def in ipairs(defs) do
+			if not claimed[def.id] and not notified[def.id] and (stats[def.stat] or 0) >= def.goal then
+				notified[def.id] = true
+				notify(player, (isDaily and "DAILY" or "WEEKLY") .. " CHALLENGE COMPLETE: " .. def.title
+					.. " - CLAIM IT AT THE CHALLENGE BOARD")
+				SFX.atPlayer(player, "coin", 0.45)
+			end
+		end
+	end
+
+	local function bumpStats(player, keys, amount)
+		if not player or not player.Parent then
+			return
+		end
+		ensurePeriods(player)
+		amount = amount or 1
+		local daily = State.dailyStats[player]
+		local weekly = State.weeklyStats[player]
+		local life = State.lifetimeStats[player]
+		for _, key in ipairs(keys) do
+			daily[key] = (daily[key] or 0) + amount
+			weekly[key] = (weekly[key] or 0) + amount
+			life[key] = (life[key] or 0) + amount
+		end
+		notifyPeriod(player, "daily")
+		notifyPeriod(player, "weekly")
+		State.checkAchievements(player)
+	end
+
+	State.trackStat = function(player, key, amount)
+		if type(key) ~= "string" then
+			return
+		end
+		bumpStats(player, { key }, amount or 1)
+	end
+
+	-- For "best of" stats (survival time): keeps the maximum, never sums.
+	State.trackBestStat = function(player, key, value)
+		if not player or not player.Parent or type(key) ~= "string" or type(value) ~= "number" then
+			return
+		end
+		ensurePeriods(player)
+		value = math.max(0, value)
+		local daily = State.dailyStats[player]
+		local weekly = State.weeklyStats[player]
+		local life = State.lifetimeStats[player]
+		if (daily[key] or 0) < value then daily[key] = value end
+		if (weekly[key] or 0) < value then weekly[key] = value end
+		if (life[key] or 0) < value then life[key] = value end
+		notifyPeriod(player, "daily")
+		notifyPeriod(player, "weekly")
+		State.checkAchievements(player)
+	end
+
+	-- Called from updateLeaderboards every second and from the Died handler.
+	State.noteSurvival = function(player, seconds)
+		State.trackBestStat(player, "survive", seconds)
+	end
+
+	-- Called from killZombie for every kill credited to a player.
+	State.trackKill = function(player, zombie)
+		if not player or not player.Parent or not zombie then
+			return
+		end
+		local keys = { "kills" }
+		if CONFIG.specialKillVariants[zombie.variant] then
+			table.insert(keys, "specials")
+		end
+		if zombie.isBoss then
+			table.insert(keys, "bosses")
+		end
+		if zombie.variant == "crow" then
+			table.insert(keys, "crows")
+		elseif zombie.variant == "dog" then
+			table.insert(keys, "dogs")
+		end
+		if zombie.lastHitKind == "melee" then
+			table.insert(keys, "melee")
+		elseif zombie.lastHitKind == "throw" then
+			table.insert(keys, "throws")
+		end
+		bumpStats(player, keys, 1)
+	end
+
+	State.checkAchievements = function(player)
+		if not player or not player.Parent then
+			return
+		end
+		ensurePeriods(player)
+		local unlocked = State.achievements[player]
+		local newly = nil
+		for _, def in ipairs(ACHIEVEMENTS) do
+			if not unlocked[def.id] and achievementProgressFor(player, def.stat) >= def.goal then
+				unlocked[def.id] = true
+				if not newly then
+					newly = {}
+				end
+				table.insert(newly, def)
+			end
+		end
+		if not newly then
+			return
+		end
+		local stats = getStats(player)
+		local totalCoins, totalXP = 0, 0
+		for _, def in ipairs(newly) do
+			totalCoins += def.coins
+			totalXP += def.xp
+		end
+		if stats and stats:FindFirstChild("Coins") and totalCoins > 0 then
+			stats.Coins.Value += totalCoins
+		end
+		if totalXP > 0 and State.addXP then
+			State.addXP(player, totalXP)
+		end
+		local names = {}
+		local firstTitle = nil
+		for _, def in ipairs(newly) do
+			table.insert(names, def.name)
+			if def.title and not firstTitle then
+				firstTitle = def.title
+			end
+		end
+		notify(player, "ACHIEVEMENT UNLOCKED: " .. table.concat(names, ", ")
+			.. "  +" .. totalCoins .. " COINS  +" .. totalXP .. " XP"
+			.. (firstTitle and ("  -  TITLE: " .. firstTitle) or ""))
+		SFX.atPlayer(player, "levelUp", 0.6)
+		if savePlayer then
+			task.spawn(function()
+				savePlayer(player)
+			end)
+		end
+		State.refreshChallengeUi(player)
+	end
+
+	State.claimChallenge = function(player, period, index)
+		ensurePeriods(player)
+		local isDaily = period == "daily"
+		local defs = isDaily and dailyFor(dayIndex()) or weeklyFor(weekIndex())
+		local def = defs[tonumber(index) or 0]
+		if not def then
+			return false
+		end
+		local stats = isDaily and State.dailyStats[player] or State.weeklyStats[player]
+		local claimed = isDaily and State.dailyClaimed[player] or State.weeklyClaimed[player]
+		if claimed[def.id] then
+			notify(player, "ALREADY CLAIMED: " .. def.title)
+			return false
+		end
+		local raw = stats[def.stat] or 0
+		if raw < def.goal then
+			notify(player, def.title .. " NOT DONE YET - " .. formatProgressText(def.stat, raw, def.goal, true))
+			return false
+		end
+		claimed[def.id] = true
+		local statTable = getStats(player)
+		if statTable and statTable:FindFirstChild("Coins") then
+			statTable.Coins.Value += def.coins
+		end
+		if State.addXP then
+			State.addXP(player, def.xp)
+		end
+		notify(player, (isDaily and "DAILY" or "WEEKLY") .. " CHALLENGE CLAIMED: " .. def.title
+			.. "  +" .. def.coins .. " COINS  +" .. def.xp .. " XP")
+		SFX.atPlayer(player, "levelUp", 0.6)
+		if savePlayer then
+			task.spawn(function()
+				savePlayer(player)
+			end)
+		end
+		State.refreshChallengeUi(player)
+		return true
+	end
+
+	State.claimAllChallenges = function(player)
+		ensurePeriods(player)
+		local totalCoins, totalXP, claimedCount = 0, 0, 0
+		for _, period in ipairs({ "daily", "weekly" }) do
+			local isDaily = period == "daily"
+			local defs = isDaily and dailyFor(dayIndex()) or weeklyFor(weekIndex())
+			local stats = isDaily and State.dailyStats[player] or State.weeklyStats[player]
+			local claimed = isDaily and State.dailyClaimed[player] or State.weeklyClaimed[player]
+			for _, def in ipairs(defs) do
+				if not claimed[def.id] and (stats[def.stat] or 0) >= def.goal then
+					claimed[def.id] = true
+					totalCoins += def.coins
+					totalXP += def.xp
+					claimedCount += 1
+				end
+			end
+		end
+		if claimedCount <= 0 then
+			notify(player, "NOTHING TO CLAIM YET - FINISH A DAILY OR WEEKLY CHALLENGE FIRST")
+			return
+		end
+		local statTable = getStats(player)
+		if statTable and statTable:FindFirstChild("Coins") then
+			statTable.Coins.Value += totalCoins
+		end
+		if State.addXP then
+			State.addXP(player, totalXP)
+		end
+		notify(player, "CLAIMED " .. claimedCount .. " CHALLENGE" .. (claimedCount > 1 and "S" or "")
+			.. ": +" .. totalCoins .. " COINS  +" .. totalXP .. " XP")
+		SFX.atPlayer(player, "levelUp", 0.65)
+		if savePlayer then
+			task.spawn(function()
+				savePlayer(player)
+			end)
+		end
+		State.refreshChallengeUi(player)
+	end
+
+	local function getEquippedTitleDef(player)
+		local titleId = State.selectedTitle[player]
+		if not titleId then
+			return nil
+		end
+		local def = ACHIEVEMENT_BY_ID[titleId]
+		if def and def.title and State.achievements[player] and State.achievements[player][titleId] then
+			return def
+		end
+		return nil
+	end
+
+	-- Re-draws the nameplate (BillboardGui "PlayerTitle") above the player's
+	-- character from State.selectedTitle[player]. Called on equip, on spawn and
+	-- after loading a save.
+	State.refreshPlayerTitle = function(player)
+		if not player then
+			return
+		end
+		local titleDef = getEquippedTitleDef(player)
+		local character = player.Character
+		local anchor = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
+		if not anchor then
+			return
+		end
+		local old = anchor:FindFirstChild("PlayerTitle")
+		if old then
+			old:Destroy()
+		end
+		if not titleDef then
+			return
+		end
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "PlayerTitle"
+		gui.Size = UDim2.fromOffset(260, 34)
+		gui.StudsOffset = Vector3.new(0, 2.35, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 70
+		gui.Adornee = anchor
+		gui.Parent = anchor
+
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = Color3.fromRGB(18, 15, 10)
+		frame.BackgroundTransparency = 0.25
+		frame.BorderSizePixel = 0
+		frame.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 9)
+		corner.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(240, 190, 70)
+		stroke.Thickness = 1.4
+		stroke.Transparency = 0.25
+		stroke.Parent = frame
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, -12, 1, -4)
+		label.Position = UDim2.fromOffset(6, 2)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(255, 224, 140)
+		label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		label.TextStrokeTransparency = 0.3
+		label.Text = titleDef.title
+		label.Parent = frame
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 20
+		limit.Parent = label
+	end
+
+	State.equipTitle = function(player, id)
+		if not player or not player.Parent then
+			return
+		end
+		ensurePeriods(player)
+		if id == nil or id == "none" or id == "" then
+			if not State.selectedTitle[player] then
+				notify(player, "NO TITLE IS EQUIPPED")
+				return
+			end
+			State.selectedTitle[player] = nil
+			State.refreshPlayerTitle(player)
+			notify(player, "TITLE REMOVED")
+			SFX.atPlayer(player, "coin", 0.4)
+			State.refreshChallengeUi(player)
+			if savePlayer then
+				task.spawn(function()
+					savePlayer(player)
+				end)
+			end
+			return
+		end
+		local def = ACHIEVEMENT_BY_ID[id]
+		if not def or not def.title then
+			return
+		end
+		if not (State.achievements[player] and State.achievements[player][id]) then
+			notify(player, "TITLE LOCKED - " .. def.name .. ": " .. def.desc)
+			return
+		end
+		if State.selectedTitle[player] == id then
+			notify(player, "ALREADY SHOWING " .. def.title)
+			return
+		end
+		State.selectedTitle[player] = id
+		State.refreshPlayerTitle(player)
+		notify(player, "TITLE EQUIPPED: " .. def.title)
+		SFX.atPlayer(player, "levelUp", 0.5)
+		State.refreshChallengeUi(player)
+		if savePlayer then
+			task.spawn(function()
+				savePlayer(player)
+			end)
+		end
+	end
+
+	-- Builds the Survivor Challenges panel inside a player's HUD gui and returns
+	-- a table of references used by State.refreshChallengeUi. Called from
+	-- makeHUD. Buttons are wired to the ChallengeAction remote in the client.
+	State.createChallengePanel = function(gui)
+		if not gui then
+			return nil
+		end
+		local panel = Instance.new("Frame")
+		panel.Name = "ChallengePanel"
+		panel.AnchorPoint = Vector2.new(0.5, 0.5)
+		panel.Position = UDim2.fromScale(0.5, 0.5)
+		panel.Size = UDim2.new(0.64, 0, 0.84, 0)
+		panel.BackgroundColor3 = Color3.fromRGB(13, 16, 23)
+		panel.BackgroundTransparency = 0.04
+		panel.BorderSizePixel = 0
+		panel.Visible = false
+		panel.Active = true
+		panel.ZIndex = 30
+		panel.Parent = gui
+
+		local panelCorner = Instance.new("UICorner")
+		panelCorner.CornerRadius = UDim.new(0, 14)
+		panelCorner.Parent = panel
+		local panelStroke = Instance.new("UIStroke")
+		panelStroke.Color = Color3.fromRGB(240, 190, 70)
+		panelStroke.Thickness = 2
+		panelStroke.Transparency = 0.15
+		panelStroke.Parent = panel
+
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.Position = UDim2.new(0.04, 0, 0.022, 0)
+		title.Size = UDim2.new(0.74, 0, 0.052, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextColor3 = Color3.fromRGB(255, 220, 130)
+		title.Text = "SURVIVOR CHALLENGES"
+		title.Parent = panel
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 30
+		titleLimit.Parent = title
+
+		local subtitle = Instance.new("TextLabel")
+		subtitle.Name = "Subtitle"
+		subtitle.Position = UDim2.new(0.04, 0, 0.076, 0)
+		subtitle.Size = UDim2.new(0.78, 0, 0.028, 0)
+		subtitle.BackgroundTransparency = 1
+		subtitle.Font = Enum.Font.GothamBold
+		subtitle.TextScaled = true
+		subtitle.TextXAlignment = Enum.TextXAlignment.Left
+		subtitle.TextColor3 = Color3.fromRGB(170, 180, 196)
+		subtitle.Text = "DAILY + WEEKLY CHALLENGES  -  PERMANENT ACHIEVEMENTS  -  TITLES"
+		subtitle.Parent = panel
+		local subLimit = Instance.new("UITextSizeConstraint")
+		subLimit.MaxTextSize = 13
+		subLimit.Parent = subtitle
+
+		local function makeButton(name, text, position, size, color, textColor, maxText)
+			local button = Instance.new("TextButton")
+			button.Name = name
+			button.Text = text
+			button.AutoButtonColor = true
+			button.Position = position
+			button.Size = size
+			button.BackgroundColor3 = color
+			button.BorderSizePixel = 0
+			button.Font = Enum.Font.GothamBlack
+			button.TextScaled = true
+			button.TextColor3 = textColor or Color3.fromRGB(214, 220, 230)
+			button.Active = true
+			button.ZIndex = 31
+			button.Parent = panel
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 8)
+			corner.Parent = button
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = maxText or 16
+			limit.Parent = button
+			return button
+		end
+
+		local closeButton = makeButton("ChallengeClose", "X", UDim2.new(0.965, 0, 0.02, 0),
+			UDim2.new(0, 44, 0.052, 0), Color3.fromRGB(74, 34, 38), Color3.fromRGB(255, 220, 214), 20)
+		closeButton.AnchorPoint = Vector2.new(1, 0)
+
+		local tabs = {
+			daily = makeButton("ChallengeTabDaily", "DAILY", UDim2.new(0.04, 0, 0.118, 0),
+				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
+			weekly = makeButton("ChallengeTabWeekly", "WEEKLY", UDim2.new(0.27, 0, 0.118, 0),
+				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
+			achievements = makeButton("ChallengeTabAchievements", "ACHIEVEMENTS", UDim2.new(0.50, 0, 0.118, 0),
+				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
+			titles = makeButton("ChallengeTabTitles", "TITLES", UDim2.new(0.73, 0, 0.118, 0),
+				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
+		}
+
+		local rows = {}
+		for index = 1, PAGE_SIZE do
+			local y = 0.182 + (index - 1) * 0.0625
+			local button = Instance.new("TextButton")
+			button.Name = "ChallengeRow" .. index
+			button.Text = ""
+			button.AutoButtonColor = false
+			button.Position = UDim2.new(0.04, 0, y, 0)
+			button.Size = UDim2.new(0.92, 0, 0.056, 0)
+			button.BackgroundColor3 = Color3.fromRGB(24, 29, 40)
+			button.BackgroundTransparency = 0.12
+			button.BorderSizePixel = 0
+			button.Active = true
+			button.Visible = false
+			button.ZIndex = 31
+			button.Parent = panel
+			local rowCorner = Instance.new("UICorner")
+			rowCorner.CornerRadius = UDim.new(0, 8)
+			rowCorner.Parent = button
+			local rowStroke = Instance.new("UIStroke")
+			rowStroke.Color = Color3.fromRGB(58, 68, 88)
+			rowStroke.Thickness = 1
+			rowStroke.Transparency = 0.45
+			rowStroke.Parent = button
+
+			local function rowLabel(name, pos, size, font, color, align, maxText)
+				local label = Instance.new("TextLabel")
+				label.Name = name
+				label.Position = pos
+				label.Size = size
+				label.BackgroundTransparency = 1
+				label.Font = font
+				label.TextScaled = true
+				label.TextXAlignment = align
+				label.TextColor3 = color
+				label.Text = ""
+				label.ZIndex = 32
+				label.Parent = button
+				local limit = Instance.new("UITextSizeConstraint")
+				limit.MaxTextSize = maxText
+				limit.Parent = label
+				return label
+			end
+
+			rows[index] = {
+				button = button,
+				title = rowLabel("Title", UDim2.new(0, 10, 0, 4), UDim2.new(0.52, 0, 0.44, 0),
+					Enum.Font.GothamBlack, Color3.fromRGB(232, 236, 244), Enum.TextXAlignment.Left, 17),
+				desc = rowLabel("Desc", UDim2.new(0, 10, 0.5, 2), UDim2.new(0.62, 0, 0.44, 0),
+					Enum.Font.GothamBold, Color3.fromRGB(176, 186, 200), Enum.TextXAlignment.Left, 14),
+				reward = rowLabel("Reward", UDim2.new(1, -10, 0, 4), UDim2.new(0.36, 0, 0.44, 0),
+					Enum.Font.GothamBold, Color3.fromRGB(255, 214, 120), Enum.TextXAlignment.Right, 14),
+				state = rowLabel("State", UDim2.new(1, -10, 0.5, 2), UDim2.new(0.36, 0, 0.44, 0),
+					Enum.Font.GothamBlack, Color3.fromRGB(150, 160, 176), Enum.TextXAlignment.Right, 14),
+			}
+			rows[index].reward.AnchorPoint = Vector2.new(1, 0)
+			rows[index].state.AnchorPoint = Vector2.new(1, 0)
+		end
+
+		local claimAll = makeButton("ChallengeClaimAll", "CLAIM ALL COMPLETED", UDim2.new(0.04, 0, 0.868, 0),
+			UDim2.new(0.3, 0, 0.05, 0), Color3.fromRGB(38, 78, 52), Color3.fromRGB(176, 240, 196), 15)
+		local prevButton = makeButton("ChallengePrev", "< PREV", UDim2.new(0.385, 0, 0.868, 0),
+			UDim2.new(0.115, 0, 0.05, 0), Color3.fromRGB(38, 46, 62), nil, 14)
+		local nextButton = makeButton("ChallengeNext", "NEXT >", UDim2.new(0.765, 0, 0.868, 0),
+			UDim2.new(0.115, 0, 0.05, 0), Color3.fromRGB(38, 46, 62), nil, 14)
+
+		local pageLabel = Instance.new("TextLabel")
+		pageLabel.Name = "PageLabel"
+		pageLabel.Position = UDim2.new(0.505, 0, 0.868, 0)
+		pageLabel.Size = UDim2.new(0.255, 0, 0.05, 0)
+		pageLabel.BackgroundTransparency = 1
+		pageLabel.Font = Enum.Font.GothamBlack
+		pageLabel.TextScaled = true
+		pageLabel.TextColor3 = Color3.fromRGB(255, 224, 150)
+		pageLabel.Text = ""
+		pageLabel.ZIndex = 31
+		pageLabel.Parent = panel
+		local pageLimit = Instance.new("UITextSizeConstraint")
+		pageLimit.MaxTextSize = 15
+		pageLimit.Parent = pageLabel
+
+		local hint = Instance.new("TextLabel")
+		hint.Name = "Hint"
+		hint.Position = UDim2.new(0.04, 0, 0.932, 0)
+		hint.Size = UDim2.new(0.92, 0, 0.042, 0)
+		hint.BackgroundTransparency = 1
+		hint.Font = Enum.Font.GothamBold
+		hint.TextScaled = true
+		hint.TextColor3 = Color3.fromRGB(150, 160, 176)
+		hint.Text = ""
+		hint.ZIndex = 31
+		hint.Parent = panel
+		local hintLimit = Instance.new("UITextSizeConstraint")
+		hintLimit.MaxTextSize = 12
+		hintLimit.Parent = hint
+
+		return {
+			panel = panel,
+			tabs = tabs,
+			rows = rows,
+			claimAll = claimAll,
+			prev = prevButton,
+			next = nextButton,
+			pageLabel = pageLabel,
+			hint = hint,
+		}
+	end
+
+	local function pageCount(tab)
+		if tab == "achievements" then
+			return math.max(1, math.ceil(#ACHIEVEMENTS / PAGE_SIZE))
+		elseif tab == "titles" then
+			return math.max(1, math.ceil(#TITLE_ROWS / PAGE_SIZE))
+		end
+		return 1
+	end
+
+	State.refreshChallengeUi = function(player)
+		local hud = State.hud[player]
+		local ui = hud and hud.challenge
+		if not ui or not ui.panel or not ui.panel.Visible then
+			return
+		end
+		ensurePeriods(player)
+		local tab = State.challengeTab[player] or "daily"
+		if tab ~= "daily" and tab ~= "weekly" and tab ~= "achievements" and tab ~= "titles" then
+			tab = "daily"
+			State.challengeTab[player] = tab
+		end
+		for name, button in pairs(ui.tabs) do
+			local active = name == tab
+			button.BackgroundColor3 = active and Color3.fromRGB(240, 190, 70) or Color3.fromRGB(34, 40, 54)
+			button.TextColor3 = active and Color3.fromRGB(30, 24, 10) or Color3.fromRGB(214, 220, 230)
+		end
+		local totalPages = pageCount(tab)
+		local page = math.clamp(math.floor(tonumber(State.challengePage[player]) or 1), 1, totalPages)
+		State.challengePage[player] = page
+		local paged = tab == "achievements" or tab == "titles"
+		ui.claimAll.Visible = tab == "daily" or tab == "weekly"
+		ui.claimAll.Active = ui.claimAll.Visible
+		ui.prev.Visible = paged
+		ui.next.Visible = paged
+		ui.prev.Active = paged
+		ui.next.Active = paged
+
+		for index = 1, PAGE_SIZE do
+			local row = ui.rows[index]
+			row.button.Visible = false
+			if tab == "daily" or tab == "weekly" then
+				local isDaily = tab == "daily"
+				local defs = isDaily and dailyFor(dayIndex()) or weeklyFor(weekIndex())
+				local def = defs[index]
+				if def then
+					local stats = isDaily and State.dailyStats[player] or State.weeklyStats[player]
+					local claimed = isDaily and State.dailyClaimed[player] or State.weeklyClaimed[player]
+					local raw = stats[def.stat] or 0
+					local done = raw >= def.goal
+					local isClaimed = claimed[def.id] == true
+					row.button.Visible = true
+					row.button.BackgroundColor3 = (done and not isClaimed) and Color3.fromRGB(28, 48, 34)
+						or Color3.fromRGB(24, 29, 40)
+					row.title.Text = def.title
+					row.title.TextColor3 = isClaimed and Color3.fromRGB(146, 154, 168)
+						or (done and Color3.fromRGB(255, 226, 140) or Color3.fromRGB(232, 236, 244))
+					row.desc.Text = def.desc .. "  -  " .. formatProgressText(def.stat, raw, def.goal, true)
+					row.reward.Text = "+" .. def.coins .. " coins  +" .. def.xp .. " XP"
+					row.reward.TextColor3 = Color3.fromRGB(255, 214, 120)
+					row.state.Text = isClaimed and "CLAIMED" or (done and "CLICK TO CLAIM" or "IN PROGRESS")
+					row.state.TextColor3 = isClaimed and Color3.fromRGB(140, 148, 160)
+						or (done and Color3.fromRGB(120, 235, 150) or Color3.fromRGB(150, 160, 176))
+				end
+			elseif tab == "achievements" then
+				local def = ACHIEVEMENTS[(page - 1) * PAGE_SIZE + index]
+				if def then
+					local unlocked = State.achievements[player][def.id] == true
+					local raw = achievementProgressFor(player, def.stat)
+					row.button.Visible = true
+					row.button.BackgroundColor3 = unlocked and Color3.fromRGB(34, 38, 26) or Color3.fromRGB(24, 29, 40)
+					row.title.Text = (unlocked and "★ " or "") .. def.name
+					row.title.TextColor3 = unlocked and Color3.fromRGB(255, 224, 140) or Color3.fromRGB(228, 232, 240)
+					row.desc.Text = def.desc
+						.. (def.title and ("  -  TITLE: " .. def.title) or "")
+						.. "  -  " .. formatProgressText(def.stat, raw, def.goal, true)
+					row.reward.Text = "+" .. def.coins .. " coins  +" .. def.xp .. " XP"
+					row.reward.TextColor3 = unlocked and Color3.fromRGB(150, 200, 160) or Color3.fromRGB(255, 214, 120)
+					row.state.Text = unlocked and "UNLOCKED" or "LOCKED"
+					row.state.TextColor3 = unlocked and Color3.fromRGB(120, 235, 150) or Color3.fromRGB(140, 148, 160)
+				end
+			else
+				local entry = TITLE_ROWS[(page - 1) * PAGE_SIZE + index]
+				if entry then
+					local unlocked = entry.achievement == nil or State.achievements[player][entry.achievement] == true
+					local equipped = (State.selectedTitle[player] or "none") == entry.id
+					row.button.Visible = true
+					row.button.BackgroundColor3 = equipped and Color3.fromRGB(52, 42, 20) or Color3.fromRGB(24, 29, 40)
+					row.title.Text = entry.name
+					row.title.TextColor3 = equipped and Color3.fromRGB(255, 226, 140)
+						or (unlocked and Color3.fromRGB(232, 236, 244) or Color3.fromRGB(112, 120, 134))
+					row.desc.Text = unlocked and entry.desc or ("LOCKED  -  " .. entry.desc)
+					row.reward.Text = entry.rewardText or ""
+					row.reward.TextColor3 = Color3.fromRGB(220, 188, 110)
+					row.state.Text = equipped and "EQUIPPED" or (unlocked and "CLICK TO EQUIP" or "LOCKED")
+					row.state.TextColor3 = equipped and Color3.fromRGB(255, 214, 110)
+						or (unlocked and Color3.fromRGB(120, 235, 150) or Color3.fromRGB(140, 148, 160))
+				end
+			end
+		end
+
+		if tab == "daily" then
+			ui.pageLabel.Text = "RESETS IN " .. formatCountdown(dailyResetIn())
+			ui.pageLabel.TextColor3 = Color3.fromRGB(255, 224, 150)
+			ui.hint.Text = "CLICK A COMPLETED CHALLENGE TO CLAIM IT. DAILY CHALLENGES RESET AT 00:00 UTC."
+		elseif tab == "weekly" then
+			ui.pageLabel.Text = "RESETS IN " .. formatCountdown(weeklyResetIn())
+			ui.pageLabel.TextColor3 = Color3.fromRGB(255, 224, 150)
+			ui.hint.Text = "CLICK A COMPLETED CHALLENGE TO CLAIM IT. WEEKLY CHALLENGES RESET MONDAY 00:00 UTC."
+		elseif tab == "achievements" then
+			ui.pageLabel.Text = string.format("PAGE %d / %d", page, totalPages)
+			ui.pageLabel.TextColor3 = Color3.fromRGB(200, 210, 226)
+			ui.hint.Text = "ACHIEVEMENTS UNLOCK PERMANENTLY AND PAY OUT AUTOMATICALLY. MOST ALSO GRANT A TITLE."
+		else
+			ui.pageLabel.Text = string.format("PAGE %d / %d", page, totalPages)
+			ui.pageLabel.TextColor3 = Color3.fromRGB(200, 210, 226)
+			ui.hint.Text = "CLICK AN UNLOCKED TITLE TO SHOW IT ABOVE YOUR CHARACTER. TITLES COME FROM ACHIEVEMENTS."
+		end
+	end
+
+	State.openChallengeBoard = function(player)
+		local hud = State.hud[player]
+		local ui = hud and hud.challenge
+		if not ui or not ui.panel then
+			return
+		end
+		ensurePeriods(player)
+		if not State.challengeTab[player] then
+			State.challengeTab[player] = "daily"
+		end
+		if not State.challengePage[player] then
+			State.challengePage[player] = 1
+		end
+		ui.panel.Visible = true
+		State.refreshChallengeUi(player)
+	end
+
+	State.closeChallengeBoard = function(player)
+		local hud = State.hud[player]
+		local ui = hud and hud.challenge
+		if ui and ui.panel then
+			ui.panel.Visible = false
+		end
+	end
+
+	State.challengeRowClicked = function(player, index)
+		if not player or not player.Parent then
+			return
+		end
+		local tab = State.challengeTab[player] or "daily"
+		if tab == "daily" or tab == "weekly" then
+			State.claimChallenge(player, tab, index)
+		elseif tab == "titles" then
+			local page = math.clamp(math.floor(tonumber(State.challengePage[player]) or 1), 1, pageCount("titles"))
+			local entry = TITLE_ROWS[(page - 1) * PAGE_SIZE + (tonumber(index) or 0)]
+			if entry then
+				State.equipTitle(player, entry.id)
+			end
+		end
+	end
+
+	-- Client -> server: tab switch, claim row, claim all, page, close, title equip.
+	-- (Titles are equipped through the same "claimRow" action while the TITLES
+	-- tab is open; "equipTitle" is also accepted directly.)
+	task.spawn(function(challengeEvent)
+		challengeEvent.Name = "ChallengeAction"
+		challengeEvent.Parent = ReplicatedStorage
+		challengeEvent.OnServerEvent:Connect(function(player, action, arg)
+			if type(action) ~= "string" then
+				return
+			end
+			ensurePeriods(player)
+			if action == "tab" then
+				if arg == "daily" or arg == "weekly" or arg == "achievements" or arg == "titles" then
+					State.challengeTab[player] = arg
+					State.challengePage[player] = 1
+					State.refreshChallengeUi(player)
+				end
+			elseif action == "claimRow" then
+				State.challengeRowClicked(player, arg)
+			elseif action == "claimAll" then
+				State.claimAllChallenges(player)
+			elseif action == "page" then
+				local tab = State.challengeTab[player] or "daily"
+				local total = pageCount(tab)
+				local page = math.floor(tonumber(State.challengePage[player]) or 1)
+				page += (tonumber(arg) == -1) and -1 or 1
+				State.challengePage[player] = math.clamp(page, 1, total)
+				State.refreshChallengeUi(player)
+			elseif action == "equipTitle" then
+				State.equipTitle(player, arg)
+			elseif action == "close" then
+				State.closeChallengeBoard(player)
+			end
+		end)
+	end, Instance.new("RemoteEvent"))
+
+	-- Light loop: keeps periods rolling over (midnight / Monday UTC), unlocks
+	-- state-derived achievements (level, notes, cures, bosses, survival) and
+	-- keeps an open panel's progress + reset countdown fresh.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, player in ipairs(Players:GetPlayers()) do
+				if player.Parent then
+					ensurePeriods(player)
+					State.checkAchievements(player)
+					local hud = State.hud[player]
+					if hud and hud.challenge and hud.challenge.panel.Visible then
+						State.refreshChallengeUi(player)
 					end
 				end
 			end
@@ -19573,6 +20630,9 @@ task.spawn(function()
 			end
 			State.addXP(player, FINALE.rewardXP)
 			State.cures[player] = (State.cures[player] or 0) + 1
+			if State.trackStat then
+				State.trackStat(player, "cures", 1)
+			end
 			State.ownedSkins[player] = State.ownedSkins[player] or {}
 			local firstCure = not State.ownedSkins[player].cure
 			State.ownedSkins[player].cure = true
@@ -20040,11 +21100,15 @@ lockerPad.title.Text = "GUN LOCKER"
 lockerPad.price.Text = "CLICK TO SWAP"
 lockerPad.blurb.Text = "Swap your carried guns"
 
-task.spawn(function(bountyPad)
-	bountyPad.title.Text = "DAILY BOUNTIES"
-	bountyPad.price.Text = "CLICK TO CLAIM"
-	bountyPad.blurb.Text = "3 daily bounties - resets daily"
-end, makePad(Vector3.new(-20, 0.3, -76), Color3.fromRGB(240, 190, 70), State.claimBounties))
+task.spawn(function(challengePad)
+	challengePad.title.Text = "CHALLENGE BOARD"
+	challengePad.price.Text = "CLICK TO OPEN"
+	challengePad.blurb.Text = "Daily + weekly + achievements + titles"
+end, makePad(Vector3.new(-20, 0.3, -76), Color3.fromRGB(240, 190, 70), function(player)
+	if State.openChallengeBoard then
+		State.openChallengeBoard(player)
+	end
+end))
 
 State.wireSign = makePad(Vector3.new(-48, 0.3, -88), Color3.fromRGB(190, 190, 200), buyWire)
 refreshWireSign()
@@ -20199,11 +21263,19 @@ Players.PlayerRemoving:Connect(function(player)
 	State.dailyStreak[player] = nil
 	State.lifeKills[player] = nil
 	State.streakTier[player] = nil
-	State.bountyDay[player] = nil
-	State.bountyKillCount[player] = nil
-	State.bountySpecialCount[player] = nil
-	State.bountyBestRun[player] = nil
-	State.bountyClaimMask[player] = nil
+	State.dailyDay[player] = nil
+	State.dailyStats[player] = nil
+	State.dailyClaimed[player] = nil
+	State.dailyNotified[player] = nil
+	State.weeklyWeek[player] = nil
+	State.weeklyStats[player] = nil
+	State.weeklyClaimed[player] = nil
+	State.weeklyNotified[player] = nil
+	State.lifetimeStats[player] = nil
+	State.achievements[player] = nil
+	State.selectedTitle[player] = nil
+	State.challengeTab[player] = nil
+	State.challengePage[player] = nil
 	State.permSpeed[player] = nil
 	State.permHealth[player] = nil
 	State.permSlots[player] = nil

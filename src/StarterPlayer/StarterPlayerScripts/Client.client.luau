@@ -30,6 +30,13 @@ local function toggleModPanel()
 	end
 end
 
+-- Survivor Challenges panel reference (opened from the fort's CHALLENGE BOARD
+-- pad). While it is open, clicks and taps go to the panel, not to the gun.
+local challengePanelRef = nil
+local function challengePanelOpen()
+	return challengePanelRef ~= nil and challengePanelRef.Visible
+end
+
 -- Build mode state (toggled with B or the mobile BUILD button).
 local buildMode = false
 local rotSteps = 0
@@ -172,6 +179,9 @@ local function tryFire()
 	if player:GetAttribute("Downed") == true then
 		return
 	end
+	if challengePanelOpen() then
+		return
+	end
 	if not holding or not toolEquipped() then
 		return
 	end
@@ -309,6 +319,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
+		if challengePanelOpen() then
+			return
+		end
 		if buildMode then
 			attemptPlace()
 			return
@@ -384,6 +397,44 @@ for index = 1, 8 do
 	bagButton.Activated:Connect(function()
 		modEvent:FireServer("attach", index)
 	end)
+end
+
+-- SURVIVOR CHALLENGES panel (built by the server inside the HUD): tab buttons,
+-- claim / equip rows, claim-all, pager and close all just tell the server what
+-- was clicked over the ChallengeAction remote; the server redraws the panel.
+do
+	local challengeEvent = ReplicatedStorage:WaitForChild("ChallengeAction")
+	local panel = hud:WaitForChild("ChallengePanel")
+	challengePanelRef = panel
+	panel:WaitForChild("ChallengeTabDaily").Activated:Connect(function()
+		challengeEvent:FireServer("tab", "daily")
+	end)
+	panel:WaitForChild("ChallengeTabWeekly").Activated:Connect(function()
+		challengeEvent:FireServer("tab", "weekly")
+	end)
+	panel:WaitForChild("ChallengeTabAchievements").Activated:Connect(function()
+		challengeEvent:FireServer("tab", "achievements")
+	end)
+	panel:WaitForChild("ChallengeTabTitles").Activated:Connect(function()
+		challengeEvent:FireServer("tab", "titles")
+	end)
+	panel:WaitForChild("ChallengeClose").Activated:Connect(function()
+		challengeEvent:FireServer("close")
+	end)
+	panel:WaitForChild("ChallengeClaimAll").Activated:Connect(function()
+		challengeEvent:FireServer("claimAll")
+	end)
+	panel:WaitForChild("ChallengePrev").Activated:Connect(function()
+		challengeEvent:FireServer("page", -1)
+	end)
+	panel:WaitForChild("ChallengeNext").Activated:Connect(function()
+		challengeEvent:FireServer("page", 1)
+	end)
+	for index = 1, 10 do
+		panel:WaitForChild("ChallengeRow" .. index).Activated:Connect(function()
+			challengeEvent:FireServer("claimRow", index)
+		end)
+	end
 end
 
 -- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
