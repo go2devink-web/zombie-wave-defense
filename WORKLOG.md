@@ -3278,3 +3278,24 @@ edge). Rebalanced all four rocket launchers down and steepened the falloff:
 - README: launcher rows in "The 21 guns" (damage + radius), explosive
   falloff bullet, tip 33 reworded to save rockets for crowds, WEAPONS tuning
   bullet with the new numbers and falloff formula; WORKLOG this entry.
+
+### 2026-12-19 - v54 follow-up: Doomsday Launcher blast 170 -> 200
+
+Owner request: make the Doomsday Launcher a tiny bit better for its rarity
+(200 damage instead of 170).
+
+- `WEAPONS.doomsday.blastDamage` 170 -> **200** (blast radius stays 16 studs,
+  cooldown 2.1s), so centre hit 200 / edge hit 70 (with the v54 falloff
+  1 - 0.65 * distance / radius). It is now clearly the top launcher again:
+  Rocket Pod 70, Grenade Launcher 85, RPG 110, Doomsday 200. Single-target
+  boss DPS 95/s. Regular zombies die anywhere inside; Brutes die to a centre
+  hit; Armored Juggernauts (540 HP, 45% armor) take 5 centre rockets (was 6
+  at 170 and 3 before the rebalance). A 10-zombie cluster at 75% radius takes
+  ~1,350 total (old 320-damage Doomsday did ~2,480).
+- Tests: `test_explosives.luau` updated (Doomsday 200, Juggernaut 5 rockets,
+  cluster total under 60% of the old one) - passes; `check_explosives.py`
+  verifies blastDamage 200 / radius 16 in the doomsday block and no old
+  values left. Server compiles clean; place rebuilt (~848 KB).
+- README: Doomsday row in "The 21 guns" (200 blast), explosive falloff bullet
+  (200 centre / 70 edge, 5 Juggernaut rockets vs 9-15 for the others), tuning
+  bullet (Doomsday Launcher 200 / 16); WORKLOG this entry.
