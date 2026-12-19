@@ -3647,3 +3647,131 @@ readability at small phone sizes, panel button clicks while the first-person
 mouse is locked, trap placement distance/height (3.7 studs ahead), pickup
 positions inside buildings (some sit 1.5-3 studs from walls), and roadkill feel
 (12 speed gate, crunch frequency, kill pop-up).
+
+
+### 2026-12-19 - v57: Weapon tiers + restocking gun racks (no more flamethrower in the first 5 minutes)
+
+Owner asked to make guns a bit harder to find ("in the first 5 minutes you
+could prob find a flamethrower") and for guns to be able to spawn over time.
+Read as: strong guns gated behind surviving in the current run, gun racks
+finite with a timed respawn (countdown on the billboard), and supply-drop gun
+rolls limited to the opener's unlocked tiers.
+
+**1. Weapon tiers (server block "WEAPON TIERS + GUN RACK RESTOCK (v57)" right
+before BOOT, inside one `task.spawn(function() ... end)` so no new top-level
+locals)**
+- `TIER_TIMES = { 0, 180, 360, 600, 900 }` (0:00 / 3:00 / 6:00 / 10:00 / 15:00)
+  and `TIER_NAMES = { "SCAVENGER", "SURVIVOR", "HUNTER", "VETERAN", "LEGEND" }`.
+- `WEAPON_TIER` maps all **27** weapons (21 guns + 3 melee + 3 throwables):
+  - **T1 Scavenger (0:00, free):** pistol, smg, magnum, shotgun, axe, bat,
+    spikedbat, shuriken, dagger (9).
+  - **T2 Survivor (3:00):** rifle (Battle Rifle), viper, autoshotgun, molotov (4).
+  - **T3 Hunter (6:00):** sniper, carbine, crossbow, lmg (4).
+  - **T4 Veteran (10:00):** flamethrower, minigun, frostcannon, grenadelauncher,
+    tesla (5).
+  - **T5 Legend (15:00):** railgun, rpg, plasma, rocketpod, doomsday (5).
+- Unlock source is the **current run's survival timer** (`State.survivalStart`,
+  the same clock as `TIME SURVIVED`), so dying or sitting in the lobby returns
+  you to tier 1; leaving mid-run and rejoining resumes the timer and tier.
+- Helpers: `State.weaponTierOf(id)`, `State.currentWeaponTier(player)` (returns
+  tier + seconds), `State.weaponTierCheck(player, weaponId)` (allowed, or reason
+  "TIER 4 - SURVIVE 10:00 IN ONE RUN (YOU: 2:14)") and
+  `State.gunTierLabel(weaponId)` ("FREE - CLICK TO TAKE" for tier 1,
+  "TIER n - SURVIVE m:ss IN ONE RUN" for tiers 2-5).
+- Result: in the **first 5 minutes** (0:00-4:59) only tiers 1-2 can be taken;
+  the earliest a Flamethrower can be taken is **10:00 survived** (and only if a
+  flamethrower rack is stocked); Railgun / RPG / Plasma / Rocket Pod / Doomsday
+  need 15:00. Each new tier is announced once per run:
+  `TIER 4 VETERAN UNLOCKED (10:00 SURVIVED) - NEW GUNS IN RACKS & DROPS` + a
+  jingle (`SFX.atPlayer(player, "levelUp", 0.55)`), tracked in
+  `State.weaponTierNotified[player]` (reset when the tier drops; a resumed run
+  at 10:05 announces tier 4 straight away; cleanup in PlayerRemoving).
+
+**2. Finite gun racks with timed restock ("guns spawn")**
+- `makeGunRack` now keeps a record per rack in `State.gunRacks`: weapon id /
+  name, billboard `sub`, display model from `buildGunDisplay`, `baseText`,
+  `baseColor`, `ready`, `readyAt`, `lastWait` / `lastLock` throttle tables.
+- Billboard base text comes from `State.gunTierLabel` (tier 1 racks unchanged
+  "FREE - CLICK TO TAKE"; tier 2+ racks show their requirement).
+- Clicking a rack now:
+  1. If `not rack.ready`: shows `<NAME> RESTOCKING - m:ss LEFT` (throttled 1.2s
+     per player) and returns.
+  2. Runs `State.weaponTierCheck`; if locked, shows
+     `<NAME> LOCKED - TIER n - SURVIVE m:ss IN ONE RUN (YOU: m:ss)` (throttled
+     0.8s per player) and leaves the rack alone.
+  3. Calls `acquireWeapon(player, weaponId, true)` (`noDrop = true`).
+  4. Only if that returns **true** (gun added, weaker slot replaced, or a
+     throwable bundle refilled) does the rack empty: `ready = false`,
+     `readyAt = now + CONFIG.gunRackRespawn` (**150s = 2:30**), display hidden
+     via `rack.display.Parent = nil`, label becomes grey
+     `TAKEN - RESTOCKS IN 2:30`, small coin SFX.
+- A 0.25s restock loop counts the label down (`TAKEN - RESTOCKS IN 2:29` ...)
+  and at `readyAt` re-parents the display to workspace, restores `baseText` /
+  `baseColor` and marks the rack ready again. Racks are independent.
+- `acquireWeapon(player, weaponId, noDrop)` now returns a boolean: `false` for
+  invalid id, "ALREADY CARRY ..." (non-throwable) and "SLOTS FULL - LEFT ...
+  (WEAKER ...)"; `true` for ADDED, DROPPED ... ADDED, and throwable REFILLED.
+  The refused-weaker branch only spawns a loose pickup when `noDrop` is false
+  (supply drop / dropped gun pickups keep old behavior); rack clicks leave the
+  weaker gun on the rack with no duplicated pickup.
+- 32 gun racks are built in the world, all mapped to valid tiers.
+
+**3. Supply drops respect tiers**
+- `openSupplyDrop` (55% gun branch) now computes `tier = State.currentWeaponTier(player)`
+  and builds a `pool` from `SUPPLY_GUNS` where `State.weaponTierOf(id) <= tier`
+  (fallback smg/magnum/shotgun), then rolls `pool[math.random(#pool)]`.
+- Pool sizes by tier: **7 / 14 / 21 / 28 / 33** of the 33 entries. Tier 1 pool =
+  smg x2, magnum x2, shotgun x3 (so the first drop at 1:30 and any drop before
+  3:00 can give only those); tier 2 adds rifle x3, viper x2, autoshotgun x2;
+  tier 3 adds sniper x2, carbine x2, crossbow, lmg x2; tier 4 adds
+  flamethrower x2, minigun x2, grenadelauncher, frostcannon, tesla; tier 5
+  adds railgun, rpg, plasma, rocketpod, doomsday. Flamethrower chance is 0
+  through tier 3, 2/28 at tier 4, 2/33 at tier 5; Doomsday only appears at
+  tier 5 (1/33).
+- Player-dropped guns (G / slot replacement), teammate hand-offs and jeep cargo
+  stay un-gated so co-op sharing still works.
+
+**Balance summary**
+- 0:00-2:59: only tier 1 (SMG, Magnum, Shotgun, melee T1, Shuriken, Throwing
+  Knives) from racks/drops + pistol start.
+- 3:00-5:59: tier 2 joins (Battle Rifle, Viper SMG, Auto Shotgun, Molotov).
+- 6:00-9:59: tier 3 joins (Sniper, Assault Carbine, Crossbow, LMG).
+- 10:00-14:59: tier 4 joins (Flamethrower, Minigun, Frost Cannon, Grenade
+  Launcher, Tesla Rifle).
+- 15:00+: tier 5 joins (Railgun, RPG, Plasma Rifle, Rocket Pod, Doomsday Launcher).
+- Every successful rack take costs that rack 2:30 of stock; early racks have no
+  permanent supply - the player who grabs an SMG leaves it empty for others
+  until it restocks.
+
+**Tests / verification**
+- `luau-compile` clean for server + client; `luau-analyze` only the usual
+  standard Roblox globals; zero new top-level `local` lines in the server diff
+  (tier helpers/loops live inside one `task.spawn` block; `makeGunRack` /
+  `acquireWeapon` / `openSupplyDrop` edits are inside existing functions).
+- `test_weapon_tiers.luau`: **325 checks pass** (27 weapons mapped; tier counts
+  9/4/4/5/5; boundary times 179.9/180, 359.9/360, 599.9/600, 899.9/900;
+  flamethrower and every T3+ gun locked for all 0..300s; death reset; lock
+  reason + billboard label strings; SUPPLY_GUNS 33 entries and pool sizes
+  7/14/21/28/33; flamethrower 0/0/0/2/2 in pools; 60,000-roll Monte Carlo at
+  tiers 1 and 4 never exceeding the unlocked tier; rack restock state machine
+  at 100s -> 250s -> second take 410s, independent racks, refused takes leaving
+  racks ready, countdown text format; acquire outcome -> rack consume mapping;
+  unlock notification once per tier per run, lobby reset, resumed 10:05 run
+  announcing tier 4 once).
+- `check_weapon_tiers.py`: all source checks pass (CONFIG `gunRackRespawn = 150`,
+  State `gunRacks` / `weaponTierNotified` + cleanup, acquireWeapon returns and
+  `noDrop`, makeGunRack tokens, openSupplyDrop filter, no old unfiltered
+  `SUPPLY_GUNS[math.random(#SUPPLY_GUNS)]`, tier block values and loops, all 32
+  world rack weapon ids mapped, supply pool counts). All older sims (v48-v56 +
+  weather/explosives) and source checks still pass.
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (**~962 KB**).
+- README: v57 status / intro / controls bullet, new **Weapon tiers & gun racks
+  (v57)** section (tier table, rules, supply pools, co-op sharing), supply
+  drops bullet, rewritten **Gun racks** list with tier tags + restock, melee note,
+  tips 3/26/31/32/35 updated + new tip 52, tuning bullet, supply-drop tuning
+  note, roadmap, known limits.
+
+**Not playtested in Studio** - human check list: rack billboard text fits and is
+readable at distance, `TIER 4 - SURVIVE 10:00 IN ONE RUN` lock message on a real
+click, restock countdown + display reappearing after 2:30, tier unlock message
+timing at 3:00, and supply drop rolls before/after 3:00.

@@ -221,6 +221,10 @@ local CONFIG = {
 	modRespawn = 70,
 	modActionCooldown = 0.12,
 
+	-- Weapon tiers + gun racks (v57): tier 2-5 guns unlock by surviving in the
+	-- current run; a taken gun rack restocks after gunRackRespawn seconds.
+	gunRackRespawn = 150,
+
 	-- Crafting, traps and roadkill (v56). Materials (scrap metal, copper,
 	-- silver) come from world pickups and zombie drops; the crafting bench
 	-- (C) turns them plus wood / fuel cans into placeable traps.
@@ -1357,6 +1361,9 @@ local State = {
 	roadkillCount = {},
 	activeTraps = {},
 	mapData = nil,
+	-- Weapon tiers + rack restock state (v57).
+	gunRacks = {},
+	weaponTierNotified = {},
 	barricades = {},
 	barricadeGrid = {},
 	barricadeCount = {},
@@ -7271,10 +7278,15 @@ end
 -- Picking a weapon up never changes the weapon in your hands: new pickups go
 -- into your loadout slots and you keep holding whatever you had. Switch with
 -- Q / SWAP (cycle), 1-9 (pick a slot) or drop the held weapon with G / DROP.
-acquireWeapon = function(player, weaponId)
+-- `noDrop` (v57): when true, a weapon refused because your slots are full and
+-- it is weaker than what you carry is simply left where it was (gun racks)
+-- instead of spawning a loose pickup on the ground. Returns true when the gun
+-- actually moved into your loadout / refilled your bundle, false otherwise -
+-- gun racks use that to know whether to empty and restock.
+acquireWeapon = function(player, weaponId, noDrop)
 	local weapon = WEAPON_BY_ID[weaponId]
 	if not weapon then
-		return
+		return false
 	end
 
 	State.loadout[player] = State.loadout[player] or { "pistol" }
@@ -7288,7 +7300,7 @@ acquireWeapon = function(player, weaponId)
 			State.throwAmmo[player][weaponId] = weapon.ammo or 1
 			notify(player, "REFILLED " .. weapon.name .. "  x" .. (weapon.ammo or 1))
 			SFX.atPlayer(player, "coin", 0.45)
-			return
+			return true
 		end
 		local slot = 1
 		for index, id in ipairs(loadout) do
@@ -7298,7 +7310,7 @@ acquireWeapon = function(player, weaponId)
 			end
 		end
 		notify(player, "ALREADY CARRY " .. weapon.name .. " (SLOT " .. slot .. ") - PRESS Q OR " .. slot .. " TO SWITCH")
-		return
+		return false
 	end
 
 	if #loadout >= (State.maxSlots[player] or 2) then
@@ -7313,9 +7325,11 @@ acquireWeapon = function(player, weaponId)
 		end
 
 		if weaponRank(weaponId) <= worstRank then
-			dropWeaponPickup(weaponId, player)
+			if not noDrop then
+				dropWeaponPickup(weaponId, player)
+			end
 			notify(player, "SLOTS FULL - LEFT " .. weapon.name .. " (WEAKER THAN YOUR LOADOUT - PRESS G TO DROP ONE FIRST)")
-			return
+			return false
 		end
 
 		-- Replace the lowest-rank carried weapon with the new one, but keep the
@@ -7349,7 +7363,7 @@ acquireWeapon = function(player, weaponId)
 		equipWeapon(player, held)
 		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name .. " - ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. ammoNote .. " (Q OR " .. newSlot .. " TO SWITCH)")
 		SFX.atPlayer(player, "coin", 0.55)
-		return
+		return true
 	end
 
 	table.insert(loadout, weaponId)
@@ -7372,6 +7386,7 @@ acquireWeapon = function(player, weaponId)
 	end
 	notify(player, "ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. ammoNote .. " (Q OR " .. newSlot .. " TO SWITCH)")
 	SFX.atPlayer(player, "coin", 0.55)
+	return true
 end
 
 ----------------------------------------------------------------
@@ -7581,7 +7596,22 @@ do
 			announce(player.Name .. " OPENED A SUPPLY DROP: " .. amount .. " COINS")
 			notify(player, "SUPPLY DROP: +" .. amount .. " COINS")
 		else
-			local weaponId = SUPPLY_GUNS[math.random(#SUPPLY_GUNS)]
+			-- Supply-drop guns only roll from the tiers this player has unlocked
+			-- by surviving in the current run (see the WEAPON TIERS block).
+			local tier = 1
+			if State.currentWeaponTier then
+				tier = State.currentWeaponTier(player)
+			end
+			local pool = {}
+			for _, id in ipairs(SUPPLY_GUNS) do
+				if (State.weaponTierOf and State.weaponTierOf(id) or 1) <= tier then
+					table.insert(pool, id)
+				end
+			end
+			if #pool == 0 then
+				pool = { "smg", "magnum", "shotgun" }
+			end
+			local weaponId = pool[math.random(#pool)]
 			local weapon = WEAPON_BY_ID[weaponId]
 			acquireWeapon(player, weaponId)
 			floatingText(textPosition, weapon.name, Color3.fromRGB(255, 220, 110))
@@ -8979,12 +9009,12 @@ local function makeGunRack(weaponId, position)
 		CanCollide = true,
 	}, workspace)
 
-	buildGunDisplay(
+	local displayModel = (buildGunDisplay(
 		weapon,
 		nil,
 		CFrame.new(position + Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, math.rad(90), 0),
 		workspace
-	)
+	))
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(190, 56)
@@ -9014,23 +9044,78 @@ local function makeGunRack(weaponId, position)
 	sub.Font = Enum.Font.GothamBold
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.fromRGB(255, 215, 120)
-	if weapon.kind == "throw" then
-		sub.Text = "FREE - CLICK TO TAKE - x" .. (weapon.ammo or 1) .. " THROWS"
-	elseif weapon.kind == "melee" then
-		sub.Text = "FREE - CLICK TO TAKE - MELEE"
-	else
-		sub.Text = "FREE - CLICK TO TAKE"
-	end
+	-- Tier 1 racks say "FREE - CLICK TO TAKE"; tier 2-5 racks show their
+	-- survival requirement (e.g. "TIER 4 - SURVIVE 10:00 IN ONE RUN").
+	local baseText = (State.gunTierLabel and State.gunTierLabel(weaponId)) or "FREE - CLICK TO TAKE"
+	sub.Text = baseText
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
 	subLimit.MaxTextSize = 13
 	subLimit.Parent = sub
 
+	-- v57: racks are finite per restock window. Taking the gun empties the
+	-- rack (display hidden, countdown text) until the restock loop puts it
+	-- back after CONFIG.gunRackRespawn seconds.
+	local rack = {
+		weaponId = weaponId,
+		weaponName = weapon.name,
+		sub = sub,
+		display = displayModel,
+		baseText = baseText,
+		baseColor = Color3.fromRGB(255, 215, 120),
+		position = position,
+		ready = true,
+		readyAt = 0,
+		lastWait = {},
+		lastLock = {},
+	}
+	table.insert(State.gunRacks, rack)
+
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 12
 	click.Parent = stand
 	click.MouseClick:Connect(function(player)
-		acquireWeapon(player, weaponId)
+		if not player or not player.Parent then
+			return
+		end
+		local now = os.clock()
+		if not rack.ready then
+			if now - (rack.lastWait[player] or 0) > 1.2 then
+				rack.lastWait[player] = now
+				notify(
+					player,
+					rack.weaponName .. " RESTOCKING - "
+						.. formatDuration(math.max(0, math.ceil(rack.readyAt - now))) .. " LEFT"
+				)
+			end
+			return
+		end
+		if State.weaponTierCheck then
+			local allowed, reason = State.weaponTierCheck(player, weaponId)
+			if not allowed then
+				if now - (rack.lastLock[player] or 0) > 0.8 then
+					rack.lastLock[player] = now
+					notify(player, rack.weaponName .. " LOCKED - " .. (reason or "SURVIVE LONGER IN ONE RUN"))
+				end
+				return
+			end
+		end
+		-- noDrop = true: a gun you cannot fit (weaker than your loadout while
+		-- slots are full) stays on the rack instead of spawning a pickup.
+		local took = acquireWeapon(player, weaponId, true)
+		if not took then
+			return
+		end
+		rack.ready = false
+		rack.readyAt = now + CONFIG.gunRackRespawn
+		if rack.display then
+			rack.display.Parent = nil
+		end
+		rack.lastWait = {}
+		rack.lastLock = {}
+		rack.sub.Text = "TAKEN - RESTOCKS IN " .. formatDuration(math.ceil(CONFIG.gunRackRespawn))
+		rack.sub.TextColor3 = Color3.fromRGB(196, 204, 216)
+		SFX.coin(position + Vector3.new(0, 2.2, 0), 0.35)
 	end)
 end
 
@@ -22807,6 +22892,135 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- WEAPON TIERS + GUN RACK RESTOCK (v57)
+----------------------------------------------------------------
+-- Guns are no longer "grab a flamethrower in the first five minutes" freebies:
+--   * Every gun, melee and throwable has a tier 1-5. Tier 1 is free from the
+--     start; tiers 2-5 unlock by SURVIVING in the current run: T2 at 3:00,
+--     T3 at 6:00, T4 at 10:00, T5 at 15:00 (State.survivalStart, reset on
+--     death). Clicking a locked rack explains what is needed.
+--   * Gun racks show their requirement on the billboard and are no longer
+--     infinite: taking a gun empties the rack (display hidden) and it
+--     restocks after CONFIG.gunRackRespawn (150s = 2:30) with a live
+--     "TAKEN - RESTOCKS IN m:ss" countdown in the restock loop.
+--   * Supply drop gun rolls only pick from tiers the opener has unlocked, so
+--     supply drops spawn tier-appropriate guns over time.
+--   * New tiers announce themselves once per run with a message + jingle.
+task.spawn(function()
+	local TIER_TIMES = { 0, 180, 360, 600, 900 }
+	local TIER_NAMES = { "SCAVENGER", "SURVIVOR", "HUNTER", "VETERAN", "LEGEND" }
+	local WEAPON_TIER = {
+		-- Tier 1 - Scavenger (free from the start)
+		pistol = 1, smg = 1, magnum = 1, shotgun = 1,
+		axe = 1, bat = 1, spikedbat = 1, shuriken = 1, dagger = 1,
+		-- Tier 2 - Survivor (survive 3:00)
+		rifle = 2, viper = 2, autoshotgun = 2, molotov = 2,
+		-- Tier 3 - Hunter (survive 6:00)
+		sniper = 3, carbine = 3, crossbow = 3, lmg = 3,
+		-- Tier 4 - Veteran (survive 10:00)
+		flamethrower = 4, minigun = 4, frostcannon = 4, grenadelauncher = 4, tesla = 4,
+		-- Tier 5 - Legend (survive 15:00)
+		railgun = 5, rpg = 5, plasma = 5, rocketpod = 5, doomsday = 5,
+	}
+	State.WEAPON_TIERS = WEAPON_TIER
+	State.WEAPON_TIER_TIMES = TIER_TIMES
+	State.WEAPON_TIER_NAMES = TIER_NAMES
+	State.WEAPON_TIER_COUNT = #TIER_TIMES
+
+	State.weaponTierOf = function(weaponId)
+		return WEAPON_TIER[weaponId] or 1
+	end
+
+	State.currentWeaponTier = function(player)
+		local startedAt = State.survivalStart[player]
+		local seconds = startedAt and math.max(0, os.clock() - startedAt) or 0
+		local tier = 1
+		for index = 2, #TIER_TIMES do
+			if seconds >= TIER_TIMES[index] then
+				tier = index
+			end
+		end
+		return tier, seconds
+	end
+
+	State.weaponTierCheck = function(player, weaponId)
+		local tier = WEAPON_TIER[weaponId] or 1
+		if tier <= 1 then
+			return true, nil
+		end
+		local current, seconds = State.currentWeaponTier(player)
+		if current >= tier then
+			return true, nil
+		end
+		return false, "TIER " .. tier .. " - SURVIVE " .. formatDuration(TIER_TIMES[tier])
+			.. " IN ONE RUN (YOU: " .. formatDuration(math.floor(seconds)) .. ")"
+	end
+
+	-- Base billboard text for a rack: tier 1 racks stay "FREE - CLICK TO TAKE".
+	State.gunTierLabel = function(weaponId)
+		local tier = WEAPON_TIER[weaponId] or 1
+		if tier <= 1 then
+			return "FREE - CLICK TO TAKE"
+		end
+		return "TIER " .. tier .. " - SURVIVE " .. formatDuration(TIER_TIMES[tier]) .. " IN ONE RUN"
+	end
+
+	-- Restock loop: countdown the billboard text four times a second while a
+	-- rack is empty, then put the display gun back and mark it ready.
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			local now = os.clock()
+			for _, rack in ipairs(State.gunRacks) do
+				if not rack.ready then
+					local left = rack.readyAt - now
+					if left <= 0 then
+						rack.ready = true
+						rack.readyAt = 0
+						if rack.display then
+							rack.display.Parent = workspace
+						end
+						rack.sub.Text = rack.baseText
+						rack.sub.TextColor3 = rack.baseColor
+					else
+						local shown = "TAKEN - RESTOCKS IN " .. formatDuration(math.ceil(left))
+						if rack.sub.Text ~= shown then
+							rack.sub.Text = shown
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	-- Tier unlock announcements for each player's current run.
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for _, player in ipairs(Players:GetPlayers()) do
+				if player.Parent then
+					local tier = State.currentWeaponTier(player)
+					local previous = State.weaponTierNotified[player] or 0
+					if tier > previous then
+						State.weaponTierNotified[player] = tier
+						if tier >= 2 then
+							notify(
+								player,
+								"TIER " .. tier .. " " .. TIER_NAMES[tier] .. " UNLOCKED ("
+									.. formatDuration(TIER_TIMES[tier]) .. " SURVIVED) - NEW GUNS IN RACKS & DROPS"
+							)
+							SFX.atPlayer(player, "levelUp", 0.55)
+						end
+					elseif tier < previous then
+						State.weaponTierNotified[player] = tier
+					end
+				end
+			end
+		end
+	end)
+end)
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -23091,6 +23305,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.craftOpen[player] = nil
 	State.craftCount[player] = nil
 	State.roadkillCount[player] = nil
+	State.weaponTierNotified[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
