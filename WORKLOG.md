@@ -2417,3 +2417,86 @@ session ("zombie town"); and raise the UNKNOWN spawn chance to 10%.
 - Playtest the note in Studio: start a night, wait for UNKNOWN to be out
   (temporarily raise `spawnCheck` if needed), read the park-path note, turn
   around. Check that it appears once per server only.
+
+## 2026-12-19 - Dynamic weather: fog, rain, thunderstorms with lightning, ash fall + special effects (v46)
+
+Requested: dynamic weather like rain plus more kinds and some special effects.
+
+- **Five weather states, server-owned and shared by all players:**
+  `State.WEATHER_DEFS` (placed right after `MECH_FOG_BY_PHASE`): `clear`,
+  `overcast`, `rain`, `thunderstorm`, `ashfall`. Each non-clear entry has fog
+  start/end/color for day, night and Blood Moon, brightness/ambient/outdoor
+  multipliers, Atmosphere Density/Haze/Glare/Color/Decay, Clouds color/density,
+  ColorCorrection tint/saturation and a contrast add. `State.WEATHER_ORDER`
+  and `State.WEATHER_WEIGHTS` (overcast 0.30, rain 0.36, thunderstorm 0.18,
+  ashfall 0.16) drive the cycle.
+- **Lighting integration:** `tweenLighting` and `currentSkySettings` now layer
+  the active weather on top of the day/night/Blood Moon tables and Mech fog
+  (fog: weather values, or the thicker of weather vs Mech when both are on;
+  brightness/ambient scaled; Atmosphere/Clouds/ColorCorrection values use the
+  weather tables, keeping Blood Moon's red tint). Mech fog toggles and
+  day/night changes re-apply through `applyCurrentSky`, so weather survives
+  phase changes. Weather does not touch zombies, damage, loot, drops or
+  UNKNOWN.
+- **Cycle:** new `State.setWeather(kind, duration, silent)` updates
+  `State.weather`, `weatherEndsAt`, bumps `weatherSeq`, sets the workspace
+  `Weather` attribute, calls `applyCurrentSky(6)` and announces (FOG ROLLS IN
+  OVER TOWN / RAIN MOVES IN / A THUNDERSTORM ROLLS IN - WATCH THE SKIES / ASH
+  DRIFTS DOWN OVER TOWN / THE WEATHER CLEARS). `State.pickNextWeather`: 55%
+  return to clear after a spell, else weighted pick of a different non-clear
+  kind. A `task.spawn` loop right after `startDayNight()` starts with a silent
+  38s clear spell, then clear 55-125s, thunderstorm 50-105s, others 65-140s.
+- **Special effects (server):** `State.strikeLightning` during thunderstorms
+  (timer loop every 1s, strike every 5.5-14s): picks a random alive town
+  player, finds an open outdoor spot 30-76 studs away (`isOutdoorClear`, not
+  fort, inside map), builds a 5-segment jagged Neon bolt (196,220,255) 65
+  studs tall with a blue-white PointLight (brightness 9, range 70, fades in
+  0.35s), a fading ground glow pad and transparency fades, destroys it after
+  0.6s, then bumps `LightningSeq` on `workspace` so every client flashes and
+  rumbles together. Purely visual - no damage.
+- **Client effects (`Client.client.luau` weather section):**
+  - **Pooled local parts** (client-only, created once, parented to workspace
+    only while active): 80 rain streaks (Neon pale-blue, 0.05 x 2.6-3.2,
+    fall 62-86 + wind up to ~20 studs/s, tilted along velocity, recycled in a
+    box around the camera), 10 big translucent mist wisps for overcast fog
+    (12x0.6x12, transparency 0.9, drifting 1.2-2.8 studs/s + bob), 52 grey ash
+    flakes + 12 glowing embers for ash fall (slow fall, sway, tumbling,
+    embers pulse transparency).
+  - **Sounds (verified public-domain Roblox audio via the economy API):**
+    `rbxassetid://132152136` "Rain Loop" (looped, volume target 0.30 rain /
+    0.40 storm, x0.4 when sheltered) and `rbxassetid://167060276`
+    "ThunderCloseDist" (volume 0.32-0.48, x0.55 when sheltered, playback speed
+    0.72-1.02, 0.25-1.25s after the flash). Ambient wind still plays under.
+  - **Lightning:** `LightningSeq` attribute change -> white-blue full-screen
+    Frame pulse (0.42 opacity, 0.28s fade, 45% chance of a second smaller
+    pulse) + delayed thunder; subtler (x0.45) when sheltered. Flash overlay
+    is non-interactive (Active=false).
+  - **Rooftop shelter check:** every 0.2s a 36-stud upward raycast from the
+    camera (excluding the character) plus `insideHiddenCave`; under a roof or
+    in the cave rain/ash streaks are hidden and rain/thunder are quieter.
+    Under the gas canopy counts as sheltered (CanopyRoof is solid/queryable).
+  - **Attribute sync:** client follows `workspace` "Weather" (defaults
+    "clear") and "LightningSeq" via GetAttributeChangedSignal.
+- **Tests / checks:**
+  - `luau-compile` clean for server and client; `luau-analyze` shows only the
+    standard Roblox globals (no stray globals).
+  - Weather-cycle simulation in `tools/luau/luau.exe`: 200k transitions gave
+    clear 33.6%, overcast 20.5%, rain 23.5%, thunderstorm 10.2%, ash fall 12.1%
+    (wet 33.8% of the time), zero back-to-back repeats of the same non-clear
+    weather; durations match the loop code.
+  - Static audit: all four non-clear weather tables have every required field;
+    server sets `Weather` / `LightningSeq`; client listens to both and uses the
+    verified audio ids; no placeholder ids remain.
+  - Place rebuilt: `ZombieWaveDefense.rbxlx` (~630 KB).
+  - NOT playtested in Roblox Studio (cannot run it here). Worth checking:
+    weather announcements and 6s transitions, rain visibility and sound at
+    day/night, going indoors (streaks stop, sound muffles), thunderstorm
+    flashes + bolts + thunder timing, ash fall in the forest, Blood Moon +
+    weather tint, Mech fog + weather.
+- README updated: intro line, new "## Dynamic weather" section, tuning
+  bullet, roadmap, known limits, project layout; WORKLOG this entry.
+
+**Next**
+
+- Playtest v46 in Studio; tune `State.WEATHER_WEIGHTS`, spell durations, fog
+  values, rain streak count/sizes and audio volumes if needed.

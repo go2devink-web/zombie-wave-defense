@@ -1073,6 +1073,10 @@ local State = {
 	colorCorrection = nil,
 	clouds = nil,
 	bloodMoon = false,
+	weather = "clear",
+	weatherEndsAt = 0,
+	weatherSeq = 0,
+	lightningSeq = 0,
 	supplyDrop = nil,
 	nextSupplyAt = nil,
 	mech = nil,
@@ -12990,40 +12994,129 @@ local MECH_FOG_BY_PHASE = {
 	blood = { FogStart = 8, FogEnd = 110, FogColor = Color3.fromRGB(54, 14, 16) },
 }
 
+----------------------------------------------------------------
+-- DYNAMIC WEATHER (clear / overcast fog / rain / thunderstorm / ash fall)
+----------------------------------------------------------------
+-- Weather is layered on top of the day/night/Blood Moon/Mech lighting tables.
+-- The server owns the state and lighting; clients read the workspace
+-- "Weather" attribute for the local effects (rain streaks, mist, ash, embers,
+-- flash + thunder) and "LightningSeq" for lightning strikes.
+State.WEATHER_DEFS = {
+	clear = { label = "CLEAR" },
+	overcast = {
+		label = "OVERCAST FOG",
+		fogDay = { 40, 330, Color3.fromRGB(126, 130, 136) },
+		fogNight = { 18, 96, Color3.fromRGB(10, 12, 18) },
+		fogBlood = { 18, 100, Color3.fromRGB(40, 9, 11) },
+		brightnessMul = 0.82, ambientMul = 0.86, outdoorMul = 0.86,
+		density = 0.50, haze = 2.8, glare = 0.06,
+		atmoDay = Color3.fromRGB(136, 140, 146), atmoNight = Color3.fromRGB(44, 50, 64), atmoBlood = Color3.fromRGB(110, 36, 36),
+		decayDay = Color3.fromRGB(64, 66, 70), decayNight = Color3.fromRGB(22, 26, 36), decayBlood = Color3.fromRGB(56, 16, 18),
+		cloudDay = Color3.fromRGB(82, 86, 94), cloudNight = Color3.fromRGB(10, 12, 18), cloudBlood = Color3.fromRGB(58, 16, 18),
+		cloudDensity = 1.0,
+		tintDay = Color3.fromRGB(226, 228, 232), tintNight = Color3.fromRGB(238, 242, 250), tintBlood = Color3.fromRGB(255, 118, 108),
+		satDay = -0.30, satNight = -0.08, satBlood = 0.12, contrastAdd = 0.02,
+	},
+	rain = {
+		label = "RAIN",
+		fogDay = { 24, 240, Color3.fromRGB(96, 104, 116) },
+		fogNight = { 12, 82, Color3.fromRGB(9, 12, 18) },
+		fogBlood = { 12, 86, Color3.fromRGB(34, 9, 11) },
+		brightnessMul = 0.68, ambientMul = 0.74, outdoorMul = 0.72,
+		density = 0.56, haze = 3.3, glare = 0.08,
+		atmoDay = Color3.fromRGB(110, 118, 130), atmoNight = Color3.fromRGB(36, 44, 60), atmoBlood = Color3.fromRGB(100, 30, 32),
+		decayDay = Color3.fromRGB(52, 56, 62), decayNight = Color3.fromRGB(18, 22, 32), decayBlood = Color3.fromRGB(48, 14, 16),
+		cloudDay = Color3.fromRGB(56, 62, 74), cloudNight = Color3.fromRGB(8, 10, 16), cloudBlood = Color3.fromRGB(50, 14, 16),
+		cloudDensity = 1.0,
+		tintDay = Color3.fromRGB(208, 216, 228), tintNight = Color3.fromRGB(214, 224, 240), tintBlood = Color3.fromRGB(250, 110, 102),
+		satDay = -0.36, satNight = -0.14, satBlood = 0.06, contrastAdd = 0.04,
+	},
+	thunderstorm = {
+		label = "THUNDERSTORM",
+		fogDay = { 14, 170, Color3.fromRGB(74, 82, 96) },
+		fogNight = { 10, 62, Color3.fromRGB(7, 9, 15) },
+		fogBlood = { 10, 66, Color3.fromRGB(26, 6, 8) },
+		brightnessMul = 0.50, ambientMul = 0.60, outdoorMul = 0.55,
+		density = 0.62, haze = 3.8, glare = 0.10,
+		atmoDay = Color3.fromRGB(84, 92, 108), atmoNight = Color3.fromRGB(28, 34, 50), atmoBlood = Color3.fromRGB(88, 26, 28),
+		decayDay = Color3.fromRGB(40, 44, 52), decayNight = Color3.fromRGB(14, 18, 28), decayBlood = Color3.fromRGB(40, 12, 14),
+		cloudDay = Color3.fromRGB(38, 42, 54), cloudNight = Color3.fromRGB(6, 7, 12), cloudBlood = Color3.fromRGB(42, 12, 14),
+		cloudDensity = 1.0,
+		tintDay = Color3.fromRGB(190, 200, 216), tintNight = Color3.fromRGB(198, 210, 232), tintBlood = Color3.fromRGB(244, 100, 94),
+		satDay = -0.44, satNight = -0.20, satBlood = 0.02, contrastAdd = 0.06,
+	},
+	ashfall = {
+		label = "ASH FALL",
+		fogDay = { 16, 190, Color3.fromRGB(126, 110, 96) },
+		fogNight = { 10, 68, Color3.fromRGB(30, 22, 18) },
+		fogBlood = { 10, 72, Color3.fromRGB(52, 16, 12) },
+		brightnessMul = 0.60, ambientMul = 0.72, outdoorMul = 0.68,
+		density = 0.60, haze = 3.6, glare = 0.07,
+		atmoDay = Color3.fromRGB(142, 118, 98), atmoNight = Color3.fromRGB(62, 44, 36), atmoBlood = Color3.fromRGB(120, 40, 28),
+		decayDay = Color3.fromRGB(78, 62, 50), decayNight = Color3.fromRGB(30, 20, 16), decayBlood = Color3.fromRGB(60, 18, 12),
+		cloudDay = Color3.fromRGB(92, 78, 68), cloudNight = Color3.fromRGB(18, 14, 14), cloudBlood = Color3.fromRGB(62, 18, 14),
+		cloudDensity = 1.0,
+		tintDay = Color3.fromRGB(244, 228, 208), tintNight = Color3.fromRGB(232, 220, 208), tintBlood = Color3.fromRGB(255, 114, 96),
+		satDay = -0.28, satNight = -0.06, satBlood = 0.10, contrastAdd = 0.03,
+	},
+}
+State.WEATHER_ORDER = { "overcast", "rain", "thunderstorm", "ashfall" }
+State.WEATHER_WEIGHTS = { overcast = 0.30, rain = 0.36, thunderstorm = 0.18, ashfall = 0.16 }
+
 local function tweenLighting(settings, isNight, isBlood, mechFog, duration)
 	local info = TweenInfo.new(duration or 8, Enum.EasingStyle.Sine)
 	for property, value in pairs(settings) do
 		TweenService:Create(Lighting, info, { [property] = value }):Play()
 	end
+	local weather = State.WEATHER_DEFS[State.weather]
+	local weatherOn = weather ~= nil and weather.brightnessMul ~= nil
 	if State.atmosphere then
+		local density = mechFog and 0.58 or (isNight and 0.45 or 0.42)
+		local haze = mechFog and 3.4 or (isNight and 2.2 or 2.2)
+		local glare = isNight and 0.15 or 0.05
+		local color = isBlood and Color3.fromRGB(120, 32, 32) or (isNight and Color3.fromRGB(70, 80, 100) or Color3.fromRGB(126, 130, 130))
+		local decay = isBlood and Color3.fromRGB(60, 14, 16) or (isNight and Color3.fromRGB(30, 36, 52) or Color3.fromRGB(62, 66, 66))
+		if weatherOn then
+			density = math.max(density, weather.density or 0)
+			haze = math.max(haze, weather.haze or 0)
+			glare = weather.glare or glare
+			color = isBlood and weather.atmoBlood or (isNight and weather.atmoNight or weather.atmoDay)
+			decay = isBlood and weather.decayBlood or (isNight and weather.decayNight or weather.decayDay)
+		end
 		TweenService:Create(State.atmosphere, info, {
-			Density = mechFog and 0.58 or (isNight and 0.45 or 0.42),
-			Haze = mechFog and 3.4 or (isNight and 2.2 or 2.2),
-			Glare = isNight and 0.15 or 0.05,
-			Color = isBlood and Color3.fromRGB(120, 32, 32) or (isNight and Color3.fromRGB(70, 80, 100) or Color3.fromRGB(126, 130, 130)),
-			Decay = isBlood and Color3.fromRGB(60, 14, 16) or (isNight and Color3.fromRGB(30, 36, 52) or Color3.fromRGB(62, 66, 66)),
+			Density = density,
+			Haze = haze,
+			Glare = glare,
+			Color = color,
+			Decay = decay,
 		}):Play()
 	end
 	if State.clouds then
-		local cloudColor
-		if isBlood then
-			cloudColor = Color3.fromRGB(72, 20, 22)
-		elseif isNight then
-			cloudColor = Color3.fromRGB(12, 14, 20)
-		else
-			cloudColor = Color3.fromRGB(104, 108, 112)
+		local cloudColor = isBlood and Color3.fromRGB(72, 20, 22) or (isNight and Color3.fromRGB(12, 14, 20) or Color3.fromRGB(104, 108, 112))
+		local cloudDensity = 0.95
+		if weatherOn then
+			cloudColor = isBlood and weather.cloudBlood or (isNight and weather.cloudNight or weather.cloudDay)
+			cloudDensity = weather.cloudDensity or 0.95
 		end
 		TweenService:Create(State.clouds, info, {
 			Color = cloudColor,
 			Cover = 1,
-			Density = 0.95,
+			Density = cloudDensity,
 		}):Play()
 	end
 	if State.colorCorrection then
+		local tint = isBlood and Color3.fromRGB(255, 118, 108) or (isNight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(236, 236, 236))
+		local sat = isBlood and 0.18 or (isNight and 0 or -0.22)
+		local contrast = isBlood and 0.1 or (isNight and 0 or 0.04)
+		if weatherOn then
+			tint = isBlood and weather.tintBlood or (isNight and weather.tintNight or weather.tintDay)
+			sat = isBlood and weather.satBlood or (isNight and weather.satNight or weather.satDay)
+			contrast += weather.contrastAdd or 0
+		end
 		TweenService:Create(State.colorCorrection, info, {
-			TintColor = isBlood and Color3.fromRGB(255, 118, 108) or (isNight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(236, 236, 236)),
-			Saturation = isBlood and 0.18 or (isNight and 0 or -0.22),
-			Contrast = isBlood and 0.1 or (isNight and 0 or 0.04),
+			TintColor = tint,
+			Saturation = sat,
+			Contrast = contrast,
 		}):Play()
 	end
 end
@@ -13044,6 +13137,33 @@ local function currentSkySettings()
 		settings.FogStart = fog.FogStart
 		settings.FogEnd = fog.FogEnd
 		settings.FogColor = fog.FogColor
+	end
+	-- Weather sits on top of the base sky: thicker fog, dimmer light.
+	local weather = State.WEATHER_DEFS[State.weather]
+	if weather and weather.brightnessMul then
+		local fog = isBlood and weather.fogBlood or (isNight and weather.fogNight or weather.fogDay)
+		if fog then
+			local fogStart, fogEnd, fogColor = fog[1], fog[2], fog[3]
+			if State.mechFog then
+				-- the Mech fog is already heavy: keep whichever fog reaches further in
+				fogStart = math.min(settings.FogStart, fogStart)
+				fogEnd = math.min(settings.FogEnd, fogEnd)
+			end
+			settings.FogStart = fogStart
+			settings.FogEnd = fogEnd
+			settings.FogColor = fogColor
+		end
+		settings.Brightness = settings.Brightness * weather.brightnessMul
+		settings.Ambient = Color3.new(
+			settings.Ambient.R * weather.ambientMul,
+			settings.Ambient.G * weather.ambientMul,
+			settings.Ambient.B * weather.ambientMul
+		)
+		settings.OutdoorAmbient = Color3.new(
+			settings.OutdoorAmbient.R * weather.outdoorMul,
+			settings.OutdoorAmbient.G * weather.outdoorMul,
+			settings.OutdoorAmbient.B * weather.outdoorMul
+		)
 	end
 	return settings, isNight, isBlood
 end
@@ -13088,6 +13208,189 @@ local function startDayNight()
 		end
 	end)
 end
+
+----------------------------------------------------------------
+-- WEATHER CYCLE + LIGHTNING STRIKES
+----------------------------------------------------------------
+State.setWeather = function(kind, duration, silent)
+	local def = State.WEATHER_DEFS[kind]
+	if not def then
+		kind = "clear"
+		def = State.WEATHER_DEFS.clear
+	end
+	State.weather = kind
+	State.weatherSeq += 1
+	State.weatherEndsAt = os.clock() + (duration or 0)
+	workspace:SetAttribute("Weather", kind)
+	applyCurrentSky(6)
+	if not silent then
+		if kind == "clear" then
+			announce("THE WEATHER CLEARS")
+		elseif kind == "overcast" then
+			announce("FOG ROLLS IN OVER TOWN")
+		elseif kind == "rain" then
+			announce("RAIN MOVES IN")
+		elseif kind == "thunderstorm" then
+			announce("A THUNDERSTORM ROLLS IN - WATCH THE SKIES")
+		elseif kind == "ashfall" then
+			announce("ASH DRIFTS DOWN OVER TOWN")
+		end
+	end
+	return def
+end
+
+State.pickNextWeather = function(current)
+	if current ~= "clear" and math.random() < 0.55 then
+		return "clear"
+	end
+	local total = 0
+	for _, kind in ipairs(State.WEATHER_ORDER) do
+		if kind ~= current then
+			total += State.WEATHER_WEIGHTS[kind] or 0
+		end
+	end
+	local pick = math.random() * total
+	for _, kind in ipairs(State.WEATHER_ORDER) do
+		if kind ~= current then
+			pick -= State.WEATHER_WEIGHTS[kind] or 0
+			if pick <= 0 then
+				return kind
+			end
+		end
+	end
+	return "overcast"
+end
+
+-- Purely visual lightning bolt at a random open spot near a player, shared by
+-- everyone (no damage, no gameplay effect). Bumps LightningSeq so clients
+-- flash and rumble at the same moment.
+State.strikeLightning = function(now)
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local ch = player.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if hum and hum.Health > 0 and root and not playerInLobby(player) and root.Position.Y > -20 then
+			table.insert(list, player)
+		end
+	end
+	if #list == 0 then
+		return false
+	end
+	local target = list[math.random(#list)]
+	local root = target.Character:FindFirstChild("HumanoidRootPart")
+	local ppos = root.Position
+	local spot = nil
+	for _ = 1, 16 do
+		local angle = math.random() * math.pi * 2
+		local dist = 30 + math.random() * 46
+		local x = ppos.X + math.cos(angle) * dist
+		local z = ppos.Z + math.sin(angle) * dist
+		local cand = Vector3.new(x, 0, z)
+		if x > MAP.minX + 10 and x < MAP.maxX - 10 and z > MAP.minZ + 10 and z < MAP.maxZ - 10
+			and isOutdoorClear(cand) and not insideBase(cand) then
+			spot = cand
+			break
+		end
+	end
+	if spot then
+		local boltModel = Instance.new("Model")
+		boltModel.Name = "LightningBolt"
+		local y = 0
+		local offsetX, offsetZ = 0, 0
+		local segH = 13
+		for index = 1, 5 do
+			local seg = newPart({
+				Name = "BoltSegment",
+				Size = Vector3.new(0.55, segH + 1.2, 0.55),
+				CFrame = CFrame.new(spot.X + offsetX, y + segH * 0.5, spot.Z + offsetZ)
+					* CFrame.Angles((math.random() - 0.5) * 0.22, 0, (math.random() - 0.5) * 0.22),
+				Color = Color3.fromRGB(196, 220, 255),
+				Material = Enum.Material.Neon,
+				Transparency = 0.05,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, boltModel)
+			if index == 3 then
+				local light = Instance.new("PointLight")
+				light.Color = Color3.fromRGB(180, 208, 255)
+				light.Brightness = 9
+				light.Range = 70
+				light.Parent = seg
+				TweenService:Create(light, TweenInfo.new(0.35), { Brightness = 0 }):Play()
+			end
+			y += segH
+			offsetX += (math.random() - 0.5) * 2.6
+			offsetZ += (math.random() - 0.5) * 2.6
+		end
+		local flashPad = newPart({
+			Name = "BoltGroundGlow",
+			Size = Vector3.new(2.5, 0.12, 2.5),
+			CFrame = CFrame.new(spot.X, 0.15, spot.Z),
+			Shape = Enum.PartType.Ball,
+			Color = Color3.fromRGB(200, 224, 255),
+			Material = Enum.Material.Neon,
+			Transparency = 0.25,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, boltModel)
+		TweenService:Create(flashPad, TweenInfo.new(0.3), { Size = Vector3.new(15, 0.12, 15), Transparency = 1 }):Play()
+		for _, part in ipairs(boltModel:GetChildren()) do
+			if part:IsA("BasePart") then
+				TweenService:Create(part, TweenInfo.new(0.28), { Transparency = 1 }):Play()
+			end
+		end
+		boltModel.Parent = workspace
+		task.delay(0.6, function()
+			boltModel:Destroy()
+		end)
+	end
+	State.lightningSeq += 1
+	workspace:SetAttribute("LightningSeq", State.lightningSeq)
+	return true
+end
+
+task.spawn(function()
+	-- Short clear spell at server start, then the weather cycles all session.
+	State.setWeather("clear", 38, true)
+	while true do
+		local waitTime = math.max(1, (State.weatherEndsAt or 0) - os.clock())
+		task.wait(waitTime)
+		local nextKind = State.pickNextWeather(State.weather)
+		local duration
+		if nextKind == "clear" then
+			duration = 55 + math.random() * 70
+		elseif nextKind == "thunderstorm" then
+			duration = 50 + math.random() * 55
+		else
+			duration = 65 + math.random() * 75
+		end
+		State.setWeather(nextKind, duration)
+	end
+end)
+
+task.spawn(function()
+	-- Thunderstorm lightning timer (strikes only while a storm is active).
+	task.wait(14)
+	local nextStrikeAt = os.clock() + 6
+	while true do
+		task.wait(1.0)
+		local now = os.clock()
+		if State.weather == "thunderstorm" then
+			if now >= nextStrikeAt then
+				if State.strikeLightning(now) then
+					nextStrikeAt = now + 5.5 + math.random() * 8.5
+				else
+					nextStrikeAt = now + 2.5
+				end
+			end
+		else
+			nextStrikeAt = now + 2.5
+		end
+	end
+end)
 
 ----------------------------------------------------------------
 -- BUILDING, RESOURCES, DOORS, VEHICLE FUEL

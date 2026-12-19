@@ -836,3 +836,295 @@ RunService.RenderStepped:Connect(function(delta)
 	local targetWind = inCave and 0.11 or 0.22
 	windSound.Volume += (targetWind - windSound.Volume) * math.min(1, step * 2.2)
 end)
+
+----------------------------------------------------------------
+-- DYNAMIC WEATHER (client): rain streaks, drifting fog wisps, ash + embers,
+-- looping rain audio, and lightning flashes + thunder rumbles driven by the
+-- server's workspace attributes "Weather" and "LightningSeq".
+----------------------------------------------------------------
+local TweenService = game:GetService("TweenService")
+local weather = workspace:GetAttribute("Weather") or "clear"
+
+local function makeWeatherPart(name, size, color, material, transparency)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Transparency = transparency or 0
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CFrame = CFrame.new(0, -1000, 0)
+	return part
+end
+
+-- 1) Rain: 80 pooled glowing streaks recycled in a box around the camera.
+local rainModel = Instance.new("Model")
+rainModel.Name = "LocalRain"
+local rainDrops = {}
+for _ = 1, 80 do
+	local part = makeWeatherPart("RainStreak", Vector3.new(0.05, 2.6, 0.05), Color3.fromRGB(158, 186, 214), Enum.Material.Neon, 0.5)
+	part.Parent = rainModel
+	table.insert(rainDrops, { part = part, x = 0, y = -1000, z = 0, speed = 70, live = false })
+end
+
+-- 2) Overcast fog: 10 big soft translucent puffs drifting around the camera.
+local mistModel = Instance.new("Model")
+mistModel.Name = "LocalMist"
+local mistPuffs = {}
+for _ = 1, 10 do
+	local part = makeWeatherPart("MistWisp", Vector3.new(12, 0.6, 12), Color3.fromRGB(196, 202, 210), Enum.Material.SmoothPlastic, 0.9)
+	part.Parent = mistModel
+	table.insert(mistPuffs, { part = part, x = 0, y = 0, z = 0, drift = 1.6, bob = 0, live = false })
+end
+
+-- 3) Ash fall: 52 slow grey flakes + 12 glowing drifting embers.
+local ashModel = Instance.new("Model")
+ashModel.Name = "LocalAsh"
+local ashFlakes = {}
+for index = 1, 64 do
+	local isEmber = index > 52
+	local size = isEmber and (0.1 + math.random() * 0.06) or (0.16 + math.random() * 0.2)
+	local part = makeWeatherPart(
+		isEmber and "Ember" or "AshFlake",
+		Vector3.new(size, size, size),
+		isEmber and Color3.fromRGB(255, 124, 46)
+			or Color3.fromRGB(150 + math.random(-16, 12), 144 + math.random(-14, 10), 136 + math.random(-12, 10)),
+		isEmber and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+		isEmber and 0.05 or 0.15
+	)
+	part.Parent = ashModel
+	table.insert(ashFlakes, {
+		part = part,
+		ember = isEmber,
+		x = 0, y = -1000, z = 0,
+		ts = math.random() * 6.28,
+		drift = (math.random() - 0.5) * 1.6,
+		fall = isEmber and (2.4 + math.random() * 2.2) or (5 + math.random() * 4.5),
+		live = false,
+	})
+end
+
+-- Sounds (verified public-domain Roblox audio: "Rain Loop" + "ThunderCloseDist").
+local rainSound = Instance.new("Sound")
+rainSound.Name = "WeatherRainLoop"
+rainSound.SoundId = "rbxassetid://132152136"
+rainSound.Looped = true
+rainSound.Volume = 0
+rainSound.Parent = SoundService
+rainSound:Play()
+
+local thunderSound = Instance.new("Sound")
+thunderSound.Name = "WeatherThunder"
+thunderSound.SoundId = "rbxassetid://167060276"
+thunderSound.Looped = false
+thunderSound.Volume = 0.4
+thunderSound.Parent = SoundService
+
+-- Lightning flash overlay (screen-space white pulse; never blocks input).
+local flashGui = Instance.new("ScreenGui")
+flashGui.Name = "WeatherLightning"
+flashGui.ResetOnSpawn = false
+flashGui.IgnoreGuiInset = true
+flashGui.DisplayOrder = 30
+flashGui.Parent = playerGui
+local flashFrame = Instance.new("Frame")
+flashFrame.Name = "Flash"
+flashFrame.Size = UDim2.fromScale(1, 1)
+flashFrame.BackgroundColor3 = Color3.fromRGB(214, 228, 255)
+flashFrame.BackgroundTransparency = 1
+flashFrame.BorderSizePixel = 0
+flashFrame.Active = false
+flashFrame.Parent = flashGui
+
+-- Shelter detection: when there is a solid roof within 30 studs above the
+-- camera (or we are in the hidden cave) rain/ash streaks are hidden and the
+-- rain and thunder sound a little muffled.
+local weatherSheltered = false
+local weatherRayClock = 0
+local weatherRayParams = RaycastParams.new()
+weatherRayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function refreshWeatherSheltered(camera, dt)
+	weatherRayClock += dt
+	if weatherRayClock < 0.2 then
+		return
+	end
+	weatherRayClock = 0
+	local pos = camera.CFrame.Position
+	local ch = player.Character
+	weatherRayParams.FilterDescendantsInstances = ch and { ch } or {}
+	local hit = workspace:Raycast(pos, Vector3.new(0, 36, 0), weatherRayParams)
+	weatherSheltered = (hit ~= nil and hit.Distance < 30) or insideHiddenCave(pos)
+end
+
+local function lightningFlash(strength)
+	flashFrame.BackgroundTransparency = 1 - 0.42 * strength
+	TweenService:Create(flashFrame, TweenInfo.new(0.28, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+end
+
+local function triggerLightning()
+	local strength = weatherSheltered and 0.45 or 1
+	lightningFlash(strength)
+	if math.random() < 0.45 then
+		task.delay(0.11, function()
+			lightningFlash(strength * 0.7)
+		end)
+	end
+	-- Thunder arrives a little after the flash, quieter when sheltering indoors.
+	task.delay(0.25 + math.random() * 1.0, function()
+		thunderSound.PlaybackSpeed = 0.72 + math.random() * 0.3
+		thunderSound.Volume = (0.32 + math.random() * 0.16) * (weatherSheltered and 0.55 or 1)
+		thunderSound.TimePosition = 0
+		thunderSound:Play()
+	end)
+end
+
+workspace:GetAttributeChangedSignal("Weather"):Connect(function()
+	weather = workspace:GetAttribute("Weather") or "clear"
+end)
+workspace:GetAttributeChangedSignal("LightningSeq"):Connect(triggerLightning)
+
+local function respawnDrop(drop, camPos, wind)
+	drop.x = camPos.X + (math.random() - 0.5) * 64 - wind * 0.5
+	drop.z = camPos.Z + (math.random() - 0.5) * 64
+	drop.y = camPos.Y + 16 + math.random() * 20
+	drop.speed = 62 + math.random() * 24
+	drop.live = true
+end
+
+local function updateRain(dt, camPos, storm)
+	local wind = math.sin(os.clock() * 0.45) * 5 + (storm and 15 or 8)
+	local fallExtra = storm and 14 or 0
+	for _, drop in ipairs(rainDrops) do
+		if not drop.live then
+			respawnDrop(drop, camPos, wind)
+		end
+		local fall = drop.speed + fallExtra
+		drop.y -= fall * dt
+		drop.x += wind * dt
+		if drop.y < camPos.Y - 10 or math.abs(drop.x - camPos.X) > 42 or math.abs(drop.z - camPos.Z) > 40 then
+			respawnDrop(drop, camPos, wind)
+		end
+		local height = storm and 3.2 or 2.6
+		drop.part.Size = Vector3.new(0.05, height, 0.05)
+		drop.part.CFrame = CFrame.new(drop.x, drop.y, drop.z) * CFrame.Angles(0, 0, -math.atan2(wind, fall))
+	end
+end
+
+local function respawnPuff(puff, camPos)
+	local angle = math.random() * math.pi * 2
+	local r = 11 + math.random() * 30
+	puff.x = camPos.X + math.cos(angle) * r
+	puff.z = camPos.Z + math.sin(angle) * r
+	puff.y = 0.9 + math.random() * 1.8
+	puff.drift = (math.random() < 0.5 and -1 or 1) * (1.2 + math.random() * 1.6)
+	puff.bob = math.random() * 6.28
+	puff.live = true
+end
+
+local function updateMist(dt, camPos, now)
+	for _, puff in ipairs(mistPuffs) do
+		if not puff.live then
+			respawnPuff(puff, camPos)
+		end
+		puff.x += puff.drift * dt
+		if math.abs(puff.x - camPos.X) > 44 or math.abs(puff.z - camPos.Z) > 44 then
+			respawnPuff(puff, camPos)
+		end
+		puff.part.CFrame = CFrame.new(puff.x, puff.y + math.sin(now * 0.6 + puff.bob) * 0.25, puff.z)
+			* CFrame.Angles(0, now * 0.08 + puff.bob, 0)
+	end
+end
+
+local function respawnAsh(flake, camPos)
+	local angle = math.random() * math.pi * 2
+	local r = math.random() * 26
+	flake.x = camPos.X + math.cos(angle) * r
+	flake.z = camPos.Z + math.sin(angle) * r
+	flake.y = camPos.Y + (flake.ember and (2 + math.random() * 14) or (5 + math.random() * 18))
+	flake.ts = math.random() * 6.28
+	flake.live = true
+end
+
+local function updateAsh(dt, camPos, now)
+	for _, flake in ipairs(ashFlakes) do
+		if not flake.live then
+			respawnAsh(flake, camPos)
+		end
+		flake.y -= flake.fall * dt
+		flake.x += (flake.drift + math.sin(now * 1.3 + flake.ts) * 1.8) * dt
+		flake.z += math.cos(now * 1.1 + flake.ts) * 1.4 * dt
+		if flake.y < camPos.Y - 6 or math.abs(flake.x - camPos.X) > 34 or math.abs(flake.z - camPos.Z) > 34 then
+			respawnAsh(flake, camPos)
+		end
+		flake.part.CFrame = CFrame.new(flake.x, flake.y, flake.z)
+			* CFrame.Angles(now * (flake.ember and 1.1 or 1.9) + flake.ts, now * 0.8 + flake.ts, 0)
+		if flake.ember then
+			flake.part.Transparency = 0.05 + 0.25 * (0.5 + 0.5 * math.sin(now * 6 + flake.ts))
+		end
+	end
+end
+
+local rainActive = false
+local mistActive = false
+local ashActive = false
+
+RunService.RenderStepped:Connect(function(delta)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local now = os.clock()
+	refreshWeatherSheltered(camera, delta)
+	local camPos = camera.CFrame.Position
+	local isRain = weather == "rain" or weather == "thunderstorm"
+	local storm = weather == "thunderstorm"
+	local showRain = isRain and not weatherSheltered
+	-- Mist puffs stay outdoors too: under a roof you just get the gloomier sky.
+	local showMist = weather == "overcast" and not weatherSheltered
+	local showAsh = weather == "ashfall" and not weatherSheltered
+
+	if showRain ~= rainActive then
+		rainActive = showRain
+		rainModel.Parent = showRain and workspace or nil
+		for _, drop in ipairs(rainDrops) do
+			drop.live = false
+		end
+	end
+	if showMist ~= mistActive then
+		mistActive = showMist
+		mistModel.Parent = showMist and workspace or nil
+		for _, puff in ipairs(mistPuffs) do
+			puff.live = false
+		end
+	end
+	if showAsh ~= ashActive then
+		ashActive = showAsh
+		ashModel.Parent = showAsh and workspace or nil
+		for _, flake in ipairs(ashFlakes) do
+			flake.live = false
+		end
+	end
+	if showRain then
+		updateRain(delta, camPos, storm)
+	end
+	if showMist then
+		updateMist(delta, camPos, now)
+	end
+	if showAsh then
+		updateAsh(delta, camPos, now)
+	end
+
+	-- Smooth rain volume: louder in a storm, muffled under a roof / in the cave.
+	local rainTarget = 0
+	if isRain then
+		rainTarget = (storm and 0.40 or 0.30) * (weatherSheltered and 0.4 or 1)
+	end
+	rainSound.Volume += (rainTarget - rainSound.Volume) * math.min(1, delta * 2.2)
+	rainSound.PlaybackSpeed = storm and 1.06 or 1.0
+end)
