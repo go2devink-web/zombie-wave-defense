@@ -2500,3 +2500,127 @@ Requested: dynamic weather like rain plus more kinds and some special effects.
 
 - Playtest v46 in Studio; tune `State.WEATHER_WEIGHTS`, spell durations, fog
   values, rain streak count/sizes and audio volumes if needed.
+
+## 2026-12-19 - Melee + throwables: fire axe, baseball bat, spiked bat, shuriken, throwing knives, molotov (v47)
+
+Requested: shurikens, daggers and molotovs as throwables; axe, bat and spiked
+bat as melee (escape goal is planned next).
+
+- **Six new weapons in `WEAPONS` (now 27 entries), all using the existing Tool /
+  loadout / rack / jeep / save system:**
+  - Melee (`kind = "melee"`): `axe` FIRE AXE (60 dmg, 0.62s, 8 studs, 60 deg
+    arc, up to 3 targets, glowing hot edge), `bat` BASEBALL BAT (34 dmg, 0.42s,
+    7 studs, 55 deg, up to 2), `spikedbat` SPIKED BAT (48 dmg, 0.52s, 7.4
+    studs, 56 deg, up to 3). Each has a custom wood/metal model built from
+    `parts` (the handle is the shaft; axe head/blade/poll, bat barrel/knob,
+    spiked barrel with 10 spike blocks).
+  - Throwables (`kind = "throw"`): `shuriken` (x12 bundle, 28 dmg, 0.22s,
+    96 studs/s straight, pierces 2), `dagger` THROWING KNIVES (x5, 92 dmg,
+    0.5s, 116 studs/s straight), `molotov` (x4, 22 impact dmg, 0.85s, lobbed
+    at 46 studs/s with gravity 34, 7.5-stud pool, 16 dps for 5s).
+  - Models: shuriken = grip block + two crossed 1.0-stud blades (new optional
+    6th `parts` spec = extra {rx, ry, rz} rotation; `gunPartOffset` gained
+    `extra` and `cyly` kind, `addGunDetailParts` passes it through) + hub;
+    daggers = leather grip, blade, tip, guard, butt; molotov = green glass
+    bottle, neck, rag, glowing rag flame, red fuel label.
+  - `WEAPON_RANKS` 22-27 (shuriken, dagger, molotov, bat, spikedbat, axe);
+    `GUN_SOUNDS` entries reuse verified SFX ids at tweaked speed/volume
+    (melee whooshes from shotgun/slam, throw swishes from frost/flame).
+- **Fire logic (`shoot()` in Game.server.luau):** after the cooldown/damage
+  multiplier setup, `weapon.kind == "melee"` plays the swing sound and calls
+  `State.meleeAttack(player, weapon, headPos, dir, dmgMult)`; `kind ==
+  "throw"` calls `State.throwWeapon(...)`; both return before the hitscan /
+  rocket code. Because `shoot()` already runs `State.effectiveWeapon`, mods
+  apply naturally (long barrel/hollow point boost melee + thrown damage,
+  light trigger/muzzle brake speed swings/throws, AP adds pierce, incendiary
+  adds burn).
+- **Melee block (just before `-- BOOT`):**
+  - `State.meleeAttack`: collects live zombies within `range + 1.2` and
+    `|dz.y - head.y| < 7.5` (so bosses above ~12 studs pivot height cannot be
+    chopped, Mech stays out), inside `arcDeg` half-angle of the flat aim
+    direction (or the root look if aiming straight down/up), sorts by
+    distance, hits up to `maxTargets` with `weapon.damage * dmgMult`, applies
+    burn if any, and spawns a 3-bar pale Neon crescent in front of the player
+    that fades and shrinks over 0.16s (shared visual, removed after 0.2s).
+  - No ammo; holding fire keeps swinging at the weapon cooldown.
+- **Throwable block:**
+  - `State.throwAmmo[player][weaponId]` (initialised in `State` table,
+    setupPlayer, cleared on PlayerRemoving / death / drop / jeep store) with
+    helpers `State.getThrowAmmo` / `setThrowAmmo` / `clearThrowAmmo`.
+  - `State.throwWeapon`: spends one charge, plays the throw sound, builds the
+    projectile part (spinning neon shuriken, slim neon knife, or green glass
+    bottle with orange PointLight for molotov). Straight throws use
+    `dir * speed`; molotov computes a launch velocity to land on the aimed
+    spot: distance clamped 8-52, flight = flatDist / speed, vy = (dy + 0.5 g
+    flight^2) / flight. A `task.spawn` loop steps every 0.035s with raycasts
+    (character excluded): zombies take `damage * dmgMult` (shuriken pierces 2
+    and keeps flying with the hit zombie excluded; daggers stop on first
+    hit), walls/ground get a small expanding white flash and stop the
+    projectile, molotovs shatter on first contact into `State.spawnMolotovFire`
+    (+ direct hit damage to the zombie they hit). Max flight 2s (4s molotov),
+    removed after.
+  - When the last charge is thrown: "LAST ... THROWN" + `State.removeEmptyThrowable`
+    (removes from loadout, clears ammo, switches to `bestCarried` or adds
+    pistol if nothing left); a `throwWeapon` call with 0 charges notifies
+    "OUT OF ..." and removes it.
+  - `State.spawnMolotovFire` / fire loop: finds ground height by raycast,
+    builds a "MolotovFire" model (flattened orange Neon glow disc, 9 flickering
+    flame tongues, PointLight 2.6/22), `SFX.explosion(pos, 4)` for the glass
+    pop, adds to `State.molotovFires` (max 6, oldest removed). A 0.25s loop
+    ticks every 0.5s: zombies within `radius` (flat) and |dy| < 8 take
+    `dps * 0.5` (16 dps at dmgMult 1) and get a 1.2s smoulder via
+    `State.igniteZombie`; flames bob/flicker, fade out in the last 0.9s, model
+    destroyed at the end. Pools never damage players.
+- **Inventory / HUD / UI wiring:**
+  - `acquireWeapon`: taking a throwable gives a full bundle; re-taking a
+    carried throwable refills it ("REFILLED ... xN"); replacing a thrown item
+    clears its ammo. Jeep cargo: storing clears ammo, taking gives a fresh
+    bundle. Died handler clears `throwAmmo`.
+  - `updateHUD`: throwable weapon label shows `NAME  xN`.
+  - `makeGunRack`: sub-label shows "FREE - CLICK TO TAKE - MELEE" or "-
+    xN THROWS".
+  - New racks: Diner `bat` (-106.5, 0, 16); Hardware Store `axe`
+    (cx + 16.4, 0, cz - 11); Pawn Shop `spikedbat` (cx + 11.5, 0, cz - 10.4);
+    Hunting Store `dagger` (cx + 13, 0, cz - 11.3); Military Surplus
+    `shuriken` (cx + 16, 0, cz - 12.3); Liquor Store `molotov`
+    (cx + 11.5, 0, cz - 9.3); Gun Shop `shuriken` (80.5, 0, 62) and
+    `spikedbat` (111.5, 0, 62.5). Positions checked against each interior,
+    furniture/table footprints, back racks, mod pickups and notes.
+  - Save/load: `throwAmmo` saved (validated per weapon, clamped 0..ammo),
+    restored before loadout, carried throwables topped up to full ammo when
+    the save has none.
+  - Client (`Client.client.luau`): `THROW_WEAPONS` set + `throwConsumed`
+    flag so throwables fire once per click/tap (reset on press and on
+    EquippedWeapon change); holding fire with a throwable no longer dumps the
+    bundle. Melee still auto-swings while held.
+- **Tests performed:**
+  - `luau-compile` clean for server and client; `luau-analyze` shows only the
+    standard Roblox globals.
+  - Luau logic simulation (`tools/luau/luau.exe`): melee cone selects
+    `front4, angledL, angledR` for the axe (closest first, capped at 3, edge
+    at 9 studs is candidate #4, behind/far/wide zombies excluded); spiked bat
+    and bat pick correctly (bat capped at 2); molotov ballistics land within
+    0.4-0.8 studs of the aimed spot at 9.7, 9.2, 38 and 55 stud aim distances
+    (0.21-1.12s flight); throwable ammo flow (12 shuriken thrown -> removed,
+    pistol equipped; rack re-take refills; refill from 7 -> 12; mixed loadout
+    falls back to dagger when shuriken empties); fire pool ticks 10 times in
+    5s = 80 damage at 16 dps.
+  - Python static audit: 27 weapons defined (21 gun ids + 6 new), melee/throw
+    kinds match, `WEAPON_RANKS` + `GUN_SOUNDS` entries for all six, all 28
+    `makeGunRack` ids resolve, server wiring checks (14) pass, client
+    `THROW_WEAPONS` matches the server's throw ids.
+  - Place rebuilt: `ZombieWaveDefense.rbxlx` (~660 KB).
+  - NOT playtested in Roblox Studio. Worth checking: taking each rack and
+    seeing its model on the rack/held (handle orientation is shared with the
+    guns); axe/bat/spiked bat swings hitting 2-3 zombies and the crescent
+    visual; throwing shuriken/knives (single shot per click, HUD count down,
+    auto-switch at 0, refill by re-clicking the rack); molotov arc and fire
+    pool damage/flicker; jeep storage and saving throwable counts.
+- README: intro mention, new "## Melee & throwables" section with stats and
+  rack locations, saved progress, tuning, roadmap, known limits, project
+  layout; WORKLOG this entry.
+
+**Next**
+
+- Playtest v47, then move on to the escape goal (rescue / evacuation finale)
+  the user planned after this.

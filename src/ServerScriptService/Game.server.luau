@@ -897,6 +897,182 @@ local WEAPONS = {
 			{ "VentTop", Vector3.new(0.42, 0.2, 0.8), Vector3.new(0, 0.62, -0.55), "dark" },
 		},
 	},
+	-- MELEE (kind = "melee"): short-range swings that can hit several zombies in
+	-- an arc in front of you. No ammo, no reload - just swing cooldown. Used by
+	-- the special branch in shoot() -> State.meleeAttack.
+	{
+		id = "axe",
+		name = "FIRE AXE",
+		kind = "melee",
+		damage = 60,
+		cooldown = 0.62,
+		range = 8,
+		arcDeg = 60,
+		maxTargets = 3,
+		pellets = 1,
+		spread = 0,
+		handleSize = Vector3.new(0.2, 0.2, 3.0),
+		color = Color3.fromRGB(126, 96, 64),
+		bodyMaterial = Enum.Material.Wood,
+		accentColor = Color3.fromRGB(196, 200, 208),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(48, 40, 36),
+		gripMaterial = Enum.Material.Rubber,
+		glowColor = Color3.fromRGB(255, 126, 64),
+		parts = {
+			{ "AxeGrip", Vector3.new(0.25, 0.25, 0.9), Vector3.new(0, 0, 0.85), "grip" },
+			{ "AxePommel", Vector3.new(0.28, 0.28, 0.18), Vector3.new(0, 0, 1.55), "accent" },
+			{ "AxeHead", Vector3.new(0.16, 1.5, 0.95), Vector3.new(0, 0.36, -1.2), "accent" },
+			{ "AxeBlade", Vector3.new(0.08, 1.74, 0.26), Vector3.new(0, 0.36, -1.76), "glow" },
+			{ "AxePoll", Vector3.new(0.22, 0.46, 0.42), Vector3.new(0, 0.36, -0.66), "dark" },
+			{ "AxeCollar", Vector3.new(0.3, 0.34, 0.24), Vector3.new(0, 0.04, -0.92), "dark" },
+		},
+	},
+	{
+		id = "bat",
+		name = "BASEBALL BAT",
+		kind = "melee",
+		damage = 34,
+		cooldown = 0.42,
+		range = 7,
+		arcDeg = 55,
+		maxTargets = 2,
+		pellets = 1,
+		spread = 0,
+		handleSize = Vector3.new(0.22, 0.22, 2.6),
+		color = Color3.fromRGB(168, 122, 76),
+		bodyMaterial = Enum.Material.Wood,
+		accentColor = Color3.fromRGB(196, 156, 104),
+		accentMaterial = Enum.Material.Wood,
+		gripColor = Color3.fromRGB(44, 38, 36),
+		gripMaterial = Enum.Material.Rubber,
+		parts = {
+			{ "BatGrip", Vector3.new(0.25, 0.25, 0.85), Vector3.new(0, 0, 0.78), "grip" },
+			{ "BatKnob", Vector3.new(0.32, 0.32, 0.16), Vector3.new(0, 0, 1.26), "grip" },
+			{ "BatBarrel", Vector3.new(0.44, 0.44, 1.95), Vector3.new(0, 0, -0.82), "accent" },
+			{ "BatBand", Vector3.new(0.46, 0.46, 0.1), Vector3.new(0, 0, -0.15), "dark" },
+		},
+	},
+	{
+		id = "spikedbat",
+		name = "SPIKED BAT",
+		kind = "melee",
+		damage = 48,
+		cooldown = 0.52,
+		range = 7.4,
+		arcDeg = 56,
+		maxTargets = 3,
+		pellets = 1,
+		spread = 0,
+		handleSize = Vector3.new(0.22, 0.22, 2.6),
+		color = Color3.fromRGB(112, 102, 94),
+		bodyMaterial = Enum.Material.Wood,
+		accentColor = Color3.fromRGB(206, 212, 222),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(40, 36, 34),
+		gripMaterial = Enum.Material.Rubber,
+		parts = {
+			{ "SpikedGrip", Vector3.new(0.25, 0.25, 0.85), Vector3.new(0, 0, 0.78), "grip" },
+			{ "SpikedKnob", Vector3.new(0.32, 0.32, 0.16), Vector3.new(0, 0, 1.26), "grip" },
+			{ "SpikedBarrel", Vector3.new(0.44, 0.44, 1.95), Vector3.new(0, 0, -0.82), "body" },
+			{ "SpikeUpA", Vector3.new(0.13, 0.36, 0.13), Vector3.new(0, 0.36, -1.25), "accent" },
+			{ "SpikeDownA", Vector3.new(0.13, 0.36, 0.13), Vector3.new(0, -0.36, -1.25), "accent" },
+			{ "SpikeUpB", Vector3.new(0.13, 0.36, 0.13), Vector3.new(0, 0.36, -0.7), "accent" },
+			{ "SpikeDownB", Vector3.new(0.13, 0.36, 0.13), Vector3.new(0, -0.36, -0.7), "accent" },
+			{ "SpikeUpC", Vector3.new(0.13, 0.36, 0.13), Vector3.new(0, 0.38, -1.55), "accent" },
+			{ "SpikeDownC", Vector3.new(0.13, 0.36, 0.13), Vector3.new(0, -0.38, -1.55), "accent" },
+			{ "SpikeSideL", Vector3.new(0.34, 0.13, 0.13), Vector3.new(-0.34, 0, -0.95), "accent" },
+			{ "SpikeSideR", Vector3.new(0.34, 0.13, 0.13), Vector3.new(0.34, 0, -0.95), "accent" },
+			{ "SpikeSideL2", Vector3.new(0.34, 0.13, 0.13), Vector3.new(-0.34, 0, -1.5), "accent" },
+			{ "SpikeSideR2", Vector3.new(0.34, 0.13, 0.13), Vector3.new(0.34, 0, -1.5), "accent" },
+		},
+	},
+	-- THROWABLES (kind = "throw"): limited ammo per pickup (State.throwAmmo);
+	-- re-taking one from a rack refills it. Thrown by shoot() -> State.throwWeapon.
+	{
+		id = "shuriken",
+		name = "SHURIKEN",
+		kind = "throw",
+		throwType = "shuriken",
+		ammo = 12,
+		damage = 28,
+		cooldown = 0.22,
+		pellets = 1,
+		spread = 0,
+		projectileSpeed = 96,
+		pierce = 2,
+		gravity = 0,
+		handleSize = Vector3.new(0.34, 0.14, 0.34),
+		color = Color3.fromRGB(140, 146, 158),
+		bodyMaterial = Enum.Material.Metal,
+		accentColor = Color3.fromRGB(206, 214, 226),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(42, 44, 50),
+		gripMaterial = Enum.Material.Rubber,
+		parts = {
+			{ "StarBladeA", Vector3.new(1.0, 0.045, 0.16), Vector3.new(0, 0.12, -0.2), "accent", nil, { 0, math.rad(45), 0 } },
+			{ "StarBladeB", Vector3.new(1.0, 0.045, 0.16), Vector3.new(0, 0.12, -0.2), "accent", nil, { 0, math.rad(-45), 0 } },
+			{ "StarHub", Vector3.new(0.24, 0.2, 0.24), Vector3.new(0, 0.12, -0.2), "dark" },
+		},
+	},
+	{
+		id = "dagger",
+		name = "THROWING KNIVES",
+		kind = "throw",
+		throwType = "dagger",
+		ammo = 5,
+		damage = 92,
+		cooldown = 0.5,
+		pellets = 1,
+		spread = 0,
+		projectileSpeed = 116,
+		pierce = 1,
+		gravity = 0,
+		handleSize = Vector3.new(0.12, 0.2, 0.55),
+		color = Color3.fromRGB(86, 82, 78),
+		bodyMaterial = Enum.Material.Leather,
+		accentColor = Color3.fromRGB(208, 214, 224),
+		accentMaterial = Enum.Material.Metal,
+		gripColor = Color3.fromRGB(60, 52, 46),
+		gripMaterial = Enum.Material.Leather,
+		parts = {
+			{ "KnifeBlade", Vector3.new(0.06, 0.28, 1.15), Vector3.new(0, 0.02, -0.82), "accent" },
+			{ "KnifeTip", Vector3.new(0.045, 0.17, 0.34), Vector3.new(0, 0.03, -1.52), "accent" },
+			{ "KnifeGuard", Vector3.new(0.12, 0.46, 0.09), Vector3.new(0, 0.02, -0.22), "dark" },
+			{ "KnifeButt", Vector3.new(0.14, 0.22, 0.1), Vector3.new(0, 0, 0.3), "accent" },
+		},
+	},
+	{
+		id = "molotov",
+		name = "MOLOTOV",
+		kind = "throw",
+		throwType = "molotov",
+		ammo = 4,
+		damage = 22,
+		cooldown = 0.85,
+		pellets = 1,
+		spread = 0,
+		projectileSpeed = 46,
+		gravity = 34,
+		pierce = 1,
+		blastRadius = 7.5,
+		poolDps = 16,
+		poolSeconds = 5,
+		handleSize = Vector3.new(0.4, 0.44, 0.95),
+		color = Color3.fromRGB(96, 128, 98),
+		bodyMaterial = Enum.Material.Glass,
+		accentColor = Color3.fromRGB(210, 96, 60),
+		accentMaterial = Enum.Material.SmoothPlastic,
+		gripColor = Color3.fromRGB(196, 188, 170),
+		gripMaterial = Enum.Material.Fabric,
+		glowColor = Color3.fromRGB(255, 148, 48),
+		parts = {
+			{ "BottleNeck", Vector3.new(0.2, 0.2, 0.5), Vector3.new(0, 0.16, 0.66), "body" },
+			{ "Rag", Vector3.new(0.16, 0.16, 0.5), Vector3.new(0, 0.16, 1.05), "grip" },
+			{ "RagFlame", Vector3.new(0.2, 0.2, 0.26), Vector3.new(0, 0.16, 1.36), "glow" },
+			{ "FuelLabel", Vector3.new(0.43, 0.46, 0.36), Vector3.new(0, 0, -0.08), "accent" },
+		},
+	},
 }
 
 local WEAPON_BY_ID = {}
@@ -926,6 +1102,12 @@ local WEAPON_RANKS = {
 	rpg = 19,
 	rocketpod = 20,
 	doomsday = 21,
+	shuriken = 22,
+	dagger = 23,
+	molotov = 24,
+	bat = 25,
+	spikedbat = 26,
+	axe = 27,
 }
 
 local BOSS_MILESTONES = {
@@ -1114,6 +1296,8 @@ local State = {
 	modBag = {},
 	weaponMods = {},
 	modCooldown = {},
+	throwAmmo = {},
+	molotovFires = {},
 
 	-- UNKNOWN mystery system (see the block just before BOOT).
 	treeSpots = {},
@@ -1301,6 +1485,13 @@ do
 		rpg = { id = IDS.rocket, volume = 0.95, speed = 0.95, minInterval = 0.25, maxDist = 260, life = 2.5 },
 		rocketpod = { id = IDS.rocket, volume = 0.7, speed = 1.3, minInterval = 0.2, maxDist = 240, life = 2.5 },
 		doomsday = { id = IDS.rocket, volume = 1.0, speed = 0.72, minInterval = 0.4, maxDist = 320, life = 3 },
+		-- melee swings (short whooshes) and throwables (light swishes / rag fire)
+		bat = { id = IDS.shotgun, volume = 0.3, speed = 1.7, minInterval = 0.2, maxDist = 70, life = 1.2 },
+		spikedbat = { id = IDS.shotgun, volume = 0.36, speed = 1.55, minInterval = 0.2, maxDist = 80, life = 1.2 },
+		axe = { id = IDS.slam, volume = 0.32, speed = 1.75, minInterval = 0.25, maxDist = 80, life = 1.2 },
+		shuriken = { id = IDS.frost, volume = 0.3, speed = 2.0, minInterval = 0.12, maxDist = 70, life = 1.2 },
+		dagger = { id = IDS.frost, volume = 0.36, speed = 1.6, minInterval = 0.2, maxDist = 70, life = 1.2 },
+		molotov = { id = IDS.flame, volume = 0.42, speed = 0.85, minInterval = 0.3, maxDist = 90, life = 1.8 },
 	}
 
 	SFX.lastGun = {}
@@ -2609,7 +2800,12 @@ local function updateHUD()
 			hud.coins.Text = "COINS  " .. (stats and stats.Coins.Value or 0)
 
 			local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
-			hud.weapon.Text = weapon.name
+			if weapon.kind == "throw" then
+				local ammo = (State.getThrowAmmo and State.getThrowAmmo(player, weapon.id)) or 0
+				hud.weapon.Text = string.format("%s  x%d", weapon.name, ammo)
+			else
+				hud.weapon.Text = weapon.name
+			end
 
 			local skin = SKIN_BY_ID[State.skin[player]]
 			hud.skin.Text = "SKIN: " .. (skin and skin.name or "NONE")
@@ -6506,11 +6702,19 @@ local function styleGunPart(part, tone, weapon, skin)
 	end
 end
 
-local function gunPartOffset(offset, kind)
+local function gunPartOffset(offset, kind, extra)
+	local cf = CFrame.new(offset)
 	if kind == "cyl" then
-		return CFrame.new(offset) * CFrame.Angles(0, math.rad(90), 0)
+		cf = cf * CFrame.Angles(0, math.rad(90), 0)
+	elseif kind == "cyly" then
+		-- cylinder standing upright (axis along Y), e.g. pins and bolts
+		cf = cf * CFrame.Angles(0, 0, math.rad(90))
 	end
-	return CFrame.new(offset)
+	-- optional 6th spec element: extra {rx, ry, rz} rotation for angled blades
+	if extra then
+		cf = cf * CFrame.Angles(extra[1] or 0, extra[2] or 0, extra[3] or 0)
+	end
+	return cf
 end
 
 local function addGunDetailParts(container, bodyPart, weapon, skin, welded)
@@ -6521,10 +6725,11 @@ local function addGunDetailParts(container, bodyPart, weapon, skin, welded)
 		local offset = spec[3]
 		local tone = spec[4]
 		local kind = spec[5]
+		local extra = spec[6]
 		local part = newPart({
 			Name = name,
 			Size = size,
-			CFrame = bodyPart.CFrame * gunPartOffset(offset, kind),
+			CFrame = bodyPart.CFrame * gunPartOffset(offset, kind, extra),
 			Color = weapon.color,
 			Material = Enum.Material.Metal,
 			CanCollide = false,
@@ -6535,7 +6740,7 @@ local function addGunDetailParts(container, bodyPart, weapon, skin, welded)
 		}, container)
 		if kind == "ball" then
 			part.Shape = Enum.PartType.Ball
-		elseif kind == "cyl" then
+		elseif kind == "cyl" or kind == "cylx" or kind == "cyly" then
 			part.Shape = Enum.PartType.Cylinder
 		end
 		styleGunPart(part, tone, weapon, skin)
@@ -6767,6 +6972,16 @@ acquireWeapon = function(player, weaponId)
 	local loadout = State.loadout[player]
 
 	if loadoutHas(loadout, weaponId) then
+		if weapon.kind == "throw" then
+			-- Re-taking a throwable refills it to a full bundle.
+			State.throwAmmo[player] = State.throwAmmo[player] or {}
+			State.throwAmmo[player][weaponId] = weapon.ammo or 1
+			State.weapon[player] = weaponId
+			equipWeapon(player, weaponId)
+			notify(player, "REFILLED " .. weapon.name .. "  x" .. (weapon.ammo or 1))
+			SFX.atPlayer(player, "coin", 0.45)
+			return
+		end
 		State.weapon[player] = weaponId
 		equipWeapon(player, weaponId)
 		notify(player, weapon.name .. " EQUIPPED")
@@ -6796,11 +7011,18 @@ acquireWeapon = function(player, weaponId)
 
 		local droppedId = loadout[worstIndex]
 		table.remove(loadout, worstIndex)
+		if State.clearThrowAmmo then
+			State.clearThrowAmmo(player, droppedId)
+		end
 		dropWeaponPickup(droppedId, player)
 		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name)
 	end
 
 	table.insert(loadout, weaponId)
+	if weapon.kind == "throw" then
+		State.throwAmmo[player] = State.throwAmmo[player] or {}
+		State.throwAmmo[player][weaponId] = weapon.ammo or 1
+	end
 	local best = bestCarried(loadout)
 	State.weapon[player] = best
 	equipWeapon(player, best)
@@ -7200,6 +7422,21 @@ local function shoot(player, aimPoint)
 	local damageMultiplier = 1
 		+ CONFIG.damagePerLevel * (State.damageLevel[player] or 0)
 		+ (State.permDamage[player] or 0) * CONFIG.permDamagePerLevel
+
+	-- Melee swings and throwables branch off here; their logic lives in the
+	-- "MELEE + THROWABLES" block just before BOOT.
+	if weapon.kind == "melee" then
+		SFX.gun(player, weapon)
+		if State.meleeAttack then
+			State.meleeAttack(player, weapon, head.Position, baseDirection, damageMultiplier)
+		end
+		return
+	elseif weapon.kind == "throw" then
+		if State.throwWeapon then
+			State.throwWeapon(player, weapon, head.Position, baseDirection, damageMultiplier, now, offset.Magnitude)
+		end
+		return
+	end
 
 	SFX.gun(player, weapon)
 
@@ -8407,7 +8644,13 @@ local function makeGunRack(weaponId, position)
 	sub.Font = Enum.Font.GothamBold
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.fromRGB(255, 215, 120)
-	sub.Text = "FREE - CLICK TO TAKE"
+	if weapon.kind == "throw" then
+		sub.Text = "FREE - CLICK TO TAKE - x" .. (weapon.ammo or 1) .. " THROWS"
+	elseif weapon.kind == "melee" then
+		sub.Text = "FREE - CLICK TO TAKE - MELEE"
+	else
+		sub.Text = "FREE - CLICK TO TAKE"
+	end
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
 	subLimit.MaxTextSize = 13
@@ -8798,6 +9041,7 @@ local function placeHardware(cx, cz)
 	furnishShop(cx, cz, 42, 30, { "beans", "soda", "medkit" }, 55, "hardware_cash")
 	makeGunRack("flamethrower", Vector3.new(cx + 16.4, 0, cz + 6))
 	makeGunRack("frostcannon", Vector3.new(cx + 16.4, 0, cz - 5))
+	makeGunRack("axe", Vector3.new(cx + 16.4, 0, cz - 11))
 	local tableZ = cz + 11
 	makeTable(cx - 10, tableZ, 5, 3.5, 1.8)
 	makeFlashlightPickup(Vector3.new(cx - 10, 1.825, tableZ))
@@ -8818,6 +9062,7 @@ local function placeLiquor(cx, cz)
 	addAwning(cx, cz, 24, 10, Color3.fromRGB(152, 122, 192))
 	makeSign("LIQUOR STORE", Vector3.new(cx, 13.5, cz - 12), 16)
 	furnishShop(cx, cz, 34, 24, { "soda", "soda", "soda", "soda" }, 45, "liquor_cash")
+	makeGunRack("molotov", Vector3.new(cx + 11.5, 0, cz - 9.3))
 end
 
 local function placeClothing(cx, cz)
@@ -8852,6 +9097,7 @@ local function placeHunting(cx, cz)
 	})
 	makeSign("HUNTING STORE", Vector3.new(cx, 14.5, cz - 14), 18)
 	furnishGunShop(cx, cz, 38, 28, { "rifle", "sniper", "shotgun", "crossbow" }, 50, "hunting_cash", false)
+	makeGunRack("dagger", Vector3.new(cx + 13, 0, cz - 11.3))
 end
 
 local function placeSurplus(cx, cz)
@@ -8862,6 +9108,7 @@ local function placeSurplus(cx, cz)
 	})
 	makeSign("MILITARY SURPLUS", Vector3.new(cx, 14.5, cz - 15), 20)
 	furnishGunShop(cx, cz, 44, 30, { "lmg", "minigun", "grenadelauncher", "shotgun" }, 60, "surplus_cash", true)
+	makeGunRack("shuriken", Vector3.new(cx + 16, 0, cz - 12.3))
 end
 
 local function placeBlackMarket(cx, cz)
@@ -8882,6 +9129,7 @@ local function placePawn(cx, cz)
 	})
 	makeSign("PAWN SHOP", Vector3.new(cx, 13.5, cz - 13), 16)
 	furnishGunShop(cx, cz, 34, 26, { "smg", "magnum", "shotgun" }, 65, "pawn_cash", false)
+	makeGunRack("spikedbat", Vector3.new(cx + 11.5, 0, cz - 10.4))
 end
 
 local NEW_TOWN = {
@@ -10753,6 +11001,9 @@ local function buildWorld()
 						remaining = { "pistol" }
 					end
 					State.loadout[player] = remaining
+					if State.clearThrowAmmo then
+						State.clearThrowAmmo(player, weaponId)
+					end
 					table.insert(cargo.guns, weaponId)
 					State.weapon[player] = bestCarried(remaining)
 					equipWeapon(player, State.weapon[player])
@@ -10776,6 +11027,11 @@ local function buildWorld()
 					end
 					local weaponId = table.remove(cargo.guns, bestIndex)
 					table.insert(State.loadout[player], weaponId)
+					local takenDef = WEAPON_BY_ID[weaponId]
+					if takenDef and takenDef.kind == "throw" then
+						State.throwAmmo[player] = State.throwAmmo[player] or {}
+						State.throwAmmo[player][weaponId] = takenDef.ammo or 1
+					end
 					if (WEAPON_RANKS[weaponId] or 0) > (WEAPON_RANKS[State.weapon[player] or "pistol"] or 0) then
 						State.weapon[player] = weaponId
 					end
@@ -11140,6 +11396,7 @@ local function buildWorld()
 	makeTable(-77, 4, 5, 4, 2.1)
 	makeFood(Vector3.new(-77, 2.35, 4), "soda")
 	makeLamp(Vector3.new(-90, 8, 7), 1.5, 30)
+	makeGunRack("bat", Vector3.new(-106.5, 0, 16))
 
 	-- House A (-41, 9)
 	buildBuilding(-41, 9, 34, 26, 10, Color3.fromRGB(188, 198, 210), Color3.fromRGB(76, 80, 90), {
@@ -11259,6 +11516,8 @@ local function buildWorld()
 	makeGunRack("sniper", Vector3.new(111.5, 0, 68))
 	makeGunRack("carbine", Vector3.new(111.5, 0, 74))
 	makeGunRack("autoshotgun", Vector3.new(111.5, 0, 80))
+	makeGunRack("shuriken", Vector3.new(80.5, 0, 62))
+	makeGunRack("spikedbat", Vector3.new(111.5, 0, 62.5))
 	makeTable(96, 84, 14, 4, 2.4)
 	makeCashStash(Vector3.new(96, 2.3, 84), 70, "gunshop_cash")
 	makeLamp(Vector3.new(96, 8.5, 73), 1.7, 32)
@@ -11711,6 +11970,7 @@ local function onCharacterAdded(player, character)
 			-- Dying ends the run: the next run always starts with only the pistol.
 			State.loadout[player] = { "pistol" }
 			State.weapon[player] = "pistol"
+			State.throwAmmo[player] = {}
 			State.sprinting[player] = nil
 			State.aiming[player] = nil
 			State.lifeKills[player] = nil
@@ -11781,6 +12041,7 @@ local function setupPlayer(player)
 	State.modBag[player] = State.modBag[player] or {}
 	State.weaponMods[player] = State.weaponMods[player] or {}
 	State.notesFound[player] = State.notesFound[player] or {}
+	State.throwAmmo[player] = State.throwAmmo[player] or {}
 
 	if State.baseSpawn then
 		player.RespawnLocation = State.baseSpawn
@@ -12372,6 +12633,14 @@ savePlayer = function(player)
 		end
 	end
 
+	local throwAmmo = {}
+	for weaponId, count in pairs(State.throwAmmo[player] or {}) do
+		local def = WEAPON_BY_ID[weaponId]
+		if def and def.kind == "throw" and type(count) == "number" and count > 0 then
+			throwAmmo[weaponId] = math.clamp(math.floor(count), 0, def.ammo or 1)
+		end
+	end
+
 	-- Save the live run only while the player is alive in town/bunker (not
 	-- in the lobby): position, HP and how long the streak has lasted.
 	local resume = nil
@@ -12413,6 +12682,7 @@ savePlayer = function(player)
 		modBag = modBag,
 		weaponMods = weaponMods,
 		notesFound = notesFound,
+		throwAmmo = throwAmmo,
 		bountyDay = State.bountyDay[player] or 0,
 		bountyKills = State.bountyKillCount[player] or 0,
 		bountySpecials = State.bountySpecialCount[player] or 0,
@@ -12582,6 +12852,16 @@ local function loadPlayer(player)
 			State.bossKills[player] = restoredKills
 		end
 
+		if type(data.throwAmmo) == "table" then
+			local restoredAmmo = {}
+			for weaponId, count in pairs(data.throwAmmo) do
+				local def = type(weaponId) == "string" and WEAPON_BY_ID[weaponId] or nil
+				if def and def.kind == "throw" and type(count) == "number" then
+					restoredAmmo[weaponId] = math.clamp(math.floor(count), 0, def.ammo or 1)
+				end
+			end
+			State.throwAmmo[player] = restoredAmmo
+		end
 		if type(data.loadout) == "table" then
 			local restored = {}
 			local seen = {}
@@ -12608,6 +12888,18 @@ local function loadPlayer(player)
 				table.remove(restored, worstIndex)
 			end
 			State.loadout[player] = restored
+			for _, weaponId in ipairs(restored) do
+				local def = WEAPON_BY_ID[weaponId]
+				if def and def.kind == "throw" then
+					State.throwAmmo[player] = State.throwAmmo[player] or {}
+					local have = State.throwAmmo[player][weaponId]
+					if type(have) ~= "number" or have < 1 then
+						State.throwAmmo[player][weaponId] = def.ammo or 1
+					else
+						State.throwAmmo[player][weaponId] = math.clamp(math.floor(have), 1, def.ammo or 1)
+					end
+				end
+			end
 			if type(data.weapon) == "string" and loadoutHas(restored, data.weapon) then
 				State.weapon[player] = data.weapon
 			else
@@ -16293,6 +16585,436 @@ task.spawn(function()
 	end
 end)
 ----------------------------------------------------------------
+-- MELEE + THROWABLES: axe / bat / spiked bat, shuriken / daggers / molotov
+----------------------------------------------------------------
+-- Melee weapons are used by shoot() -> State.meleeAttack: one swing hits the
+-- closest zombies inside a forward arc (up to maxTargets) and leaves a quick
+-- pale crescent visual. Throwables are used by shoot() -> State.throwWeapon:
+-- every throw spends one charge from State.throwAmmo[player][weaponId] (set
+-- from weapon.ammo when picked up; re-taking a rack refills it). Shurikens
+-- pierce two zombies, daggers hit one hard, molotovs arc and leave a burning
+-- pool on the ground.
+State.getThrowAmmo = function(player, weaponId)
+	local bag = State.throwAmmo[player]
+	return (bag and bag[weaponId]) or 0
+end
+
+State.setThrowAmmo = function(player, weaponId, count)
+	local bag = State.throwAmmo[player]
+	if not bag then
+		bag = {}
+		State.throwAmmo[player] = bag
+	end
+	bag[weaponId] = count
+end
+
+State.clearThrowAmmo = function(player, weaponId)
+	local bag = State.throwAmmo[player]
+	if bag then
+		bag[weaponId] = nil
+	end
+end
+
+-- Removes a spent throwable from the loadout and equips the best remaining
+-- item (or the pistol if nothing is left).
+State.removeEmptyThrowable = function(player, weaponId)
+	local loadout = State.loadout[player]
+	if not loadout then
+		return
+	end
+	local removed = false
+	for index = #loadout, 1, -1 do
+		if loadout[index] == weaponId then
+			table.remove(loadout, index)
+			removed = true
+		end
+	end
+	if not removed then
+		return
+	end
+	State.clearThrowAmmo(player, weaponId)
+	if #loadout == 0 then
+		table.insert(loadout, "pistol")
+	end
+	if State.weapon[player] == weaponId then
+		local nextId = bestCarried(loadout)
+		State.weapon[player] = nextId
+		equipWeapon(player, nextId)
+	end
+end
+
+-- One melee swing: everything inside a cone (weapon.arcDeg half-angle) and
+-- within weapon.range of the player gets hit, closest first.
+State.meleeAttack = function(player, weapon, origin, direction, dmgMult)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local rx, rz = root.Position.X, root.Position.Z
+	local dx, dz = direction.X, direction.Z
+	local dm = math.sqrt(dx * dx + dz * dz)
+	if dm < 0.01 then
+		dx, dz = root.CFrame.LookVector.X, root.CFrame.LookVector.Z
+		dm = math.sqrt(dx * dx + dz * dz)
+	end
+	if dm < 0.01 then
+		dx, dz, dm = 0, 1, 1
+	end
+	dx, dz = dx / dm, dz / dm
+
+	local range = weapon.range or 7
+	local arcCos = math.cos(math.rad(weapon.arcDeg or 55))
+	local maxTargets = math.max(1, weapon.maxTargets or 2)
+	local hits = {}
+	for _, zombie in ipairs(State.zombies) do
+		if not zombie.dead then
+			local zpos = zombie.model:GetPivot().Position
+			local zx, zz = zpos.X - rx, zpos.Z - rz
+			local d = math.sqrt(zx * zx + zz * zz)
+			if d <= range + 1.2 and math.abs(zpos.Y - origin.Y) < 7.5 then
+				if d < 0.6 or ((zx * dx + zz * dz) / d) >= arcCos then
+					table.insert(hits, { zombie = zombie, d = d })
+				end
+			end
+		end
+	end
+	table.sort(hits, function(a, b)
+		return a.d < b.d
+	end)
+	local hitCount = 0
+	for _, entry in ipairs(hits) do
+		if hitCount >= maxTargets then
+			break
+		end
+		local zombie = entry.zombie
+		if not zombie.dead then
+			hitCount += 1
+			damageZombie(zombie, weapon.damage * dmgMult, player)
+			if weapon.burn and State.igniteZombie and not zombie.dead then
+				State.igniteZombie(zombie, player, weapon.burn, weapon.burnSeconds or 3)
+			end
+		end
+	end
+
+	-- Quick pale swing crescent in front of the player (shared by everyone).
+	local swing = Instance.new("Model")
+	swing.Name = "MeleeSwing"
+	local cy = math.max(origin.Y - 0.8, 0.9)
+	local cf = CFrame.lookAt(Vector3.new(origin.X, cy, origin.Z), Vector3.new(origin.X + dx, cy, origin.Z + dz))
+	for _, angle in ipairs({ -0.42, 0, 0.42 }) do
+		local dist = range * (angle == 0 and 0.56 or 0.5)
+		local bar = newPart({
+			Name = "SwingArc",
+			Size = Vector3.new(0.22, 0.16, range * 0.76),
+			CFrame = cf * CFrame.new(-math.sin(angle) * dist, 0, -math.cos(angle) * dist) * CFrame.Angles(0, angle, 0),
+			Color = Color3.fromRGB(240, 244, 250),
+			Material = Enum.Material.Neon,
+			Transparency = 0.25,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, swing)
+		TweenService:Create(bar, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+			Transparency = 1,
+			Size = Vector3.new(0.06, 0.06, range * 0.7),
+		}):Play()
+	end
+	swing.Parent = workspace
+	task.delay(0.2, function()
+		swing:Destroy()
+	end)
+end
+
+-- One throw: spends a charge, launches a projectile and (when the last charge
+-- is used) removes the throwable from the loadout.
+State.throwWeapon = function(player, weapon, origin, direction, dmgMult, now, aimDistance)
+	local ammo = State.getThrowAmmo(player, weapon.id)
+	if ammo <= 0 then
+		notify(player, "OUT OF " .. weapon.name)
+		State.removeEmptyThrowable(player, weapon.id)
+		return
+	end
+	ammo -= 1
+	State.setThrowAmmo(player, weapon.id, ammo)
+	SFX.gun(player, weapon)
+
+	local ptype = weapon.throwType or "shuriken"
+	local speed = weapon.projectileSpeed or 90
+	local gravity = weapon.gravity or 0
+	local start = origin + direction * 1.4
+	local velocity
+	if gravity > 0 then
+		-- Lobbed throw (molotov): pick a launch velocity that brings the
+		-- bottle down on the aimed spot.
+		local dist = math.clamp(aimDistance or 20, 8, 52)
+		local flatX, flatZ = direction.X * dist, direction.Z * dist
+		local flatDist = math.sqrt(flatX * flatX + flatZ * flatZ)
+		if flatDist < 2 then
+			velocity = Vector3.new(direction.X * speed, speed * 0.5, direction.Z * speed)
+		else
+			local flight = flatDist / speed
+			local dy = direction.Y * dist
+			local vy = (dy + 0.5 * gravity * flight * flight) / flight
+			velocity = Vector3.new(flatX / flight, vy, flatZ / flight)
+		end
+	else
+		velocity = direction * speed
+	end
+
+	local isMolotov = ptype == "molotov"
+	local isDagger = ptype == "dagger"
+	local projSize
+	if ptype == "shuriken" then
+		projSize = Vector3.new(0.85, 0.08, 0.85)
+	elseif isDagger then
+		projSize = Vector3.new(0.1, 0.16, 1.15)
+	else
+		projSize = Vector3.new(0.34, 0.38, 0.72)
+	end
+	local proj = newPart({
+		Name = isMolotov and "MolotovBottle" or (isDagger and "ThrownKnife" or "ThrownShuriken"),
+		Size = projSize,
+		CFrame = CFrame.lookAt(start, start + velocity),
+		Color = isMolotov and Color3.fromRGB(96, 128, 98) or Color3.fromRGB(204, 212, 226),
+		Material = isMolotov and Enum.Material.Glass or Enum.Material.Neon,
+		Transparency = isMolotov and 0 or 0.1,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	if isMolotov then
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 150, 60)
+		glow.Brightness = 2.2
+		glow.Range = 12
+		glow.Parent = proj
+	end
+
+	local ch = player.Character
+	local excluded = {}
+	if ch then
+		table.insert(excluded, ch)
+	end
+	local pierceLeft = math.max(1, weapon.pierce or 1)
+	local pos = start
+	local life = 0
+	local maxLife = isMolotov and 4 or 2.0
+	local stepTime = 0.035
+	local spin = 0
+
+	task.spawn(function()
+		while proj.Parent and life < maxLife do
+			if gravity > 0 then
+				velocity = Vector3.new(velocity.X, velocity.Y - gravity * stepTime, velocity.Z)
+			end
+			local step = velocity * stepTime
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = excluded
+			local result = workspace:Raycast(pos, step, params)
+			local hitPoint = nil
+			local hitZombie = nil
+			if result then
+				hitPoint = result.Position
+				local hitModel = result.Instance:FindFirstAncestorOfClass("Model")
+				hitZombie = hitModel and State.zombieByModel[hitModel] or nil
+			end
+			if hitPoint then
+				if isMolotov then
+					proj:Destroy()
+					State.spawnMolotovFire(hitPoint, player, weapon, dmgMult)
+					if hitZombie and not hitZombie.dead then
+						damageZombie(hitZombie, weapon.damage * dmgMult, player)
+					end
+					break
+				end
+				if hitZombie and not hitZombie.dead then
+					damageZombie(hitZombie, weapon.damage * dmgMult, player)
+					if weapon.burn and State.igniteZombie and not hitZombie.dead then
+						State.igniteZombie(hitZombie, player, weapon.burn, weapon.burnSeconds or 3)
+					end
+					pierceLeft -= 1
+					if pierceLeft > 0 then
+						-- shurikens keep flying through the zombie
+						table.insert(excluded, hitZombie.model)
+						pos = hitPoint + step.Unit * 1.2
+						hitPoint = nil
+					end
+				end
+				if hitPoint then
+					-- embedded in a wall or zombie: tiny hit flash then gone
+					local flash = newPart({
+						Name = "ThrowHit",
+						Size = Vector3.new(0.5, 0.5, 0.5),
+						CFrame = CFrame.new(hitPoint),
+						Shape = Enum.PartType.Ball,
+						Color = Color3.fromRGB(230, 236, 250),
+						Material = Enum.Material.Neon,
+						Transparency = 0.2,
+						CanCollide = false,
+						CanQuery = false,
+						CastShadow = false,
+					}, workspace)
+					TweenService:Create(flash, TweenInfo.new(0.15), { Transparency = 1, Size = Vector3.new(1.3, 1.3, 1.3) }):Play()
+					task.delay(0.2, function()
+						flash:Destroy()
+					end)
+					proj:Destroy()
+					break
+				end
+			end
+			pos += step
+			spin += stepTime * 26
+			local dirForLook = velocity.Magnitude > 0.1 and velocity or step
+			if ptype == "shuriken" then
+				proj.CFrame = CFrame.lookAt(pos, pos + dirForLook) * CFrame.Angles(0, 0, spin)
+			else
+				proj.CFrame = CFrame.lookAt(pos, pos + dirForLook)
+			end
+			life += stepTime
+			task.wait(stepTime)
+		end
+		if proj.Parent then
+			if isMolotov then
+				State.spawnMolotovFire(proj.Position, player, weapon, dmgMult)
+			end
+			proj:Destroy()
+		end
+	end)
+
+	if ammo <= 0 then
+		notify(player, "LAST " .. weapon.name .. " THROWN")
+		State.removeEmptyThrowable(player, weapon.id)
+	end
+end
+
+-- Molotov impact: a few seconds of burning ground that scorches every zombie
+-- inside the radius (ticks every 0.5s) and sets them smouldering.
+State.spawnMolotovFire = function(position, owner, weapon, dmgMult)
+	local now = os.clock()
+	local radius = weapon.blastRadius or 7.5
+	local groundParams = RaycastParams.new()
+	groundParams.FilterType = Enum.RaycastFilterType.Exclude
+	local ownerChar = owner and owner.Character
+	groundParams.FilterDescendantsInstances = ownerChar and { ownerChar } or {}
+	local hit = workspace:Raycast(position + Vector3.new(0, 1.5, 0), Vector3.new(0, -14, 0), groundParams)
+	local gy = hit and (hit.Position.Y + 0.07) or (position.Y + 0.07)
+
+	local model = Instance.new("Model")
+	model.Name = "MolotovFire"
+	local base = newPart({
+		Name = "FireGlow",
+		Size = Vector3.new(radius * 1.45, 0.16, radius * 1.45),
+		CFrame = CFrame.new(position.X, gy, position.Z),
+		Shape = Enum.PartType.Ball,
+		Color = Color3.fromRGB(255, 128, 40),
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, model)
+	local flames = {}
+	for index = 1, 9 do
+		local ang = index / 9 * math.pi * 2 + math.random() * 0.5
+		local r = (index == 1) and 0 or (0.3 + math.random() * 0.55) * radius * 0.72
+		local h = 1.6 + math.random() * 1.8
+		local flame = newPart({
+			Name = "Flame",
+			Size = Vector3.new(0.55, h, 0.55),
+			CFrame = CFrame.new(position.X + math.cos(ang) * r, gy + h * 0.45, position.Z + math.sin(ang) * r),
+			Color = index % 2 == 0 and Color3.fromRGB(255, 150, 50) or Color3.fromRGB(255, 205, 90),
+			Material = Enum.Material.Neon,
+			Transparency = 0.15,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, model)
+		table.insert(flames, { part = flame, seed = math.random() * 6.28, baseY = gy + h * 0.45, h = h })
+	end
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 150, 60)
+	light.Brightness = 2.6
+	light.Range = 22
+	light.Parent = base
+	model.PrimaryPart = base
+	model.Parent = workspace
+	SFX.explosion(Vector3.new(position.X, gy + 0.5, position.Z), 4)
+
+	table.insert(State.molotovFires, {
+		position = Vector3.new(position.X, gy, position.Z),
+		radius = radius,
+		untilTime = now + (weapon.poolSeconds or 5),
+		nextTick = now + 0.25,
+		owner = owner,
+		dps = (weapon.poolDps or 16) * dmgMult,
+		model = model,
+		base = base,
+		flames = flames,
+		light = light,
+	})
+	-- Cap simultaneous pools (oldest burns out early if there are too many).
+	while #State.molotovFires > 6 do
+		local old = table.remove(State.molotovFires, 1)
+		if old and old.model then
+			old.model:Destroy()
+		end
+	end
+end
+
+-- Fire pool update loop: damage every 0.5s, flicker the flames, burn out.
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local now = os.clock()
+		for index = #State.molotovFires, 1, -1 do
+			local fire = State.molotovFires[index]
+			local remaining = fire.untilTime - now
+			if remaining <= 0 then
+				if fire.model then
+					fire.model:Destroy()
+				end
+				table.remove(State.molotovFires, index)
+			else
+				if now >= fire.nextTick then
+					fire.nextTick = now + 0.5
+					local radiusSq = fire.radius * fire.radius
+					for _, zombie in ipairs(State.zombies) do
+						if not zombie.dead then
+							local zpos = zombie.model:GetPivot().Position
+							local dx, dz = zpos.X - fire.position.X, zpos.Z - fire.position.Z
+							if dx * dx + dz * dz <= radiusSq and math.abs(zpos.Y - fire.position.Y) < 8 then
+								damageZombie(zombie, fire.dps * 0.5, fire.owner)
+								if not zombie.dead and State.igniteZombie then
+									State.igniteZombie(zombie, fire.owner, 6, 1.2)
+								end
+							end
+						end
+					end
+				end
+				-- flicker the flame tongues and glow
+				local t = now * 9
+				if fire.light then
+					fire.light.Brightness = 2.2 + math.noise(t * 0.3) * 0.8
+				end
+				for _, f in ipairs(fire.flames) do
+					local s = 0.82 + 0.3 * math.abs(math.sin(t + f.seed))
+					f.part.Size = Vector3.new(0.55, f.h * s, 0.55)
+					local fp = f.part.Position
+					f.part.CFrame = CFrame.new(fp.X, f.baseY + (s - 1) * f.h * 0.4, fp.Z)
+						* CFrame.Angles(0, t * 0.6 + f.seed, 0)
+					f.part.Transparency = math.clamp(0.12 + 0.25 * (0.5 + 0.5 * math.sin(t * 1.3 + f.seed)), 0, 0.6)
+				end
+				if remaining < 0.9 and fire.base then
+					fire.base.Transparency = math.clamp(0.35 + (0.9 - remaining) * 0.7, 0, 1)
+				end
+			end
+		end
+	end
+end)
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -16485,6 +17207,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.modCooldown[player] = nil
 	State.notesFound[player] = nil
 	State.unknownActionAt[player] = nil
+	State.throwAmmo[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)

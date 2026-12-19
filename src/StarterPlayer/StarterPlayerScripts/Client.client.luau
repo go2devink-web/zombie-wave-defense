@@ -137,6 +137,15 @@ local function aimPoint()
 	return ray.Origin + ray.Direction * MAX_RANGE
 end
 
+-- Throwables (shuriken, daggers, molotov) are thrown once per click / tap
+-- instead of auto-repeating while the button is held, so you never dump a
+-- whole bundle by accident.
+local THROW_WEAPONS = { shuriken = true, dagger = true, molotov = true }
+local throwConsumed = false
+player:GetAttributeChangedSignal("EquippedWeapon"):Connect(function()
+	throwConsumed = false
+end)
+
 local function tryFire()
 	if buildMode then
 		return
@@ -153,11 +162,19 @@ local function tryFire()
 	if now - lastShot < FIRE_INTERVAL then
 		return
 	end
+	local equipped = player:GetAttribute("EquippedWeapon") or ""
+	local isThrow = THROW_WEAPONS[equipped] == true
+	if isThrow and throwConsumed then
+		return
+	end
 	local point = aimPoint()
 	if not point then
 		return
 	end
 	lastShot = now
+	if isThrow then
+		throwConsumed = true
+	end
 	shootEvent:FireServer(point)
 end
 
@@ -266,6 +283,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 		holding = true
+		throwConsumed = false
 		tryFire()
 	end
 end)
@@ -437,6 +455,7 @@ if isTouchDevice then
 				return
 			end
 			holding = true
+			throwConsumed = false
 			fireButton.BackgroundTransparency = 0.08
 			tryFire()
 		end
