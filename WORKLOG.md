@@ -3041,3 +3041,20 @@ the map.
 - Playtest v52 in Studio: check crate reachability in Mercy Hospital / the
   Gun Shop / K9 Kennel, HUD ammo colours, the dry-fire message, scavenging
   when broke, and ammo restore after leaving and rejoining.
+
+### 2026-12-19 - v52 follow-up: starting pistol gets a full ammo pool
+
+Owner feedback: melee weapons exist as an ammo-free fallback, and the starting
+pistol should begin with maximum bullets.
+
+- `State.AMMO_TYPES.light.start` changed from 60 to **300** (the pool cap), so
+  every new life and every death reset (`State.resetAmmoForNewLife` ->
+  `State.startingAmmo`) starts with a full 300 LIGHT pool and the pistol never
+  begins short. Old saves without an `ammo` table also load 300 LIGHT now via
+  `State.startingAmmo()`. Caps, crate amounts, starter grants and scavenging
+  are unchanged.
+- Tests: `test_ammo.luau` updated (fresh pool asserts `light == 300 == cap`,
+  after 5 pistol shots 295) and passes; other simulations unchanged. Server
+  compiles clean; place rebuilt (~793 KB).
+- README: ammo table (LIGHT start 300 full), starter-ammo / saving-and-death /
+  dying bullets, new "Starting full" bullet, tuning numbers. WORKLOG this entry.

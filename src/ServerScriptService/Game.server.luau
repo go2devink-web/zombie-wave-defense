@@ -18361,13 +18361,14 @@ end)
 -- after CONFIG.ammoRespawn seconds. Taking a gun for the first time in a life
 -- also grants one box worth of its ammo. If every carried gun is completely
 -- dry, loose rounds for the held gun trickle in (2 every 3s) so nobody can
--- ever be soft-locked. HUD: the weapon line shows "[slot] NAME  count TYPE"
+-- ever be soft-locked. A new life starts with a FULL light pool (300 = the
+-- maximum pistol ammo). HUD: the weapon line shows "[slot] NAME  count TYPE"
 -- (red NO AMMO at zero) and the loadout strip lists each carried gun's ammo.
 task.spawn(function()
 	local TYPES = {
 		light = {
 			name = "LIGHT AMMO", short = "LIGHT",
-			color = Color3.fromRGB(236, 206, 112), start = 60, cap = 300, pickup = 30,
+			color = Color3.fromRGB(236, 206, 112), start = 300, cap = 300, pickup = 30,
 		},
 		rifle = {
 			name = "RIFLE AMMO", short = "RIFLE",
@@ -18509,6 +18510,7 @@ task.spawn(function()
 	end
 
 	State.resetAmmoForNewLife = function(player)
+		-- Fresh run: full LIGHT pool (max pistol ammo) and a reset starter-grant list.
 		State.ammo[player] = State.startingAmmo()
 		State.ammoGranted[player] = { pistol = true }
 		State.outOfAmmoAt[player] = nil
