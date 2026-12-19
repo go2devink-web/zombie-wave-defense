@@ -1278,6 +1278,7 @@ local State = {
 	weeklyClaimed = {},
 	weeklyNotified = {},
 	lifetimeStats = {},
+	indexKills = {},
 	achievements = {},
 	selectedTitle = {},
 	challengeTab = {},
@@ -13300,6 +13301,13 @@ savePlayer = function(player)
 			table.insert(achievementsOut, id)
 		end
 	end
+	local indexKillsOut = {}
+	for variant, count in pairs(State.indexKills[player] or {}) do
+		if State.INDEX_VARIANT_SET and State.INDEX_VARIANT_SET[variant]
+			and type(count) == "number" and count > 0 then
+			indexKillsOut[variant] = math.floor(count)
+		end
+	end
 
 	local data = {
 		coins = stats.Coins.Value,
@@ -13327,6 +13335,7 @@ savePlayer = function(player)
 		challengeDaily = { day = dailyDayOut, stats = dailyStatsOut, claimed = dailyClaimedOut },
 		challengeWeekly = { week = weeklyWeekOut, stats = weeklyStatsOut, claimed = weeklyClaimedOut },
 		lifetimeStats = lifetimeOut,
+		indexKills = indexKillsOut,
 		achievements = achievementsOut,
 		title = State.selectedTitle[player] or "",
 		loadout = loadout,
@@ -13489,6 +13498,16 @@ local function loadPlayer(player)
 				end
 			end
 			State.achievements[player] = restoredAch
+		end
+		if type(data.indexKills) == "table" then
+			local restoredIndex = {}
+			for variant, count in pairs(data.indexKills) do
+				if type(variant) == "string" and State.INDEX_VARIANT_SET and State.INDEX_VARIANT_SET[variant]
+					and type(count) == "number" and count > 0 then
+					restoredIndex[variant] = math.clamp(math.floor(count), 0, 1000000000)
+				end
+			end
+			State.indexKills[player] = restoredIndex
 		end
 		if type(data.challengeDaily) == "table" then
 			local daily = data.challengeDaily
@@ -18876,6 +18895,55 @@ task.spawn(function()
 	end
 	State.TITLE_ROWS = TITLE_ROWS
 
+	-- ZOMBIE INDEX: every zombie type in the game (12 common / mutant kinds +
+	-- 5 bosses) with lifetime kill counts, shown on the INDEX tab next to your
+	-- personal records (best survival time, boss kills, cures, totals).
+	local INDEX_ZOMBIES = {
+		{ variant = "normal", name = "REGULAR ZOMBIE", desc = "The standard green shambler - found all over town." },
+		{ variant = "sprinter", name = "SPRINTER", desc = "Red-skinned runner that bursts into a 1.8s sprint." },
+		{ variant = "crawler", name = "CRAWLER", desc = "Low to the ground; rises from fresh corpses." },
+		{ variant = "spitter", name = "SPITTER", desc = "Keeps its distance and lobs poison pools." },
+		{ variant = "bloater", name = "BLOATER", desc = "Swollen exploder - bursts into toxic gas on death." },
+		{ variant = "stalker", name = "STALKER", desc = "Pitch-black night hunter with a fast lunge." },
+		{ variant = "brute", name = "BRUTE", desc = "Four-armed brute from the hospital's mutant zone." },
+		{ variant = "runner", name = "3-LEG RUNNER", desc = "Three-legged yellow sprinter around Mercy Hospital." },
+		{ variant = "juggernaut", name = "ARMORED JUGGERNAUT", desc = "Slow tank that shrugs off 45% of damage." },
+		{ variant = "hivemother", name = "HIVE MOTHER", desc = "Births a brood of runners and bursts into crawlers." },
+		{ variant = "crow", name = "INFECTED CROW", desc = "Circles overhead, then dives down to peck." },
+		{ variant = "dog", name = "INFECTED DOG", desc = "Packs of lunging biters from the K9 Kennel." },
+		{ variant = "boss1", name = "THE ABOMINATION", desc = "100-kill milestone boss at the fort gate.", boss = true },
+		{ variant = "boss2", name = "SPRINT REAPER", desc = "300-kill milestone boss at the fort gate.", boss = true },
+		{ variant = "boss3", name = "MUTANT COLOSSUS", desc = "500-kill milestone boss at the fort gate.", boss = true },
+		{ variant = "doctor", name = "THE DOCTOR", desc = "Boss of the B7 Research Bunker under Mercy Hospital.", boss = true },
+		{ variant = "mech", name = "ZOMBIE MECH", desc = "1,000-kill super boss that rises in the fog.", boss = true },
+	}
+	local INDEX_VARIANT_SET = {}
+	for _, def in ipairs(INDEX_ZOMBIES) do
+		INDEX_VARIANT_SET[def.variant] = def
+	end
+	State.INDEX_ZOMBIES = INDEX_ZOMBIES
+	State.INDEX_VARIANT_SET = INDEX_VARIANT_SET
+	local BOSS_INDEX_DEFS = {}
+	for _, def in ipairs(INDEX_ZOMBIES) do
+		if def.boss then
+			table.insert(BOSS_INDEX_DEFS, def)
+		end
+	end
+
+	-- Lifetime kills of one zombie variant. Bosses also read the older
+	-- State.bossKills save table so kills from before the index existed count.
+	State.indexKillCount = function(player, variant)
+		local count = (State.indexKills[player] and State.indexKills[player][variant]) or 0
+		if BOSS_INFO[variant] then
+			local kills = State.bossKills[player]
+			local saved = (kills and kills[variant]) or 0
+			if saved > count then
+				count = saved
+			end
+		end
+		return count
+	end
+
 	-- Deterministic LCG pick of 3 pool entries for a seed (day / week number).
 	local function pickThree(pool, seed)
 		local indices = {}
@@ -18937,6 +19005,7 @@ task.spawn(function()
 		if not State.weeklyClaimed[player] then State.weeklyClaimed[player] = {} end
 		if not State.weeklyNotified[player] then State.weeklyNotified[player] = {} end
 		if not State.lifetimeStats[player] then State.lifetimeStats[player] = {} end
+		if not State.indexKills[player] then State.indexKills[player] = {} end
 		if not State.achievements[player] then State.achievements[player] = {} end
 	end
 	State.ensureChallenges = ensurePeriods
@@ -19093,6 +19162,11 @@ task.spawn(function()
 			table.insert(keys, "melee")
 		elseif zombie.lastHitKind == "throw" then
 			table.insert(keys, "throws")
+		end
+		-- Zombie Index: lifetime kill count for this exact variant.
+		if zombie.variant and State.indexKills[player] then
+			local indexTable = State.indexKills[player]
+			indexTable[zombie.variant] = (indexTable[zombie.variant] or 0) + 1
 		end
 		bumpStats(player, keys, 1)
 	end
@@ -19432,13 +19506,15 @@ task.spawn(function()
 
 		local tabs = {
 			daily = makeButton("ChallengeTabDaily", "DAILY", UDim2.new(0.04, 0, 0.118, 0),
-				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
-			weekly = makeButton("ChallengeTabWeekly", "WEEKLY", UDim2.new(0.27, 0, 0.118, 0),
-				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
-			achievements = makeButton("ChallengeTabAchievements", "ACHIEVEMENTS", UDim2.new(0.50, 0, 0.118, 0),
-				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
-			titles = makeButton("ChallengeTabTitles", "TITLES", UDim2.new(0.73, 0, 0.118, 0),
-				UDim2.new(0.215, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 18),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+			weekly = makeButton("ChallengeTabWeekly", "WEEKLY", UDim2.new(0.224, 0, 0.118, 0),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+			achievements = makeButton("ChallengeTabAchievements", "ACHIEVEMENTS", UDim2.new(0.408, 0, 0.118, 0),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+			titles = makeButton("ChallengeTabTitles", "TITLES", UDim2.new(0.592, 0, 0.118, 0),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+			index = makeButton("ChallengeTabIndex", "ZOMBIE INDEX", UDim2.new(0.776, 0, 0.118, 0),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
 		}
 
 		local rows = {}
@@ -19554,6 +19630,9 @@ task.spawn(function()
 			return math.max(1, math.ceil(#ACHIEVEMENTS / PAGE_SIZE))
 		elseif tab == "titles" then
 			return math.max(1, math.ceil(#TITLE_ROWS / PAGE_SIZE))
+		elseif tab == "index" then
+			-- Page 1 = personal records, pages 2+ = the zombie index entries.
+			return 1 + math.max(1, math.ceil(#INDEX_ZOMBIES / PAGE_SIZE))
 		end
 		return 1
 	end
@@ -19566,7 +19645,7 @@ task.spawn(function()
 		end
 		ensurePeriods(player)
 		local tab = State.challengeTab[player] or "daily"
-		if tab ~= "daily" and tab ~= "weekly" and tab ~= "achievements" and tab ~= "titles" then
+		if tab ~= "daily" and tab ~= "weekly" and tab ~= "achievements" and tab ~= "titles" and tab ~= "index" then
 			tab = "daily"
 			State.challengeTab[player] = tab
 		end
@@ -19578,7 +19657,7 @@ task.spawn(function()
 		local totalPages = pageCount(tab)
 		local page = math.clamp(math.floor(tonumber(State.challengePage[player]) or 1), 1, totalPages)
 		State.challengePage[player] = page
-		local paged = tab == "achievements" or tab == "titles"
+		local paged = tab == "achievements" or tab == "titles" or tab == "index"
 		ui.claimAll.Visible = tab == "daily" or tab == "weekly"
 		ui.claimAll.Active = ui.claimAll.Visible
 		ui.prev.Visible = paged
@@ -19629,7 +19708,7 @@ task.spawn(function()
 					row.state.Text = unlocked and "UNLOCKED" or "LOCKED"
 					row.state.TextColor3 = unlocked and Color3.fromRGB(120, 235, 150) or Color3.fromRGB(140, 148, 160)
 				end
-			else
+			elseif tab == "titles" then
 				local entry = TITLE_ROWS[(page - 1) * PAGE_SIZE + index]
 				if entry then
 					local unlocked = entry.achievement == nil or State.achievements[player][entry.achievement] == true
@@ -19646,6 +19725,82 @@ task.spawn(function()
 					row.state.TextColor3 = equipped and Color3.fromRGB(255, 214, 110)
 						or (unlocked and Color3.fromRGB(120, 235, 150) or Color3.fromRGB(140, 148, 160))
 				end
+			else
+				-- ZOMBIE INDEX tab: page 1 = personal records, pages 2+ = every
+				-- zombie type with its lifetime kill count.
+				if page == 1 then
+					local life = State.lifetimeStats[player] or {}
+					local indexTotal = 0
+					local mostDef, mostCount = nil, 0
+					for _, def in ipairs(INDEX_ZOMBIES) do
+						local count = State.indexKillCount(player, def.variant)
+						indexTotal += count
+						if not def.boss and count > mostCount then
+							mostDef = def
+							mostCount = count
+						end
+					end
+					local bossTotal = 0
+					for _, def in ipairs(BOSS_INDEX_DEFS) do
+						bossTotal += State.indexKillCount(player, def.variant)
+					end
+					local bestTime = math.max(State.bestSurvival[player] or 0, life.survive or 0)
+					local totalKills = math.max(life.kills or 0, indexTotal)
+					local cures = math.max(State.cures[player] or 0, life.cures or 0)
+					local boss1 = State.indexKillCount(player, "boss1")
+					local boss2 = State.indexKillCount(player, "boss2")
+					local boss3 = State.indexKillCount(player, "boss3")
+					local doctor = State.indexKillCount(player, "doctor")
+					local mech = State.indexKillCount(player, "mech")
+					local records = {
+						{ title = "BEST SURVIVAL TIME", desc = "Longest single run in town (personal record)", value = formatDuration(bestTime), state = "PERSONAL RECORD", highlight = true },
+						{ title = "BOSS KILLS", desc = "Every boss defeated: Abomination, Sprint Reaper, Colossus, Doctor and Mech", value = "x" .. bossTotal, state = "BOSS RECORD", highlight = bossTotal > 0 },
+						{ title = "THE ABOMINATION", desc = "100-kill milestone boss at the fort gate", value = "x" .. boss1, state = "BOSS", highlight = boss1 > 0 },
+						{ title = "SPRINT REAPER", desc = "300-kill milestone boss at the fort gate", value = "x" .. boss2, state = "BOSS", highlight = boss2 > 0 },
+						{ title = "MUTANT COLOSSUS", desc = "500-kill milestone boss at the fort gate", value = "x" .. boss3, state = "BOSS", highlight = boss3 > 0 },
+						{ title = "THE DOCTOR", desc = "Boss of the B7 Research Bunker (10-minute respawn)", value = "x" .. doctor, state = "BOSS", highlight = doctor > 0 },
+						{ title = "ZOMBIE MECH", desc = "1,000-kill super boss (returns every 1,000 kills)", value = "x" .. mech, state = "BOSS", highlight = mech > 0 },
+						{ title = "INFECTIONS ENDED", desc = "Times you cured the town in the End the Infection finale", value = "x" .. cures, state = "CURES", highlight = cures > 0 },
+						{ title = "TOTAL ZOMBIES KILLED", desc = "Lifetime kills across every server", value = tostring(math.floor(totalKills)), state = "LIFETIME", highlight = totalKills > 0 },
+						{ title = "MOST-KILLED ZOMBIE", desc = mostDef and ("Your favourite target: " .. mostDef.name) or "Kill a zombie to fill this in", value = mostDef and ("x" .. mostCount) or "-", state = "FAVOURITE", highlight = mostDef ~= nil },
+					}
+					for rowIndex = 1, PAGE_SIZE do
+						local rec = records[rowIndex]
+						if rec then
+							local row = ui.rows[rowIndex]
+							row.button.Visible = true
+							row.button.BackgroundColor3 = rec.highlight and Color3.fromRGB(44, 38, 22) or Color3.fromRGB(24, 29, 40)
+							row.title.Text = rec.title
+							row.title.TextColor3 = rec.highlight and Color3.fromRGB(255, 224, 140) or Color3.fromRGB(232, 236, 244)
+							row.desc.Text = rec.desc
+							row.reward.Text = rec.value
+							row.reward.TextColor3 = rec.highlight and Color3.fromRGB(255, 214, 120) or Color3.fromRGB(190, 198, 212)
+							row.state.Text = rec.state
+							row.state.TextColor3 = rec.highlight and Color3.fromRGB(120, 235, 150) or Color3.fromRGB(150, 160, 176)
+						end
+					end
+				else
+					local def = INDEX_ZOMBIES[(page - 2) * PAGE_SIZE + index]
+					if def then
+						local count = State.indexKillCount(player, def.variant)
+						local seen = count > 0
+						row.button.Visible = true
+						row.button.BackgroundColor3 = seen
+							and (def.boss and Color3.fromRGB(40, 30, 24) or Color3.fromRGB(26, 36, 44))
+							or Color3.fromRGB(22, 26, 34)
+						row.title.Text = def.name .. (def.boss and "  [BOSS]" or "")
+						row.title.TextColor3 = seen
+							and (def.boss and Color3.fromRGB(255, 166, 120) or Color3.fromRGB(232, 236, 244))
+							or Color3.fromRGB(112, 120, 134)
+						row.desc.Text = def.desc
+						row.reward.Text = "KILLS  x" .. count
+						row.reward.TextColor3 = seen and Color3.fromRGB(255, 214, 120) or Color3.fromRGB(116, 124, 138)
+						row.state.Text = seen and (def.boss and "BOSS SLAIN" or "INDEXED") or "NOT YET SLAIN"
+						row.state.TextColor3 = seen
+							and (def.boss and Color3.fromRGB(255, 170, 126) or Color3.fromRGB(120, 235, 150))
+							or Color3.fromRGB(130, 138, 152)
+					end
+				end
 			end
 		end
 
@@ -19661,10 +19816,16 @@ task.spawn(function()
 			ui.pageLabel.Text = string.format("PAGE %d / %d", page, totalPages)
 			ui.pageLabel.TextColor3 = Color3.fromRGB(200, 210, 226)
 			ui.hint.Text = "ACHIEVEMENTS UNLOCK PERMANENTLY AND PAY OUT AUTOMATICALLY. MOST ALSO GRANT A TITLE."
-		else
+		elseif tab == "titles" then
 			ui.pageLabel.Text = string.format("PAGE %d / %d", page, totalPages)
 			ui.pageLabel.TextColor3 = Color3.fromRGB(200, 210, 226)
 			ui.hint.Text = "CLICK AN UNLOCKED TITLE TO SHOW IT ABOVE YOUR CHARACTER. TITLES COME FROM ACHIEVEMENTS."
+		else
+			ui.pageLabel.Text = string.format("%s  %d / %d", page == 1 and "RECORDS" or "ZOMBIE INDEX", page, totalPages)
+			ui.pageLabel.TextColor3 = Color3.fromRGB(255, 224, 150)
+			ui.hint.Text = page == 1
+				and "PERSONAL RECORDS - BEST SURVIVAL TIME, BOSS KILLS AND TOTALS. PRESS NEXT FOR THE ZOMBIE INDEX."
+				or "EVERY ZOMBIE TYPE YOU HAVE KILLED - LIFETIME COUNTS, SAVED FOREVER. PRESS PREV FOR YOUR RECORDS."
 		end
 	end
 
@@ -19721,7 +19882,7 @@ task.spawn(function()
 			end
 			ensurePeriods(player)
 			if action == "tab" then
-				if arg == "daily" or arg == "weekly" or arg == "achievements" or arg == "titles" then
+				if arg == "daily" or arg == "weekly" or arg == "achievements" or arg == "titles" or arg == "index" then
 					State.challengeTab[player] = arg
 					State.challengePage[player] = 1
 					State.refreshChallengeUi(player)
@@ -21272,6 +21433,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.weeklyClaimed[player] = nil
 	State.weeklyNotified[player] = nil
 	State.lifetimeStats[player] = nil
+	State.indexKills[player] = nil
 	State.achievements[player] = nil
 	State.selectedTitle[player] = nil
 	State.challengeTab[player] = nil

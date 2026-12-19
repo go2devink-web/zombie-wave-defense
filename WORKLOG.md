@@ -3185,3 +3185,63 @@ plus titles (like THE UNKNOWN SURVIVOR, ZOMBIE SLAYER, CUREBORN and more).
   and paging, claim a completed daily, confirm achievement toast + payout,
   equip a title and see the gold tag above your character (also after
   respawn), and rejoin to confirm challenges / achievements / title persist.
+
+### 2026-12-19 - v54: Zombie Index tab (lifetime kills for every zombie + personal records)
+
+Requested: a zombie index that indexes all the zombies you have killed, plus
+personal records of time survived and boss kills.
+
+- **New 5th tab "ZOMBIE INDEX"** on the Challenge Board panel (tabs resized
+  to five: DAILY, WEEKLY, ACHIEVEMENTS, TITLES, ZOMBIE INDEX; new button
+  `ChallengeTabIndex` wired in the client to `ChallengeAction("tab", "index")`,
+  server accepts "index"; `pageCount("index")` = 1 + ceil(17 / 10) = 3 pages).
+- **Lifetime per-variant kill tracking:** `State.indexKills[player][variant]`
+  is incremented in `State.trackKill` for every kill credited to the player
+  (all 17 spawnable variants: normal, sprinter, crawler, spitter, bloater,
+  stalker, brute, runner, juggernaut, hivemother, crow, dog, boss1, boss2,
+  boss3, doctor, mech). `State.indexKillCount(player, variant)` returns the
+  count and, for the five bosses, merges the older `State.bossKills` table
+  with max() so kills from before the index existed still count.
+- **INDEX_ZOMBIES** (17 defs with variant / name / desc / boss flag) +
+  `State.INDEX_VARIANT_SET` (variant set derived from ZOMBIE_MODEL_NAMES +
+  default "normal"). `INDEX_ZOMBIES` order puts the 10 common/mutant zombies
+  on page 2 (Regular, Sprinter, Crawler, Spitter, Bloater, Stalker, Brute,
+  3-Leg Runner, Armored Juggernaut, Hive Mother) and Crow, Dog + the 5 bosses
+  on page 3.
+- **Page 1 - RECORDS (10 rows):** BEST SURVIVAL TIME
+  (`formatDuration(max(bestSurvival, lifetime survive))`), BOSS KILLS total,
+  THE ABOMINATION, SPRINT REAPER, MUTANT COLOSSUS, THE DOCTOR, ZOMBIE MECH
+  (each with its own count), INFECTIONS ENDED (cures), TOTAL ZOMBIES KILLED
+  (`max(lifetime kills, sum of index counts)`), MOST-KILLED ZOMBIE (highest
+  non-boss index count). Page label reads `RECORDS 1 / 3` or
+  `ZOMBIE INDEX 2 / 3` / `3 / 3`; hint lines explain the pages.
+- **Index rows (pages 2-3):** name (+ `[BOSS]`), short description,
+  `KILLS  xN` and state: killed at least once -> `INDEXED` (green) or
+  `BOSS SLAIN` (warm, row tinted); never killed -> greyed out `NOT YET SLAIN`.
+- **Saving:** `indexKills` written by savePlayer (variant keys validated via
+  `State.INDEX_VARIANT_SET`, counts floored), restored by loadPlayer, and
+  `State.indexKills[player]` cleaned in PlayerRemoving; initialised in
+  `ensurePeriods`. New State field `indexKills = {}`.
+- **Tests:** server + client compile clean, globals unchanged. New
+  `check_index.py`: parsed the real source - 17 index entries (12 + 5 bosses),
+  unique variants/names, exactly the same set as every `ZOMBIE_MODEL_NAMES`
+  variant plus the default "normal"; 5 tab buttons created in order
+  (Daily / Weekly / Achievements / Titles / Index) with the client wired to
+  ChallengeTabIndex; trackKill counter, save, load and cleanup hooks present.
+  New Luau simulation `test_index.luau` passed: fresh records all zero, 3
+  pages (RECORDS + 10 + 7), per-variant counters + most-killed + total, boss
+  counts merging old bossKills (saved 5 + 2 + 4 = 11, old-only saves credit),
+  best-time from max(bestSurvival, lifetime) (5:12 -> 6:40), cures max, save
+  validation (unknown variants dropped, fractions floored), unseen variants
+  staying at 0. Earlier challenges, ammo, v51, finale, loadout and compass
+  sims still pass. Place rebuilt (~855 KB).
+- README: status note, summary, 5-tab sentence, new "Zombie Index & personal
+  records" subsection (records list + the 17 types + INDEXED / NOT YET SLAIN),
+  panel controls, saved progress, tuning bullet, savePlayer shape, roadmap,
+  known limits; WORKLOG this entry.
+
+**Next**
+
+- Playtest v54 in Studio: open the CHALLENGE BOARD pad, switch to ZOMBIE
+  INDEX, check RECORDS page 1 and pages 2-3, kill a few zombie types and watch
+  counts appear, then rejoin to confirm the index and records persist.
