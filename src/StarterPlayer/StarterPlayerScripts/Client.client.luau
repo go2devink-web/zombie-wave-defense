@@ -40,13 +40,18 @@ local ghost = nil
 -- of tapping anywhere on the screen (which would fight with the camera).
 local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
--- Camera: first person everywhere, except the death lobby where the server
--- sets LobbyThirdPerson and the camera pulls back to classic third person.
+-- Camera: first person everywhere, except the death lobby (LobbyThirdPerson)
+-- and while you are downed (Downed) - both pull the camera back to classic
+-- third person so you can see your character waiting for a revive.
 local LOBBY_MIN_ZOOM = 8
 local LOBBY_MAX_ZOOM = 12
 
+local function thirdPersonActive()
+	return player:GetAttribute("LobbyThirdPerson") == true or player:GetAttribute("Downed") == true
+end
+
 local function applyCameraMode()
-	local inLobby = player:GetAttribute("LobbyThirdPerson") == true
+	local inLobby = thirdPersonActive()
 	if inLobby then
 		if player.CameraMode ~= Enum.CameraMode.Classic then
 			player.CameraMode = Enum.CameraMode.Classic
@@ -72,6 +77,7 @@ end
 
 applyCameraMode()
 player:GetAttributeChangedSignal("LobbyThirdPerson"):Connect(applyCameraMode)
+player:GetAttributeChangedSignal("Downed"):Connect(applyCameraMode)
 player:GetPropertyChangedSignal("CameraMode"):Connect(applyCameraMode)
 player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(applyCameraMode)
 player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(applyCameraMode)
@@ -161,6 +167,9 @@ local SLOT_KEYS = {
 
 local function tryFire()
 	if buildMode then
+		return
+	end
+	if player:GetAttribute("Downed") == true then
 		return
 	end
 	if not holding or not toolEquipped() then
@@ -293,7 +302,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		if player:GetAttribute("LobbyThirdPerson") ~= true then
+		if not thirdPersonActive() then
 			setAim(true)
 		end
 		return
@@ -532,7 +541,7 @@ if isTouchDevice then
 
 	aimButton.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if player:GetAttribute("LobbyThirdPerson") ~= true then
+			if not thirdPersonActive() then
 				setAim(true)
 				aimButton.BackgroundTransparency = 0.08
 			end
@@ -615,7 +624,7 @@ local function updateAimCamera(delta)
 	if not camera then
 		return
 	end
-	local activeAim = aiming and player:GetAttribute("LobbyThirdPerson") ~= true
+	local activeAim = aiming and not thirdPersonActive()
 	local targetFov = BASE_FOV
 	if activeAim then
 		-- Sight mods shrink the aimed field of view (ScopeZoom < 1 = more zoom).
@@ -699,7 +708,7 @@ local function refreshCrosshair()
 	end
 	crosshair.BackgroundColor3 = onZombie and Color3.fromRGB(255, 84, 64) or Color3.fromRGB(255, 255, 255)
 	crosshair.Size = onZombie and UDim2.fromOffset(7, 7) or UDim2.fromOffset(5, 5)
-	crosshair.BackgroundTransparency = scopeGui.Enabled and 1 or 0.2
+	crosshair.BackgroundTransparency = (scopeGui.Enabled or player:GetAttribute("Downed") == true) and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
 
@@ -1487,7 +1496,7 @@ do
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not camera or not root or not humanoid or humanoid.Health <= 0
-			or player:GetAttribute("LobbyThirdPerson") == true
+			or thirdPersonActive()
 			or root.Position.Y < -20 then
 			if compassGui.Enabled then
 				compassGui.Enabled = false
@@ -1541,6 +1550,81 @@ do
 			waypointLabel.TextTransparency = offEdge and 0.25 or (pulse * 0.22)
 		else
 			waypointLabel.Visible = false
+		end
+	end)
+end
+
+----------------------------------------------------------------
+-- DOWNED OVERLAY (client): red pulsing screen edges while the server has you
+-- downed (player attribute "Downed"), and a short green flash when you get
+-- back up. The camera switches to third person and the crosshair hides through
+-- the same attribute (see thirdPersonActive / refreshCrosshair above).
+----------------------------------------------------------------
+do
+	local downGui = Instance.new("ScreenGui")
+	downGui.Name = "DownedOverlay"
+	downGui.ResetOnSpawn = false
+	downGui.IgnoreGuiInset = true
+	downGui.DisplayOrder = 27
+	downGui.Enabled = false
+	downGui.Parent = playerGui
+
+	local edges = {}
+	local function makeEdge(name, size, position, anchor)
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.Size = size
+		frame.Position = position
+		frame.AnchorPoint = anchor or Vector2.new(0, 0)
+		frame.BackgroundColor3 = Color3.fromRGB(130, 18, 12)
+		frame.BackgroundTransparency = 0.72
+		frame.BorderSizePixel = 0
+		frame.Active = false
+		frame.Parent = downGui
+		table.insert(edges, frame)
+	end
+	makeEdge("Top", UDim2.fromScale(1, 0.16), UDim2.fromScale(0, 0))
+	makeEdge("Bottom", UDim2.fromScale(1, 0.2), UDim2.fromScale(0, 1), Vector2.new(0, 1))
+	makeEdge("Left", UDim2.fromScale(0.1, 1), UDim2.fromScale(0, 0))
+	makeEdge("Right", UDim2.fromScale(0.1, 1), UDim2.fromScale(1, 0), Vector2.new(1, 0))
+
+	local wasDowned = false
+	local reviveFlashUntil = 0
+
+	player:GetAttributeChangedSignal("Downed"):Connect(function()
+		local downed = player:GetAttribute("Downed") == true
+		if wasDowned and not downed then
+			reviveFlashUntil = os.clock() + 0.55
+		end
+		wasDowned = downed
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local downed = player:GetAttribute("Downed") == true
+		if downed then
+			wasDowned = true
+			downGui.Enabled = true
+			local pulse = 0.5 + 0.5 * math.sin(now * 5.5)
+			local transparency = 0.62 + pulse * 0.14
+			for _, edge in ipairs(edges) do
+				edge.BackgroundColor3 = Color3.fromRGB(130, 18, 12)
+				edge.BackgroundTransparency = transparency
+			end
+		elseif now < reviveFlashUntil then
+			downGui.Enabled = true
+			local alpha = (reviveFlashUntil - now) / 0.55
+			for _, edge in ipairs(edges) do
+				edge.BackgroundColor3 = Color3.fromRGB(120, 235, 170)
+				edge.BackgroundTransparency = 1 - alpha * 0.45
+			end
+		else
+			if downGui.Enabled then
+				downGui.Enabled = false
+			end
+			if wasDowned then
+				wasDowned = false
+			end
 		end
 	end)
 end

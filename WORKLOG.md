@@ -2859,3 +2859,97 @@ pass.
 **Next**
 
 - Playtest and publish in Roblox Studio; nothing else planned.
+
+### 2026-12-19 - v51: downed + revive, infected crows & dogs, Rotten Roost Farm + K9 Kennel
+
+Requested: co-op downed + revive, new enemy types (infected crows that fly
+and swoop down, infected dogs that sprint and bite) and more landmarks.
+
+- **Downed + revive** (new "DOWNED + REVIVE" block before BOOT):
+  - Every player damage source now goes through `State.hurtPlayer(player,
+    amount)`: zombie bite, boss slam, boss charge, Mech stomp, bloater burst,
+    poison pools and crow pecks. It respects ForceFields; a lethal hit calls
+    `State.downPlayer` instead of killing.
+  - Downed: Health pinned at 1, attribute `Downed = true`, JumpHeight 0,
+    tools unequipped, crawl speed 4 (`State.updateSpeed`), zombies and crows
+    ignore downed players, `shoot()` refuses to fire. A `DownedBillboard` above
+    the head shows `<NAME> IS DOWN`, the state and a progress bar.
+  - **Second wind (solo-friendly):** the first knockdown of every life auto-
+    revives after **6s** at 40% HP (min 30) with a 1.6s invisible ForceField
+    (consumes `State.secondWind[player]`; reset to true in
+    `onCharacterAdded`).
+  - **Teammate revive:** any standing, non-lobby player within **9 studs**
+    fills the revive bar; at **2.6s** the downed player gets up at 50% HP (min
+    35) with the 1.6s ForceField, gun re-equipped, WITHOUT using their second
+    wind. Progress decays 0.35/s when nobody is near.
+  - **Bleed-out:** with second wind spent and nobody near, 24s after going
+    down the state is cleared and `humanoid.Health = 0` runs the normal death
+    flow (Died handler -> lobby -> fresh pistol run). The Died handler,
+    `onCharacterAdded` and PlayerRemoving all call `State.clearDowned`.
+  - A downed player can still crawl onto the bunker elevator; vehicles simply
+    stop because the seat occupant becomes nil.
+  - Client: `thirdPersonActive()` = LobbyThirdPerson OR Downed drives the
+    camera mode, aim checks and compass hide; `tryFire` returns and the
+    crosshair hides while downed; new `DownedOverlay` ScreenGui pulses red
+    screen edges and flashes green for 0.55s when revived.
+- **Infected crows** (variant `crow`, ambient outdoor only):
+  - Model: black carrion bird - Body, Head, Beak, red neon eyes, WingL/WingR,
+    Tail, Talons, neck ruff. Spawns at height 18. Pivot height 18.
+  - AI `State.updateCrow`: circles the nearest eligible outdoor player (or its
+    home spot) at 11-17 studs radius, 16-20 studs up, 0.8 rad/s; every 3-5.2s,
+    if within 28 studs, screeches (`SFX.crowScreech`) and dives at 30 studs/s
+    for up to 2.3s, pecking for `crowDamage` 10 on contact (within 3.4 studs)
+    then climbing at 15 studs/s for ~2.4s. Dives abort when the target goes
+    indoors / downed / gone. Wings flap and fold in dives; banks while
+    circling. Runs from the zombie heartbeat's `if zombie.crow then ...
+    continue` branch after wire/burn ticks.
+  - Stats: HP 24-32, 17 flying, 10 dmg, 12 coins; flocks of 1-3 spawn.
+- **Infected dogs** (variant `dog`, ambient outdoor only):
+  - Model: mangy quadruped - Torso, Head, Snout, Nose, Teeth, Fangs, Ears,
+    red eyes, torn red Collar + Tag, exposed Ribs, Sore patches, 4 legs + 4
+    paws, Tail. Pivot height 1.55 (paws rest ~0.05 above ground).
+  - Reuses the normal zombie chase loop (doors, barricades, walls, target
+    scan). Lunge block in the movement section: when 6-24 studs from a player
+    and off cooldown (3.2-5.0s) it snarls (`SFX.dogSnarl`) and lunges at 1.6x
+    speed (24.8 studs/s) for 0.55s. Bites for 14 (standard 1.2s cooldown).
+    `State.animateDog` replaces `animateZombie` at the bottom of the loop:
+    bounding gallop (front/back leg pairs, offset paws), stretched leap pose
+    while lunging, snapping front legs when biting, wagging tail.
+  - Stats: HP 52-64, 15.5 speed, 14 dmg, 14 coins; 35% chance of a second dog.
+- **Spawn mix:** `spawnAmbientZombie` now rolls animals before the normal
+  variant roll: 6% dog / 7% crow by day, 9% / 10% at night, +3% / +4% during a
+  Blood Moon, +24% dog near the kennel and +22% crow near the farm (all
+  outdoor points only; interior spawns never get animals).
+- **New landmarks** (inside `buildWorld()` right after House B):
+  - **ROTTEN ROOST FARM** at (150, -176), 54x36, population 10, barn-red
+    walls: free Auto Shotgun + Shotgun racks, medkit/beans/soda table, burger
+    and soda on the floor, water, 70-coin stash table, Light Trigger mod case,
+    two lamps, a big silo with red dome, hay bales (some stacked) and a crow
+    weather vane on the roof. Sets `State.crowFarm`.
+  - **K9 KENNEL** at (-158, -142), 46x30, population 9: 8 metal wall cages
+    (4 per side: back, sides, top, pad), free Throwing Knives + Spiked Bat
+    racks, 2 medkit + water table, 75-coin stash table, Foregrip mod case, two
+    lamps, two doghouses and two water bowls outside. Sets `State.dogKennel`.
+- **SFX:** `SFX.dogSnarl` (zombie growl ID at 1.38x speed) and
+  `SFX.crowScreech` (second growl ID at 1.8x).
+- **Tests:** `luau-compile` clean for server and client; `luau-analyze` only
+  the usual Roblox globals. New Luau simulation (10 groups) passed: solo
+  hurt -> down -> second wind at 6s (40 HP) -> forcefield -> second down ->
+  bleed out at 24s; co-op revive in 2.6s at 50 HP keeping second wind;
+  9-stud range + 0.35/s decay when the helper steps out; 200 max HP -> 100 /
+  80 and 40 max HP -> 30 floor; third knockdown needs the team; crow orbit ->
+  dive -> peck -> climb -> circle; dive abort when target hides; 20-stud dive
+  pecks in 0.72s; dog lunge window / speed / length / cooldown; paw geometry;
+  spawn odds stay under 100%. Earlier finale / loadout / compass-hit sims
+  still pass. Place rebuilt (~760 KB).
+- README: status note, summary, controls (downed + revive), map landmark list
+  + two landmark table rows, common-types rows + animal spawn paragraph,
+  new "Infected crows & dogs" subsection, known limits, tuning bullets
+  (animals + downed), savePlayer line, project layout, roadmap; WORKLOG this
+  entry.
+
+**Next**
+
+- Playtest v51 in Studio: get downed solo (6s second wind) and with a
+  teammate (stand within 9 studs), fight crows at Rotten Roost Farm and dogs
+  at K9 Kennel, check the new buildings for blocked doors or floating loot.

@@ -139,6 +139,19 @@ local CONFIG = {
 	hiveMotherBroodCount = 2,
 	hiveMotherBroodCap = 4,
 
+	-- Infected animals: dogs sprint, lunge and bite; crows circle overhead and
+	-- swoop down to peck. See the "INFECTED ANIMALS" block before BOOT.
+	dogHP = 52,
+	dogHPBonus = 12,
+	dogSpeed = 15.5,
+	dogDamage = 14,
+	dogCoins = 14,
+	crowHP = 24,
+	crowHPBonus = 8,
+	crowSpeed = 17,
+	crowDamage = 10,
+	crowCoins = 12,
+
 	zombieWallDamage = 4,
 	zombieWireDamage = 8,
 	zombieAggroRange = 32,
@@ -1248,6 +1261,10 @@ local State = {
 	maxSlots = {},
 	sprinting = {},
 	aiming = {},
+	-- Downed + revive system (see the "DOWNED + REVIVE" block before BOOT).
+	downed = {},
+	secondWind = {},
+	reviveCount = {},
 	level = {},
 	xp = {},
 	dailyDay = {},
@@ -1568,6 +1585,16 @@ do
 	SFX.zombieGrowl = function(position)
 		local id = math.random() < 0.65 and IDS.zombieGrowl or IDS.zombieGrowl2
 		playAt(id, position + Vector3.new(0, 2.6, 0), 0.42, 0.78 + math.random() * 0.38, 85, 3)
+	end
+
+	-- Infected dog snarl (a gruffer, higher-pitched growl) and a short sharp
+	-- crow screech for when a crow starts its dive.
+	SFX.dogSnarl = function(position)
+		playAt(IDS.zombieGrowl, position + Vector3.new(0, 1.2, 0), 0.5, 1.38 + math.random() * 0.14, 70, 1.2)
+	end
+
+	SFX.crowScreech = function(position)
+		playAt(IDS.zombieGrowl2, position, 0.34, 1.8 + math.random() * 0.18, 85, 1.4)
 	end
 
 	SFX.coin = function(position, volume)
@@ -3345,6 +3372,8 @@ local ZOMBIE_MODEL_NAMES = {
 	stalker = "StalkerZombie",
 	juggernaut = "ArmoredJuggernaut",
 	hivemother = "HiveMother",
+	dog = "InfectedDog",
+	crow = "InfectedCrow",
 	boss1 = "AbominationBoss",
 	boss2 = "SprintReaperBoss",
 	boss3 = "MutantColossusBoss",
@@ -4029,6 +4058,60 @@ local function buildZombieModel(variant)
 			eyeLight.Shadows = false
 			eyeLight.Parent = eyePart
 		end
+	elseif variant == "dog" then
+		-- Infected dog: a mangy quadruped that runs in a pack and lunges at
+		-- players. Pivot (Torso) sits 1.55 studs above the ground; front is -Z.
+		local FUR = Color3.fromRGB(96, 80, 66)
+		local FUR_DARK = Color3.fromRGB(68, 56, 48)
+		local FUR_LIGHT = Color3.fromRGB(116, 98, 82)
+		local MAT = Enum.Material.SmoothPlastic
+		local D_RED = Color3.fromRGB(255, 64, 42)
+		torso = add("Torso", Vector3.new(1.3, 1.0, 2.6), Vector3.new(0, 0, 0), FUR, MAT)
+		add("Head", Vector3.new(0.95, 0.85, 1.0), Vector3.new(0, 0.5, -1.65), FUR_LIGHT, MAT)
+		add("Snout", Vector3.new(0.52, 0.42, 0.68), Vector3.new(0, 0.36, -2.28), FUR, MAT)
+		detail("Nose", Vector3.new(0.26, 0.2, 0.14), Vector3.new(0, 0.46, -2.64), Color3.fromRGB(22, 20, 20), MAT)
+		detail("Teeth", Vector3.new(0.42, 0.14, 0.12), Vector3.new(0, 0.15, -2.5), Color3.fromRGB(232, 226, 206), MAT)
+		detail("FangL", Vector3.new(0.09, 0.24, 0.1), Vector3.new(-0.16, 0.06, -2.56), Color3.fromRGB(244, 238, 220), MAT)
+		detail("FangR", Vector3.new(0.09, 0.24, 0.1), Vector3.new(0.16, 0.06, -2.56), Color3.fromRGB(244, 238, 220), MAT)
+		detail("EarL", Vector3.new(0.22, 0.44, 0.26), Vector3.new(-0.32, 1.02, -1.5), FUR_DARK, MAT)
+		detail("EarR", Vector3.new(0.22, 0.44, 0.26), Vector3.new(0.32, 1.02, -1.5), FUR_DARK, MAT)
+		eye(-0.27, 0.64, -2.12, 0.17, 0.12, D_RED, Enum.Material.Neon)
+		eye(0.27, 0.64, -2.12, 0.17, 0.12, D_RED, Enum.Material.Neon)
+		-- Torn collar, ribs showing through the flank, infected patches.
+		detail("Collar", Vector3.new(0.98, 0.26, 0.34), Vector3.new(0, 0.28, -1.24), Color3.fromRGB(150, 48, 44), MAT)
+		detail("Tag", Vector3.new(0.2, 0.2, 0.08), Vector3.new(0, 0.02, -1.42), Color3.fromRGB(228, 190, 84), MAT)
+		detail("Rib1", Vector3.new(0.08, 0.46, 0.13), Vector3.new(-0.66, -0.06, 0.08), Color3.fromRGB(210, 198, 172), MAT)
+		detail("Rib2", Vector3.new(0.08, 0.46, 0.13), Vector3.new(-0.66, -0.06, 0.36), Color3.fromRGB(210, 198, 172), MAT)
+		detail("Rib3", Vector3.new(0.08, 0.42, 0.13), Vector3.new(-0.66, -0.06, 0.64), Color3.fromRGB(210, 198, 172), MAT)
+		detail("Sore1", Vector3.new(0.55, 0.08, 0.72), Vector3.new(0.28, 0.52, 0.3), Color3.fromRGB(126, 168, 98), MAT)
+		detail("Sore2", Vector3.new(0.36, 0.08, 0.42), Vector3.new(0.4, 0.52, -0.6), Color3.fromRGB(110, 152, 86), MAT)
+		add("LegFL", Vector3.new(0.34, 1.25, 0.42), Vector3.new(-0.48, -0.85, -0.95), FUR_DARK, MAT)
+		add("LegFR", Vector3.new(0.34, 1.25, 0.42), Vector3.new(0.48, -0.85, -0.95), FUR_DARK, MAT)
+		add("LegBL", Vector3.new(0.34, 1.25, 0.42), Vector3.new(-0.5, -0.85, 0.95), FUR_DARK, MAT)
+		add("LegBR", Vector3.new(0.34, 1.25, 0.42), Vector3.new(0.5, -0.85, 0.95), FUR_DARK, MAT)
+		detail("PawFL", Vector3.new(0.4, 0.24, 0.56), Vector3.new(-0.48, -1.4, -1.03), Color3.fromRGB(50, 42, 38), MAT)
+		detail("PawFR", Vector3.new(0.4, 0.24, 0.56), Vector3.new(0.48, -1.4, -1.03), Color3.fromRGB(50, 42, 38), MAT)
+		detail("PawBL", Vector3.new(0.4, 0.24, 0.56), Vector3.new(-0.5, -1.4, 0.87), Color3.fromRGB(50, 42, 38), MAT)
+		detail("PawBR", Vector3.new(0.4, 0.24, 0.56), Vector3.new(0.5, -1.4, 0.87), Color3.fromRGB(50, 42, 38), MAT)
+		add("Tail", Vector3.new(0.24, 0.24, 1.05), Vector3.new(0, 0.42, 1.72), FUR_DARK, MAT)
+	elseif variant == "crow" then
+		-- Infected crow: a small black carrion bird with red eyes. Body is the
+		-- pivot; wings and tail are re-posed every tick by State.updateCrow.
+		local FEATHER = Color3.fromRGB(34, 34, 40)
+		local FEATHER_DARK = Color3.fromRGB(24, 24, 30)
+		local MAT = Enum.Material.SmoothPlastic
+		local C_RED = Color3.fromRGB(255, 56, 40)
+		torso = add("Body", Vector3.new(0.9, 0.62, 1.8), Vector3.new(0, 0, 0), FEATHER, MAT)
+		add("Head", Vector3.new(0.58, 0.52, 0.62), Vector3.new(0, 0.3, -1.02), FEATHER, MAT)
+		add("Beak", Vector3.new(0.22, 0.16, 0.5), Vector3.new(0, 0.24, -1.5), Color3.fromRGB(214, 156, 58), MAT)
+		eye(-0.17, 0.4, -1.31, 0.11, 0.09, C_RED, Enum.Material.Neon)
+		eye(0.17, 0.4, -1.31, 0.11, 0.09, C_RED, Enum.Material.Neon)
+		add("WingL", Vector3.new(1.95, 0.09, 1.05), Vector3.new(-1.4, 0.14, 0), FEATHER_DARK, MAT)
+		add("WingR", Vector3.new(1.95, 0.09, 1.05), Vector3.new(1.4, 0.14, 0), FEATHER_DARK, MAT)
+		add("Tail", Vector3.new(0.6, 0.1, 0.85), Vector3.new(0, 0.1, 1.2), FEATHER_DARK, MAT)
+		detail("TalonL", Vector3.new(0.14, 0.34, 0.18), Vector3.new(-0.2, -0.42, -0.1), Color3.fromRGB(190, 150, 60), MAT)
+		detail("TalonR", Vector3.new(0.14, 0.34, 0.18), Vector3.new(0.2, -0.42, -0.1), Color3.fromRGB(190, 150, 60), MAT)
+		detail("NeckRuff", Vector3.new(0.7, 0.22, 0.5), Vector3.new(0, 0.2, -0.7), FEATHER_DARK, MAT)
 	else
 		-- Normal zombie: smooth classic green zombie with torn shirt and trousers.
 		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
@@ -4647,6 +4730,16 @@ spawnZombieAt = function(position, kind, building, variant)
 		speed = CONFIG.hiveMotherSpeed
 		damage = CONFIG.hiveMotherDamage
 		coinValue = CONFIG.hiveMotherCoins
+	elseif variant == "dog" then
+		maxHP = CONFIG.dogHP + math.random(0, CONFIG.dogHPBonus)
+		speed = CONFIG.dogSpeed
+		damage = CONFIG.dogDamage
+		coinValue = CONFIG.dogCoins
+	elseif variant == "crow" then
+		maxHP = CONFIG.crowHP + math.random(0, CONFIG.crowHPBonus)
+		speed = CONFIG.crowSpeed
+		damage = CONFIG.crowDamage
+		coinValue = CONFIG.crowCoins
 	else
 		maxHP = (interior and CONFIG.interiorHP or CONFIG.ambientHP)
 			+ math.random(0, interior and CONFIG.interiorHPBonus or CONFIG.ambientHPBonus)
@@ -4667,6 +4760,10 @@ spawnZombieAt = function(position, kind, building, variant)
 		pivotHeight = interior and 3.2 or 2.9
 	elseif variant == "hivemother" then
 		pivotHeight = interior and 3.1 or 2.8
+	elseif variant == "dog" then
+		pivotHeight = 1.55
+	elseif variant == "crow" then
+		pivotHeight = 18
 	else
 		pivotHeight = interior and 2.9 or 2.6
 	end
@@ -4734,6 +4831,27 @@ spawnZombieAt = function(position, kind, building, variant)
 		-- Only the Zombie Mech tracks damage per player (for its top-damage reward).
 		damageBy = variant == "mech" and {} or nil,
 	}
+	-- Infected dogs (ground lungers) and crows (sky circling swoopers) keep
+	-- their own small state tables; their custom movement lives in the
+	-- "INFECTED ANIMALS" block before BOOT (State.updateCrow / State.animateDog).
+	if variant == "crow" then
+		zombie.crow = true
+		zombie.crowPhase = "circle"
+		zombie.crowTarget = nil
+		zombie.crowAngle = math.random() * math.pi * 2
+		zombie.crowRadius = 11 + math.random() * 6
+		zombie.crowAlt = 16 + math.random() * 4
+		zombie.crowFlap = math.random() * 6.28
+		zombie.crowHome = Vector3.new(position.X, 0, position.Z)
+		zombie.nextDiveAt = os.clock() + 2.6 + math.random() * 3
+		zombie.lastScreech = -10
+	elseif variant == "dog" then
+		zombie.dog = true
+		zombie.nextLungeAt = os.clock() + 1.2 + math.random() * 2
+		zombie.lungeUntil = 0
+		zombie.wagSeed = math.random() * 6.28
+		zombie.lastSnarl = -10
+	end
 	-- New Strain cycles (after the infection has been ended once) make regular
 	-- zombies tougher; bosses keep their hand-tuned health.
 	if State.finaleStrainMul then
@@ -5003,6 +5121,38 @@ end
 
 local function spawnAmbientZombie()
 	local point = randomOutdoorPoint()
+	-- Infected animals: fast dog packs and small flocks of crows. Both are a
+	-- little more common at night, during Blood Moons, and near their home
+	-- landmarks (Rotten Roost Farm for crows, K9 Kennel for dogs).
+	local night = State.phase == "night"
+	local dogChance = night and 0.09 or 0.06
+	local crowChance = night and 0.10 or 0.07
+	if State.bloodMoon then
+		dogChance += 0.03
+		crowChance += 0.04
+	end
+	if State.dogKennel and Vector3.new(point.X - State.dogKennel.X, 0, point.Z - State.dogKennel.Z).Magnitude < 78 then
+		dogChance += 0.24
+	end
+	if State.crowFarm and Vector3.new(point.X - State.crowFarm.X, 0, point.Z - State.crowFarm.Z).Magnitude < 78 then
+		crowChance += 0.22
+	end
+	local animalRoll = math.random()
+	if animalRoll < dogChance then
+		spawnZombieAt(point, "ambient", nil, "dog")
+		if math.random() < 0.35 then
+			local second = Vector3.new(point.X + math.random(-4, 4), 0, point.Z + math.random(-4, 4))
+			if not insideBuilding(second) then
+				spawnZombieAt(second, "ambient", nil, "dog")
+			end
+		end
+		return
+	elseif animalRoll < dogChance + crowChance then
+		for _ = 1, math.random(1, 3) do
+			spawnZombieAt(point, "ambient", nil, "crow")
+		end
+		return
+	end
 	local variant = "normal"
 	if State.hospitalCenter then
 		local flat = Vector3.new(point.X - State.hospitalCenter.X, 0, point.Z - State.hospitalCenter.Z)
@@ -5776,7 +5926,7 @@ local function performBossSlam(zombie, radius, damage)
 			local dx = root.Position.X - position.X
 			local dz = root.Position.Z - position.Z
 			if sameFloor and math.sqrt(dx * dx + dz * dz) <= radius + 1 then
-				humanoid:TakeDamage(damage)
+				State.hurtPlayer(player, damage)
 			end
 		end
 	end
@@ -6383,7 +6533,7 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 							local dz = root.Position.Z - pending.position.Z
 							if math.abs(root.Position.Y - (floorY + 3)) < 8
 								and math.sqrt(dx * dx + dz * dz) <= MECH_STOMP.radius + 0.5 then
-								humanoid:TakeDamage(MECH_STOMP.damage)
+								State.hurtPlayer(player, MECH_STOMP.damage)
 							end
 						end
 					end
@@ -6468,7 +6618,7 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 							if math.abs(root.Position.Y - groundRef) < 7.5
 								and math.sqrt(dx * dx + dz * dz) <= special.radius then
 								special.hit[player] = true
-								humanoid:TakeDamage(special.damage)
+								State.hurtPlayer(player, special.damage)
 							end
 						end
 					end
@@ -6615,7 +6765,7 @@ bloaterBurst = function(position)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if humanoid and humanoid.Health > 0 and root
 			and (root.Position - position).Magnitude <= radius then
-			humanoid:TakeDamage(CONFIG.bloaterBurstDamage)
+			State.hurtPlayer(other, CONFIG.bloaterBurstDamage)
 		end
 	end
 
@@ -7529,6 +7679,10 @@ end
 
 local function shoot(player, aimPoint)
 	if typeof(aimPoint) ~= "Vector3" then
+		return
+	end
+	-- Downed players cannot use weapons until they are revived or give up.
+	if State.downed and State.downed[player] then
 		return
 	end
 	local character = player.Character
@@ -11631,6 +11785,195 @@ local function buildWorld()
 	furnishHouse(214, 8, 36, 28, { "medkit", "soda" }, true, 55, "houseB_cash")
 	makeLamp(Vector3.new(214, 8, 8), 1.4, 28)
 
+	----------------------------------------------------------------
+	-- ROTTEN ROOST FARM (south-east, z ~ -176): the infected crows' roost.
+	-- A big red barn with free shotgun racks, a silo, hay bales and a crow
+	-- weather vane. Crows are far more common around this corner of the map
+	-- (see spawnAmbientZombie, State.crowFarm).
+	----------------------------------------------------------------
+	local roostX, roostZ = 150, -176
+	buildBuilding(roostX, roostZ, 54, 36, 12, Color3.fromRGB(172, 84, 68), Color3.fromRGB(64, 58, 58), {
+		doorNorth = true, population = 10, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(164, 144, 122), trimColor = Color3.fromRGB(242, 232, 216),
+		windowColor = Color3.fromRGB(236, 190, 120), roofUnit = true,
+	})
+	addAwning(roostX, roostZ, 36, 12, Color3.fromRGB(152, 62, 52), true)
+	makeSign("ROTTEN ROOST FARM", Vector3.new(roostX, 16.5, roostZ + 18), 24)
+	State.crowFarm = Vector3.new(roostX, 0, roostZ)
+	makeGunRack("autoshotgun", Vector3.new(roostX - 22, 0, roostZ - 2))
+	makeGunRack("shotgun", Vector3.new(roostX - 22, 0, roostZ + 4))
+	makeTable(roostX + 2, roostZ - 6, 14, 4, 2.4)
+	makeFoodOnTable("medkit", roostX - 2, roostZ - 6, 2.4)
+	makeFoodOnTable("beans", roostX + 2, roostZ - 6, 2.4)
+	makeFoodOnTable("soda", roostX + 6, roostZ - 6, 2.4)
+	makeTable(roostX + 18, roostZ + 8, 7, 4, 2.2)
+	makeCashStash(Vector3.new(roostX + 18, 2.1, roostZ + 8), 70, "roost_cash")
+	makeFoodOnTable("water", roostX + 16.5, roostZ + 8, 2.2)
+	makeFoodOnTop("burger", roostX - 14, roostZ - 12, 0.3)
+	makeFoodOnTop("soda", roostX - 11, roostZ - 12, 0.3)
+	State.addModPickup("lighttrigger", roostX + 19, roostZ - 12, 0.3)
+	makeLamp(Vector3.new(roostX, 10, roostZ), 1.8, 36)
+	makeLamp(Vector3.new(roostX - 16, 10, roostZ - 10), 1.5, 30)
+	newPart({
+		Name = "FarmSilo",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(19, 8.4, 8.4),
+		CFrame = CFrame.new(roostX + 32, 9.5, roostZ - 9) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(190, 188, 180),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	}, workspace)
+	newPart({
+		Name = "FarmSiloDome",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(8.6, 8.6, 8.6),
+		CFrame = CFrame.new(roostX + 32, 19, roostZ - 9),
+		Color = Color3.fromRGB(150, 66, 56),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	for _, spot in ipairs({
+		{ -33, 2, 0 }, { -32, -5, 0 }, { -30.5, 7, 0 }, { -33, -1, 1 },
+		{ -20, 21.5, 0 }, { 16, 21.5, 0 }, { 15.5, 22, 1 },
+	}) do
+		newPart({
+			Name = "HayBale",
+			Size = Vector3.new(3.6, 2.2, 2.6),
+			CFrame = CFrame.new(roostX + spot[1], 1.1 + spot[3] * 2.2, roostZ + spot[2])
+				* CFrame.Angles(0, spot[1] * 0.1, 0),
+			Color = Color3.fromRGB(214, 186, 102),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = true,
+		}, workspace)
+	end
+	newPart({
+		Name = "RoostVanePost",
+		Size = Vector3.new(0.22, 4.2, 0.22),
+		CFrame = CFrame.new(roostX, 14.1, roostZ + 4),
+		Color = Color3.fromRGB(44, 46, 52),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+	newPart({
+		Name = "RoostVaneCrow",
+		Size = Vector3.new(1.7, 0.16, 0.5),
+		CFrame = CFrame.new(roostX, 16.2, roostZ + 4) * CFrame.Angles(0, math.rad(35), 0),
+		Color = Color3.fromRGB(34, 34, 40),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CanQuery = false,
+	}, workspace)
+
+	----------------------------------------------------------------
+	-- K9 KENNEL (south-west, z ~ -142): the infected dogs' old pound.
+	-- Kennel cages line both side walls, with throwing knives + spiked bat
+	-- racks, medkits, doghouses and bowls outside. Dogs are far more common
+	-- around this corner of the map (see spawnAmbientZombie, State.dogKennel).
+	----------------------------------------------------------------
+	local kennelX, kennelZ = -158, -142
+	buildBuilding(kennelX, kennelZ, 46, 30, 10, Color3.fromRGB(196, 206, 200), Color3.fromRGB(72, 78, 82), {
+		doorNorth = true, population = 9, roofMaterial = Enum.Material.SmoothPlastic,
+		floorColor = Color3.fromRGB(170, 174, 172), trimColor = Color3.fromRGB(240, 244, 240),
+		windowColor = Color3.fromRGB(150, 196, 210), roofUnit = true,
+	})
+	addAwning(kennelX, kennelZ, 30, 10, Color3.fromRGB(70, 128, 124), true)
+	makeSign("K9 KENNEL", Vector3.new(kennelX, 14.5, kennelZ + 15), 18)
+	State.dogKennel = Vector3.new(kennelX, 0, kennelZ)
+	for _, side in ipairs({ -1, 1 }) do
+		for _, zoff in ipairs({ -10, -4, 2, 8 }) do
+			local cageX = kennelX + side * 19.5
+			local cageZ = kennelZ + zoff
+			newPart({
+				Name = "KennelBack",
+				Size = Vector3.new(0.25, 4.2, 5.2),
+				CFrame = CFrame.new(cageX + side * 2.4, 2.4, cageZ),
+				Color = Color3.fromRGB(86, 94, 102),
+				Material = Enum.Material.Metal,
+				CanCollide = true,
+			}, workspace)
+			for _, dz in ipairs({ -2.6, 2.6 }) do
+				newPart({
+					Name = "KennelSide",
+					Size = Vector3.new(5.0, 4.2, 0.22),
+					CFrame = CFrame.new(cageX, 2.4, cageZ + dz),
+					Color = Color3.fromRGB(96, 104, 112),
+					Material = Enum.Material.Metal,
+					CanCollide = true,
+				}, workspace)
+			end
+			newPart({
+				Name = "KennelTop",
+				Size = Vector3.new(5.0, 0.22, 5.2),
+				CFrame = CFrame.new(cageX, 4.5, cageZ),
+				Color = Color3.fromRGB(78, 86, 94),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+			}, workspace)
+			newPart({
+				Name = "KennelPad",
+				Size = Vector3.new(4.6, 0.1, 4.8),
+				CFrame = CFrame.new(cageX, 0.36, cageZ),
+				Color = Color3.fromRGB(120, 116, 108),
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CanQuery = false,
+			}, workspace)
+		end
+	end
+	makeGunRack("dagger", Vector3.new(kennelX - 11, 0, kennelZ + 11.5))
+	makeGunRack("spikedbat", Vector3.new(kennelX - 7.5, 0, kennelZ + 11.5))
+	makeTable(kennelX, kennelZ - 3, 9, 3.5, 2.3)
+	makeFoodOnTable("medkit", kennelX - 2.4, kennelZ - 3, 2.3)
+	makeFoodOnTable("medkit", kennelX + 2.4, kennelZ - 3, 2.3)
+	makeFoodOnTable("water", kennelX, kennelZ - 3, 2.3)
+	makeTable(kennelX, kennelZ + 5, 8, 3.5, 2.2)
+	makeCashStash(Vector3.new(kennelX, 2.1, kennelZ + 5), 75, "kennel_cash")
+	State.addModPickup("foregrip", kennelX + 15, kennelZ + 11.5, 0.3)
+	makeLamp(Vector3.new(kennelX, 8, kennelZ), 1.7, 32)
+	makeLamp(Vector3.new(kennelX, 8, kennelZ - 9), 1.5, 28)
+	for _, spot in ipairs({ { -14, 20 }, { 14, 20.5 } }) do
+		local hx, hz = kennelX + spot[1], kennelZ + spot[2]
+		newPart({
+			Name = "Doghouse",
+			Size = Vector3.new(3.4, 2.4, 3.8),
+			CFrame = CFrame.new(hx, 1.5, hz),
+			Color = Color3.fromRGB(150, 92, 74),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "DoghouseRoof",
+			Size = Vector3.new(4.0, 0.5, 4.3),
+			CFrame = CFrame.new(hx, 2.95, hz),
+			Color = Color3.fromRGB(64, 58, 58),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		}, workspace)
+		newPart({
+			Name = "DoghouseDoor",
+			Size = Vector3.new(1.3, 1.7, 0.14),
+			CFrame = CFrame.new(hx, 1.2, hz + 1.92),
+			Color = Color3.fromRGB(14, 12, 12),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+	for _, spot in ipairs({ { -7, 18.4 }, { 7.5, 18.4 } }) do
+		newPart({
+			Name = "WaterBowl",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.5, 1.6, 1.6),
+			CFrame = CFrame.new(kennelX + spot[1], 0.26, kennelZ + spot[2]) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(110, 170, 220),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+	end
+
 	-- Row B fixed buildings (facing south onto Main Street, front wall z = 58) --
 	-- House C (-115, 71) 34 x 26
 	buildBuilding(-115, 71, 34, 26, 10, Color3.fromRGB(178, 192, 174), Color3.fromRGB(80, 84, 82), {
@@ -12037,6 +12380,11 @@ State.updateSpeed = function(player)
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	-- Downed players can only crawl slowly until they are revived.
+	if State.downed and State.downed[player] then
+		humanoid.WalkSpeed = 4
+		return
+	end
 	local baseSpeed = 16 + (State.permSpeed[player] or 0) * 2
 	local speed = baseSpeed
 	if State.aiming[player] then
@@ -12102,6 +12450,11 @@ local function onCharacterAdded(player, character)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
 		humanoid.Died:Connect(function()
+			-- Real death: drop any downed state / billboard first. (Falling to 0
+			-- health while downed means the bleed-out timer ran out.)
+			if State.clearDowned then
+				State.clearDowned(player)
+			end
 			if State.finaleOnPlayerDied then
 				State.finaleOnPlayerDied(player)
 			end
@@ -12131,6 +12484,13 @@ local function onCharacterAdded(player, character)
 	end
 	if State.flashlight[player] then
 		attachFlashlight(player)
+	end
+	-- Every fresh life restores the once-per-life second wind and clears any
+	-- leftover downed state / billboard.
+	State.secondWind[player] = true
+	player:SetAttribute("Downed", false)
+	if State.clearDowned then
+		State.clearDowned(player)
 	end
 
 	State.loadout[player] = State.loadout[player] or { "pistol" }
@@ -12418,7 +12778,7 @@ local function startSurvival()
 								root.Position.Z - pool.position.Z
 							)
 							if flat.Magnitude < pool.radius and math.abs(root.Position.Y - pool.position.Y) < 5 then
-								humanoid:TakeDamage(CONFIG.poisonDamage)
+								State.hurtPlayer(player, CONFIG.poisonDamage)
 							end
 						end
 					end
@@ -17237,6 +17597,589 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- INFECTED ANIMALS: infected crows (sky) + infected dogs (ground)
+----------------------------------------------------------------
+-- Crows spawn like other ambient zombies (variant "crow") and skip the ground
+-- chase: State.updateCrow circles the nearest eligible player from above,
+-- dives at them every few seconds, pecks on contact, then climbs back up.
+-- Dogs (variant "dog") reuse the normal zombie chase loop (doors, barricades,
+-- walls and all) with a fast run, periodic 1.6x lunges and a custom gallop in
+-- State.animateDog. Both are shootable, burnable, drop coins/XP and count
+-- toward kills and bounties like any other zombie.
+task.spawn(function()
+	local CROW = {
+		aggroRange = 96,
+		orbitSpeed = 17,
+		climbSpeed = 15,
+		diveSpeed = 30,
+		turnSpeed = 0.8,
+		diveHitRange = 3.4,
+		diveMaxTime = 2.3,
+		climbTime = 2.4,
+		diveCooldownMin = 3.0,
+		diveCooldownMax = 5.2,
+		diveStartRange = 28,
+	}
+	State.CROW = CROW
+
+	local function crowNearestTarget(pos)
+		local bestPlayer, bestDist = nil, nil
+		for _, player in ipairs(Players:GetPlayers()) do
+			if not (State.downed and State.downed[player]) and not playerInLobby(player) then
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				if humanoid and humanoid.Health > 0 and root and root.Position.Y > -20
+					and not insideBuilding(root.Position) then
+					local d = (root.Position - pos).Magnitude
+					if d < CROW.aggroRange and (not bestDist or d < bestDist) then
+						bestPlayer = player
+						bestDist = d
+					end
+				end
+			end
+		end
+		return bestPlayer
+	end
+
+	State.updateCrow = function(zombie, now, delta)
+		local model = zombie.model
+		if not model or not model.Parent then
+			return
+		end
+		local parts = zombie.crowParts
+		if not parts then
+			parts = {
+				body = model:FindFirstChild("Body"),
+				wingL = model:FindFirstChild("WingL"),
+				wingR = model:FindFirstChild("WingR"),
+				tail = model:FindFirstChild("Tail"),
+			}
+			zombie.crowParts = parts
+		end
+		if not parts.body then
+			return
+		end
+		local pos = model:GetPivot().Position
+		local startPhase = zombie.crowPhase or "circle"
+		local angle = zombie.crowAngle or 0
+		local radius = zombie.crowRadius or 13
+		local alt = zombie.crowAlt or 17
+		local home = zombie.crowHome or Vector3.new(pos.X, 0, pos.Z)
+		local moveDir = nil
+
+		if startPhase == "dive" then
+			local tPlayer = zombie.crowTarget
+			local tChar = tPlayer and tPlayer.Parent and tPlayer.Character
+			local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+			local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
+			local invalid = not tRoot or not tHum or tHum.Health <= 0
+				or (State.downed and State.downed[tPlayer]) or tRoot.Position.Y < -20
+				or insideBuilding(tRoot.Position) or now >= (zombie.diveUntil or 0)
+			if invalid then
+				zombie.crowPhase = "climb"
+				zombie.climbUntil = now + CROW.climbTime
+				zombie.crowTarget = nil
+			else
+				local aim = tRoot.Position + Vector3.new(0, 1.0, 0)
+				local toAim = aim - pos
+				local dist = toAim.Magnitude
+				local dir = dist > 0.001 and toAim / dist or Vector3.new(0, -1, 0)
+				pos += dir * math.min(dist, CROW.diveSpeed * delta)
+				moveDir = dir
+				if dist < CROW.diveHitRange then
+					if not zombie.diveHit then
+						zombie.diveHit = true
+						zombie.attackAt = now
+						if State.hurtPlayer and tPlayer then
+							State.hurtPlayer(tPlayer, zombie.damage)
+						end
+					end
+					zombie.crowPhase = "climb"
+					zombie.climbUntil = now + CROW.climbTime
+					zombie.crowTarget = nil
+				end
+			end
+		else
+			-- Circle / climb around the nearest eligible player, or around home.
+			local target = crowNearestTarget(pos)
+			local centerX, centerZ = home.X, home.Z
+			local targetRoot = nil
+			if target then
+				local tChar = target.Character
+				targetRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+				if targetRoot then
+					centerX, centerZ = targetRoot.Position.X, targetRoot.Position.Z
+				end
+			end
+			angle += CROW.turnSpeed * delta
+			zombie.crowAngle = angle
+			local orbitPoint = Vector3.new(
+				centerX + math.cos(angle) * radius,
+				alt + math.sin(now * 0.9 + (zombie.crowFlap or 0)) * 1.4,
+				centerZ + math.sin(angle) * radius
+			)
+			local toOrbit = orbitPoint - pos
+			local orbitDist = toOrbit.Magnitude
+			local speed = startPhase == "climb" and CROW.climbSpeed or CROW.orbitSpeed
+			if orbitDist > 0.05 then
+				local dir = toOrbit / orbitDist
+				pos += dir * math.min(orbitDist, speed * delta)
+				moveDir = dir
+			end
+			if startPhase == "climb" then
+				if now >= (zombie.climbUntil or 0) or orbitDist < 2.4 then
+					zombie.crowPhase = "circle"
+				end
+			else
+				if target and targetRoot and now >= (zombie.nextDiveAt or 0)
+					and (targetRoot.Position - pos).Magnitude < CROW.diveStartRange then
+					zombie.crowPhase = "dive"
+					zombie.crowTarget = target
+					zombie.diveHit = false
+					zombie.diveUntil = now + CROW.diveMaxTime
+					if now - (zombie.lastScreech or -10) > 1.3 and SFX.crowScreech then
+						zombie.lastScreech = now
+						SFX.crowScreech(pos)
+					end
+				end
+			end
+		end
+
+		-- Face the flight direction (nose up/down with climb/dive), bank while
+		-- circling, and flap the wings.
+		local velocity = moveDir or Vector3.new(0, 0, 0)
+		local look = Vector3.new(velocity.X, 0, velocity.Z)
+		if look.Magnitude < 0.01 then
+			look = parts.body.CFrame.LookVector
+		end
+		local pitch = math.asin(math.clamp(velocity.Y, -1, 1))
+		local curPhase = zombie.crowPhase or "circle"
+		local roll = 0
+		if curPhase == "circle" then
+			roll = 0.3
+		elseif curPhase == "dive" then
+			roll = math.sin(now * 3 + (zombie.crowFlap or 0)) * 0.1
+		end
+		model:PivotTo(CFrame.lookAt(pos, pos + look) * CFrame.Angles(pitch, 0, roll))
+		local bodyCF = parts.body.CFrame
+		local flap
+		if curPhase == "dive" then
+			flap = -0.68 + math.sin(now * 5 + (zombie.crowFlap or 0)) * 0.05
+		elseif curPhase == "climb" then
+			flap = 0.16 + math.sin(now * 14 + (zombie.crowFlap or 0)) * 0.8
+		else
+			flap = 0.14 + math.sin(now * 8.5 + (zombie.crowFlap or 0)) * 0.6
+		end
+		if parts.wingL then
+			parts.wingL.CFrame = bodyCF * CFrame.new(-0.42, 0.14, -0.04)
+				* CFrame.Angles(0, 0, -flap) * CFrame.new(-0.95, 0, 0.04)
+		end
+		if parts.wingR then
+			parts.wingR.CFrame = bodyCF * CFrame.new(0.42, 0.14, -0.04)
+				* CFrame.Angles(0, 0, flap) * CFrame.new(0.95, 0, 0.04)
+		end
+		if parts.tail then
+			parts.tail.CFrame = bodyCF * CFrame.new(0, 0.1, 1.15 + math.sin(now * 4 + (zombie.crowFlap or 0)) * 0.05)
+				* CFrame.Angles(math.sin(now * 6 + (zombie.crowFlap or 0)) * 0.16, 0, 0)
+		end
+	end
+
+	-- Dog gallop: the standard zombie loop moves the model (PivotTo + bob) and
+	-- calls this instead of animateZombie. Front and back leg pairs bound
+	-- alternately; a lunge stretches all four legs out, a bite snaps the front
+	-- pair up, and the tail wags nonstop.
+	State.animateDog = function(zombie, now, delta, moving)
+		local model = zombie.model
+		if not model or not model.Parent then
+			return
+		end
+		local parts = zombie.dogParts
+		if not parts then
+			parts = {
+				legFL = model:FindFirstChild("LegFL"),
+				legFR = model:FindFirstChild("LegFR"),
+				legBL = model:FindFirstChild("LegBL"),
+				legBR = model:FindFirstChild("LegBR"),
+				pawFL = model:FindFirstChild("PawFL"),
+				pawFR = model:FindFirstChild("PawFR"),
+				pawBL = model:FindFirstChild("PawBL"),
+				pawBR = model:FindFirstChild("PawBR"),
+				tail = model:FindFirstChild("Tail"),
+			}
+			zombie.dogParts = parts
+		end
+		local blend = zombie.walkBlend or 0
+		blend += ((moving and 1 or 0) - blend) * math.min(1, delta * 9)
+		zombie.walkBlend = blend
+		local phase = zombie.walkPhase or 0
+		if moving then
+			phase += delta * (7 + (zombie.speed or 10) * 0.62)
+		else
+			phase += delta * 2
+		end
+		zombie.walkPhase = phase
+		local base = model:GetPivot()
+		local lunging = now < (zombie.lungeUntil or 0)
+		local attacking = now - (zombie.attackAt or -10) < 0.3
+		local front, back
+		if lunging then
+			front = -0.95
+			back = 0.85
+		elseif attacking then
+			front = -0.75 + math.sin(now * 26) * 0.12
+			back = 0.3
+		else
+			front = math.sin(phase) * 0.85 * blend
+			back = math.sin(phase + 2.3) * 0.85 * blend
+		end
+		local function placeLeg(leg, paw, hipX, hipZ, angle)
+			if not leg then
+				return
+			end
+			local legCF = base * CFrame.new(hipX, -0.28, hipZ) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -0.6, 0)
+			leg.CFrame = legCF
+			if paw then
+				paw.CFrame = legCF * CFrame.new(0, -0.5, -0.1)
+			end
+		end
+		placeLeg(parts.legFL, parts.pawFL, -0.48, -0.95, front)
+		placeLeg(parts.legFR, parts.pawFR, 0.48, -0.95, front + math.sin(phase + 0.4) * 0.14 * blend)
+		placeLeg(parts.legBL, parts.pawBL, -0.5, 0.95, back)
+		placeLeg(parts.legBR, parts.pawBR, 0.5, 0.95, back + math.sin(phase + 0.5) * 0.14 * blend)
+		if parts.tail then
+			parts.tail.CFrame = base * CFrame.new(0, 0.42, 1.55)
+				* CFrame.Angles(-0.35 + math.sin(phase * 0.5) * 0.12, math.sin(now * 9 + (zombie.wagSeed or 0)) * 0.4, 0)
+		end
+	end
+end)
+
+----------------------------------------------------------------
+-- DOWNED + REVIVE: go down instead of dying, crawl, get back up
+----------------------------------------------------------------
+-- Every lethal hit (zombie bites, boss slams, charges, poison pools, bloater
+-- bursts, crows pecking...) goes through State.hurtPlayer. Instead of dying
+-- outright a player in town/bunker goes DOWN at 1 HP:
+--   * they crawl at 4 studs/s, cannot jump or shoot, and zombies ignore them;
+--   * the FIRST knockdown of every life ends automatically after 6 seconds
+--     (a "second wind", 40% HP, short force field) - so solo players get one
+--     second chance per run;
+--   * any standing teammate within ~9 studs revives them in 2.6 seconds
+--     (50% HP, short force field) WITHOUT using up their second wind;
+--   * with no second wind left and nobody nearby they bleed out after 24
+--     seconds and die for real (normal lobby / fresh-run death flow).
+-- A billboard over the downed player shows the state and progress.
+task.spawn(function()
+	local DOWN = {
+		bleedSeconds = 24,
+		downedSpeed = 4,
+		selfSeconds = 6,
+		selfHealFraction = 0.4,
+		selfHealMin = 30,
+		teamSeconds = 2.6,
+		teamRadius = 9,
+		teamHealFraction = 0.5,
+		teamHealMin = 35,
+		forceFieldSeconds = 1.6,
+		decayPerSecond = 0.35,
+		notifyRadius = 34,
+	}
+	State.DOWN = DOWN
+
+	local function getHumanoid(player)
+		local character = player and player.Character
+		if not character then
+			return nil, nil, nil
+		end
+		return character:FindFirstChildOfClass("Humanoid"),
+			character:FindFirstChild("HumanoidRootPart"),
+			character
+	end
+
+	local function buildBillboard(character)
+		local anchor = character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+		if not anchor then
+			return nil
+		end
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "DownedBillboard"
+		gui.Size = UDim2.fromOffset(240, 64)
+		gui.StudsOffset = Vector3.new(0, 2.7, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 150
+		gui.Adornee = anchor
+		gui.Parent = anchor
+
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = Color3.fromRGB(24, 10, 10)
+		frame.BackgroundTransparency = 0.12
+		frame.BorderSizePixel = 0
+		frame.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(255, 92, 78)
+		stroke.Thickness = 1.5
+		stroke.Parent = frame
+
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -10, 0.4, 0)
+		title.Position = UDim2.fromOffset(5, 3)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(255, 140, 120)
+		title.Text = "DOWN!"
+		title.Parent = frame
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 16
+		titleLimit.Parent = title
+
+		local status = Instance.new("TextLabel")
+		status.Size = UDim2.new(1, -10, 0.28, 0)
+		status.Position = UDim2.new(0, 5, 0.42, 0)
+		status.BackgroundTransparency = 1
+		status.Font = Enum.Font.GothamBold
+		status.TextScaled = true
+		status.TextColor3 = Color3.fromRGB(255, 232, 200)
+		status.Text = ""
+		status.Parent = frame
+		local statusLimit = Instance.new("UITextSizeConstraint")
+		statusLimit.MaxTextSize = 13
+		statusLimit.Parent = status
+
+		local barBack = Instance.new("Frame")
+		barBack.Size = UDim2.new(1, -16, 0.15, 0)
+		barBack.Position = UDim2.new(0, 8, 0.77, 0)
+		barBack.BackgroundColor3 = Color3.fromRGB(56, 22, 20)
+		barBack.BorderSizePixel = 0
+		barBack.Parent = frame
+		local backCorner = Instance.new("UICorner")
+		backCorner.CornerRadius = UDim.new(0, 3)
+		backCorner.Parent = barBack
+
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(120, 235, 150)
+		fill.BorderSizePixel = 0
+		fill.Parent = barBack
+		local fillCorner = Instance.new("UICorner")
+		fillCorner.CornerRadius = UDim.new(0, 3)
+		fillCorner.Parent = fill
+
+		return { gui = gui, frame = frame, title = title, status = status, fill = fill }
+	end
+
+	local function destroyBillboard(entry)
+		local gui = entry and entry.gui
+		if gui and gui.gui and gui.gui.Parent then
+			gui.gui:Destroy()
+		end
+	end
+
+	local function reviveDowned(player, entry, byTeam)
+		local humanoid, root, character = getHumanoid(player)
+		State.downed[player] = nil
+		if player.Parent then
+			player:SetAttribute("Downed", false)
+		end
+		destroyBillboard(entry)
+		if not humanoid or not root or not character or humanoid.Health <= 0 then
+			return
+		end
+		local fraction = byTeam and DOWN.teamHealFraction or DOWN.selfHealFraction
+		local floorHP = byTeam and DOWN.teamHealMin or DOWN.selfHealMin
+		humanoid.Health = math.min(humanoid.MaxHealth, math.max(floorHP, humanoid.MaxHealth * fraction))
+		local jumpHeight = entry and entry.jumpHeight
+		humanoid.JumpHeight = (type(jumpHeight) == "number" and jumpHeight > 0) and jumpHeight or 7.2
+		State.updateSpeed(player)
+		local forceField = Instance.new("ForceField")
+		forceField.Visible = false
+		forceField.Parent = character
+		task.delay(DOWN.forceFieldSeconds, function()
+			if forceField.Parent then
+				forceField:Destroy()
+			end
+		end)
+		State.reviveCount[player] = (State.reviveCount[player] or 0) + 1
+		if equipWeapon then
+			equipWeapon(player, State.weapon[player] or "pistol")
+		end
+		showMessage(player, byTeam and "REVIVED BY A TEAMMATE! GET BACK IN THE FIGHT" or "SECOND WIND! YOU ARE BACK UP", 3)
+		SFX.atPlayer(player, "levelUp", 0.5)
+		if root then
+			floatingText(root.Position, byTeam and "REVIVED!" or "SECOND WIND!", Color3.fromRGB(140, 245, 175))
+		end
+	end
+
+	State.clearDowned = function(player)
+		if not player then
+			return
+		end
+		local entry = State.downed[player]
+		if entry then
+			destroyBillboard(entry)
+			State.downed[player] = nil
+		end
+		if player.Parent then
+			player:SetAttribute("Downed", false)
+		end
+	end
+
+	State.downPlayer = function(player)
+		if not player or not player.Parent then
+			return false
+		end
+		if State.downed[player] then
+			return false
+		end
+		if playerInLobby(player) then
+			return false
+		end
+		local humanoid, root, character = getHumanoid(player)
+		if not humanoid or not root or not character or humanoid.Health <= 0 then
+			return false
+		end
+		local now = os.clock()
+		humanoid.Health = 1
+		local entry = {
+			startedAt = now,
+			expireAt = now + DOWN.bleedSeconds,
+			progress = 0,
+			jumpHeight = humanoid.JumpHeight,
+			gui = buildBillboard(character),
+		}
+		State.downed[player] = entry
+		player:SetAttribute("Downed", true)
+		humanoid.JumpHeight = 0
+		pcall(function()
+			humanoid.Sit = false
+			humanoid:UnequipTools()
+		end)
+		State.sprinting[player] = nil
+		State.aiming[player] = nil
+		State.updateSpeed(player)
+		local hasSelf = State.secondWind[player] == true
+		showMessage(
+			player,
+			hasSelf
+				and ("YOU ARE DOWN!\nSECOND WIND IN " .. DOWN.selfSeconds .. "s - A TEAMMATE NEAR YOU REVIVES YOU FASTER")
+				or "YOU ARE DOWN!\nBLEEDING OUT - A TEAMMATE MUST STAND NEAR YOU TO REVIVE YOU",
+			4
+		)
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and not (State.downed and State.downed[other]) then
+				local otherHum, otherRoot = getHumanoid(other)
+				if otherHum and otherHum.Health > 0 and otherRoot
+					and (otherRoot.Position - root.Position).Magnitude < DOWN.notifyRadius then
+					showMessage(other, player.DisplayName .. " IS DOWN!\nSTAND CLOSE TO THEM TO REVIVE", 2.6)
+				end
+			end
+		end
+		return true
+	end
+
+	State.reviveDownedByTeam = function(player)
+		local entry = State.downed[player]
+		if not entry then
+			return
+		end
+		reviveDowned(player, entry, true)
+	end
+
+	-- Central damage entry point for everything that hurts a player.
+	State.hurtPlayer = function(player, amount)
+		if not player or not player.Parent or type(amount) ~= "number" or amount <= 0 then
+			return
+		end
+		local humanoid, root, character = getHumanoid(player)
+		if not humanoid or not root or not character or humanoid.Health <= 0 then
+			return
+		end
+		if State.downed[player] then
+			-- Downed players cannot be hurt again: they only bleed out on the timer.
+			return
+		end
+		local protected = character:FindFirstChildOfClass("ForceField") ~= nil
+		if not protected and humanoid.Health - amount <= 0 then
+			if State.downPlayer(player) then
+				return
+			end
+		end
+		humanoid:TakeDamage(amount)
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			local now = os.clock()
+			local downed = State.downed
+			for player, entry in pairs(downed) do
+				local humanoid, root = getHumanoid(player)
+				if not player.Parent or not humanoid or not root or humanoid.Health <= 0 then
+					State.clearDowned(player)
+				else
+					if humanoid.Health > 1 then
+						humanoid.Health = 1
+					end
+					local helperNear = false
+					for _, other in ipairs(Players:GetPlayers()) do
+						if other ~= player and not downed[other] and not playerInLobby(other) then
+							local otherHum, otherRoot = getHumanoid(other)
+							if otherHum and otherHum.Health > 0 and otherRoot
+								and (otherRoot.Position - root.Position).Magnitude <= DOWN.teamRadius then
+								helperNear = true
+								break
+							end
+						end
+					end
+					if helperNear then
+						entry.progress = math.min(1, entry.progress + 0.2 / DOWN.teamSeconds)
+					else
+						entry.progress = math.max(0, entry.progress - 0.2 * DOWN.decayPerSecond)
+					end
+					local showSelf = State.secondWind[player] == true
+					local selfLeft = math.max(0, (entry.startedAt + DOWN.selfSeconds) - now)
+					local remaining = math.max(0, entry.expireAt - now)
+					local gui = entry.gui
+					if gui and gui.gui and gui.gui.Parent then
+						if entry.progress > 0.01 then
+							gui.title.Text = (helperNear and "REVIVING " or "REVIVE ") .. player.DisplayName:upper()
+							gui.status.Text = string.format("KEEP THEM SAFE - %d%%", math.floor(entry.progress * 100 + 0.5))
+							gui.fill.BackgroundColor3 = Color3.fromRGB(120, 235, 150)
+							gui.fill.Size = UDim2.fromScale(entry.progress, 1)
+						elseif showSelf then
+							gui.title.Text = player.DisplayName:upper() .. " IS DOWN"
+							gui.status.Text = string.format("SECOND WIND IN %ds - OR STAND CLOSE TO REVIVE", math.ceil(selfLeft))
+							gui.fill.BackgroundColor3 = Color3.fromRGB(255, 190, 90)
+							gui.fill.Size = UDim2.fromScale(1 - math.clamp(selfLeft / DOWN.selfSeconds, 0, 1), 1)
+						else
+							gui.title.Text = player.DisplayName:upper() .. " IS DOWN"
+							gui.status.Text = string.format("BLEEDING OUT %ds - STAND CLOSE TO REVIVE THEM", math.ceil(remaining))
+							gui.fill.BackgroundColor3 = Color3.fromRGB(255, 100, 84)
+							gui.fill.Size = UDim2.fromScale(math.clamp(remaining / DOWN.bleedSeconds, 0, 1), 1)
+						end
+					end
+					if entry.progress >= 1 then
+						reviveDowned(player, entry, true)
+					elseif showSelf and now >= entry.startedAt + DOWN.selfSeconds then
+						State.secondWind[player] = false
+						reviveDowned(player, entry, false)
+					elseif now >= entry.expireAt then
+						-- Bled out: clear the downed state and let the normal death
+						-- flow run (Died handler -> lobby -> fresh pistol run).
+						State.clearDowned(player)
+						humanoid.Health = 0
+					end
+				end
+			end
+		end
+	end)
+end)
+
+----------------------------------------------------------------
 -- END THE INFECTION: the finale
 ----------------------------------------------------------------
 -- After the Zombie Mech (1,000 kills) falls, its wreck holds a CURE CORE.
@@ -18671,6 +19614,11 @@ Players.PlayerRemoving:Connect(function(player)
 	if State.finaleOnPlayerLeft then
 		State.finaleOnPlayerLeft(player)
 	end
+	if State.clearDowned then
+		State.clearDowned(player)
+	end
+	State.secondWind[player] = nil
+	State.reviveCount[player] = nil
 
 	local incoming = State.teamIncoming[player]
 	local outgoing = State.teamOutgoing[player]
@@ -19101,6 +20049,15 @@ RunService.Heartbeat:Connect(function(delta)
 			end
 		end
 
+		-- Infected crows fly: State.updateCrow handles their circling, swooping,
+		-- pecking and wing animation instead of the ground chase below.
+		if zombie.crow then
+			if State.updateCrow then
+				State.updateCrow(zombie, now, delta)
+			end
+			continue
+		end
+
 		local targetPlayer = nil
 		local targetDistance = nil
 		local inBunker = zombie.kind == "bunker"
@@ -19123,6 +20080,10 @@ RunService.Heartbeat:Connect(function(delta)
 				end
 				-- Finale rushers ignore players and go straight for the cure machine.
 				if zombie.finaleRush then
+					hidden = true
+				end
+				-- Downed players are out of the fight until revived.
+				if State.downed and State.downed[player] then
 					hidden = true
 				end
 				if not hidden then
@@ -19371,7 +20332,13 @@ RunService.Heartbeat:Connect(function(delta)
 				local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
 				if targetHumanoid and targetHumanoid.Health > 0 then
 					zombie.attackAt = now
-					targetHumanoid:TakeDamage(zombie.damage)
+					-- Central damage entry point: handles the downed / revive
+					-- system (see the "DOWNED + REVIVE" block before BOOT).
+					if State.hurtPlayer then
+						State.hurtPlayer(targetPlayer, zombie.damage)
+					else
+						targetHumanoid:TakeDamage(zombie.damage)
+					end
 				end
 			end
 		elseif targetKind == "finale" and distance < 1.3 then
@@ -19387,7 +20354,23 @@ RunService.Heartbeat:Connect(function(delta)
 		elseif canMove then
 			local direction = moveFlat.Unit
 			local moveSpeed = zombie.speed
-			if zombie.variant == "sprinter" and targetKind == "player" then
+			if zombie.dog then
+				-- Infected dogs chase like sprinters but periodically lunge: a
+				-- short 1.6x burst with a snarl when a player is 6-24 studs away.
+				if targetKind == "player" then
+					if now >= (zombie.nextLungeAt or 0) and distance > 6 and distance < 24 then
+						zombie.nextLungeAt = now + 3.2 + math.random() * 1.8
+						zombie.lungeUntil = now + 0.55
+						if now - (zombie.lastSnarl or -10) > 2.5 and SFX.dogSnarl then
+							zombie.lastSnarl = now
+							SFX.dogSnarl(position)
+						end
+					end
+					if now < (zombie.lungeUntil or 0) then
+						moveSpeed *= 1.6
+					end
+				end
+			elseif zombie.variant == "sprinter" and targetKind == "player" then
 				if now >= (zombie.nextSprint or 0) then
 					zombie.sprintUntil = now + 1.8
 					zombie.nextSprint = now + 5
@@ -19464,6 +20447,10 @@ RunService.Heartbeat:Connect(function(delta)
 				moved = true
 			end
 		end
-		animateZombie(zombie, now, delta, moved)
+		if zombie.dog and State.animateDog then
+			State.animateDog(zombie, now, delta, moved)
+		else
+			animateZombie(zombie, now, delta, moved)
+		end
 	end
 end)
