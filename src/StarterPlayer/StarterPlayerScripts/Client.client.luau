@@ -1180,3 +1180,61 @@ RunService.RenderStepped:Connect(function(delta)
 	rainSound.Volume += (rainTarget - rainSound.Volume) * math.min(1, delta * 2.2)
 	rainSound.PlaybackSpeed = storm and 1.06 or 1.0
 end)
+
+-- CURE PULSE (client): when the infection is ended the server bumps workspace
+-- attribute "CurePulseSeq" (with CurePulseX / CurePulseZ at the beacon). Draw
+-- two expanding cyan-green domes sweeping over the whole town plus a soft
+-- green-white screen flash. Purely cosmetic and local to each player.
+do
+	local pulseGui = Instance.new("ScreenGui")
+	pulseGui.Name = "CurePulseFlash"
+	pulseGui.ResetOnSpawn = false
+	pulseGui.IgnoreGuiInset = true
+	pulseGui.DisplayOrder = 31
+	pulseGui.Parent = playerGui
+	local pulseFlash = Instance.new("Frame")
+	pulseFlash.Name = "Flash"
+	pulseFlash.Size = UDim2.fromScale(1, 1)
+	pulseFlash.BackgroundColor3 = Color3.fromRGB(176, 255, 222)
+	pulseFlash.BackgroundTransparency = 1
+	pulseFlash.BorderSizePixel = 0
+	pulseFlash.Active = false
+	pulseFlash.Parent = pulseGui
+
+	local function playCurePulse(x, z)
+		local origin = Vector3.new(tonumber(x) or 0, 6, tonumber(z) or 0)
+		for index = 1, 2 do
+			local dome = Instance.new("Part")
+			dome.Name = "CurePulseDome"
+			dome.Shape = Enum.PartType.Ball
+			dome.Anchored = true
+			dome.CanCollide = false
+			dome.CanQuery = false
+			dome.CanTouch = false
+			dome.CastShadow = false
+			dome.Material = Enum.Material.Neon
+			dome.Color = index == 1 and Color3.fromRGB(150, 255, 220) or Color3.fromRGB(120, 220, 255)
+			dome.Transparency = 0.28
+			dome.Size = Vector3.new(6, 6, 6)
+			dome.CFrame = CFrame.new(origin)
+			dome.Parent = workspace
+			local grow = TweenService:Create(
+				dome,
+				TweenInfo.new(3.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, (index - 1) * 0.5),
+				{ Size = Vector3.new(580, 580, 580), Transparency = 1 }
+			)
+			grow:Play()
+			grow.Completed:Connect(function()
+				dome:Destroy()
+			end)
+		end
+		pulseFlash.BackgroundTransparency = 0.22
+		TweenService:Create(pulseFlash, TweenInfo.new(2.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = 1,
+		}):Play()
+	end
+
+	workspace:GetAttributeChangedSignal("CurePulseSeq"):Connect(function()
+		playCurePulse(workspace:GetAttribute("CurePulseX"), workspace:GetAttribute("CurePulseZ"))
+	end)
+end

@@ -2681,3 +2681,106 @@ instead of automatically equipping the best one.
 **Next**
 
 - Playtest v47 + this change in Studio, then start on the escape goal.
+
+### 2026-12-19 - v49: End the Infection finale (the endgame goal)
+
+Requested: "add the end all infection goal at the end".
+
+- **Unlock:** every Zombie Mech kill now calls `State.finaleOnMechKilled`
+  (hooked at the end of `onMechKilled`). On the first kill it drops a glowing
+  **Cure Core** pickup (light beam, click to take) at the fort gate forecourt
+  (0, 0, 12) and turns on the new HUD tracker. A Mech killed while the finale
+  or calm spell is already running is queued (`finale.queuedCore`) and its
+  core appears when the next strain starts.
+- **Stage flow** (`State.finale.stage`): `locked` -> `core` -> `defend_lab`
+  (70s) -> `serum` -> `defend_fort` (85s) -> `cooldown` (45s) -> `locked`
+  (next strain).
+  - **core:** click the Cure Core to carry it (weld orb aura on the carrier,
+    PointLight). Click the new **Cure Synthesizer** in Mercy Hospital
+    (14, 0.3, -265): machine cabinet + neon tank + screen + glowing floor pad,
+    billboards, ClickDetectors, world health bar.
+  - **defend_lab:** 70 seconds, synthesizer HP 1500 solo (+45% per extra
+    living player in town). The hospital's interior horde is cleared on start
+    (`hordePopulated = true`). Waves spawn in a 24-46 stud ring outside the
+    hospital; ~80% are `finaleRush` zombies that ignore players and beeline
+    for the machine (`State.finaleZombieTarget` hooked into the zombie target
+    loop) and pound it every 1.2s (`State.finaleHitObjective` hooked into the
+    attack branch: `zombie.damage * 0.55`, 7 for a normal zombie). ~20% are
+    chasers from `CHASER_MIX`. Up to 14 rushers alive; ambient cap 10; HP bar
+    on HUD + over the machine; signs update live. Overwhelmed -> stage back
+    to `core`, core survives in front of the machine, rushers purged, full
+    HP on retry.
+  - **serum:** Cure Serum pickup spawns in front of the machine; click to
+    carry it to the fort gate.
+  - **defend_fort:** click the new **Cure Broadcast Beacon** outside the fort
+    gate (0, 0, -24): base, plinth, mast, 3 neon rings, big orb + light,
+    glowing road pad, billboards, ClickDetectors, health bar. 85 seconds,
+    beacon HP 2000 solo (+45% per extra player), up to 18 rushers alive,
+    spawn ring 23-44 studs, 3 per wave after 60% progress, heavier mix
+    (`FORT_MIX`: more brutes/juggernauts/hive mothers). Beacon at 0 -> serum
+    ejected beside the beacon, stage back to `serum`, retry at full HP.
+  - **Victory (`finishVictory`):** purifies every zombie outside the bunker
+    (pop effects, no kill credit), clears pending respawns, forces clear
+    weather for the calm spell, bumps workspace attributes `CurePulseX` /
+    `CurePulseZ` / `CurePulseSeq`, announces `THE INFECTION IS OVER! ...` and
+    pays every player in the server **+3,000 coins**, **+800 XP**, +1 saved
+    `State.cures[player]` and the new exclusive **CUREBORN** skin (10th skin,
+    `cure`, mint neon, `exclusive = true`, auto-equipped, first unlock vs
+    re-equip message), then saves.
+  - **Calm spell + New Strain:** 45s with no spawns (`State.finaleSpawnBlocked`
+    in `interiorTargetFor` and the pending-respawn loop; `State.finaleAmbientCap`
+    returns 0 in cooldown and 10 during a defense; `trimAmbientToTarget` skips
+    `finaleRush` / `finaleChaser`). Then `beginNextStrain` increments
+    `finale.cycle`, restores clear sky and announces `STRAIN II...` with the
+    next Mech kill target (next 1,000-kill mark). `State.finaleStrainMul`
+    gives regular zombies +30% HP per strain (cap 2.8x) in `spawnZombieAt`;
+    bosses/Doctor/Mech unchanged.
+- **Carrying / dropping:** `State.finaleTakePickup`, aura orb destroyed on
+  hand-over / death / disconnect. `State.finaleOnPlayerDied` (hooked at the
+  top of the Died handler) and `State.finaleOnPlayerLeft` (hooked in
+  `Players.PlayerRemoving`) drop the core/serum where the carrier fell; a
+  0.2s safety net respawns a missing pickup for `core`/`serum`.
+- **HUD:** `makeHUD` gains two top-centre labels under the timer, `Objective`
+  and `ObjectiveSub` (hidden until unlocked); `updateHUD` fills them from
+  `State.finaleHudLines(player)` - stage title, countdown, machine HP,
+  carrier name, calm-spell countdown, colour shifts to red under 30% HP.
+- **Client:** new cure pulse block at the end of `Client.client.luau` listens
+  to `CurePulseSeq` and tweens two expanding cyan-green neon domes (580
+  studs) from (CurePulseX, CurePulseZ) plus a soft screen flash.
+- **Saving:** `cures` added to `savePlayer` / `loadPlayer` and cleaned up in
+  `PlayerRemoving`. `buySkinSpin` "all spin skins owned" message now points
+  at both exclusives.
+- **Studio-only test pad:** `FINALE TEST - STUDIO ONLY` pad created at
+  (20, 0.3, -88) only when `RunService:IsStudio()`. `State.finaleTestAdvance`:
+  locked -> unlock; core/serum -> hand pickup to the clicker; defend_* -> set
+  `endsAt = now - 1` (finish the current timer); cooldown -> skip the calm
+  spell. Never exists in the live game.
+- **Tuning (`FINALE` table before `-- BOOT`):** labSeconds 70, fortSeconds
+  85, labHP 1500, fortHP 2000, hpPerExtraPlayer 0.45, labRushers 14,
+  fortRushers 18, labSpawnEvery 1.7, fortSpawnEvery 1.4, hitScale 0.55,
+  attack window 1.2s / reach 1.3 studs, cooldown 45, rewardCoins 3000,
+  rewardXP 800, strainHPStep 0.3, strainHPCap 2.8. The whole block is wrapped
+  in `task.spawn(function() ... end)` (runs immediately) because a plain
+  `do` block ran the main chunk out of Luau's 200 registers.
+- **Tests:** `luau-compile` clean for server and client; `luau-analyze` only
+  the usual Roblox globals; Luau logic simulation (15 checks) passed: Mech
+  unlock + core drop, pickup / death drop / re-pickup, lab start HP, lab
+  failure (core survives, stage core), 70s lab success -> serum, beacon fail
+  (serum ejected), 85s fort success -> victory (cooldown, +3000 coins, +800
+  XP, cures=1, CUREBORN), 45s calm -> Strain II, HP scaling 60 -> 78 (cap 2.8,
+  bosses unchanged), second Mech re-unlock, 3-alive-player scaling (lab 2850,
+  fort 3800, dead player ignored), queued Mech core across the calm spell, and
+  objective hit damage (normal 7, juggernaut 17 -> 8 rushers need ~32s to
+  break 1500 HP). Place rebuilt (~722 KB).
+- README: top summary, controls row, Mech defeat bullets (finale unlocked,
+  exclusives wording), new "End the Infection (the finale)" section, fort gun
+  slots wording, skins section (CUREBORN), saved progress, tuning bullets
+  (finale + WEAPON_RANKS wording), project layout client line, roadmap,
+  known limits, WORKLOG this entry.
+
+**Next**
+
+- Playtest v49 in Studio (use the green FINALE TEST pad at the fort to step
+  through the finale: unlock -> core -> click synthesizer -> skip timer ->
+  serum -> click beacon -> skip timer -> victory).
+- Remaining roadmap ideas: custom audio packs, sewers, custom textures/meshes.

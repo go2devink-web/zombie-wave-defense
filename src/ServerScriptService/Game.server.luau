@@ -1174,6 +1174,17 @@ local SKINS = {
 		labelColor = Color3.fromRGB(255, 122, 66),
 		exclusive = true,
 	},
+	-- Exclusive trophy for ending the infection (finishing the finale): not in
+	-- the spin, unlocked for everyone present when the cure is broadcast.
+	{
+		id = "cure",
+		name = "CUREBORN",
+		color = Color3.fromRGB(170, 250, 222),
+		material = Enum.Material.Neon,
+		glowColor = Color3.fromRGB(90, 255, 190),
+		labelColor = Color3.fromRGB(140, 245, 205),
+		exclusive = true,
+	},
 }
 
 local SKIN_BY_ID = {}
@@ -1274,6 +1285,7 @@ local State = {
 	skin = {},
 	ownedSkins = {},
 	bossKills = {},
+	cures = {},
 	resume = {},
 	hunger = {},
 	thirst = {},
@@ -1943,6 +1955,30 @@ local function makeHUD(player)
 	boss.BackgroundTransparency = 1
 	boss.TextColor3 = Color3.fromRGB(255, 156, 96)
 	boss.Text = "KILLS 0"
+
+	-- "END THE INFECTION" finale tracker: shown under the timer once the first
+	-- Zombie Mech has fallen (see the finale block before BOOT).
+	local objective = makeHUDLabel(
+		gui, "Objective",
+		UDim2.fromScale(0.5, 0.196), UDim2.new(0.74, 0, 0.032, 0),
+		19, Enum.TextXAlignment.Center
+	)
+	objective.AnchorPoint = Vector2.new(0.5, 0)
+	objective.BackgroundTransparency = 1
+	objective.TextColor3 = Color3.fromRGB(140, 245, 205)
+	objective.Visible = false
+	objective.Text = ""
+
+	local objectiveSub = makeHUDLabel(
+		gui, "ObjectiveSub",
+		UDim2.fromScale(0.5, 0.23), UDim2.new(0.74, 0, 0.028, 0),
+		15, Enum.TextXAlignment.Center
+	)
+	objectiveSub.AnchorPoint = Vector2.new(0.5, 0)
+	objectiveSub.BackgroundTransparency = 1
+	objectiveSub.TextColor3 = Color3.fromRGB(214, 236, 226)
+	objectiveSub.Visible = false
+	objectiveSub.Text = ""
 
 	-- Top-middle survival timer bar: "TIME SURVIVED m:ss" with a fill that
 	-- sweeps once per minute. Hidden while you are in the lobby.
@@ -2627,6 +2663,8 @@ local function makeHUD(player)
 		wave = wave,
 		info = info,
 		boss = boss,
+		objective = objective,
+		objectiveSub = objectiveSub,
 		timerBar = timerBar,
 		timerFill = timerFill,
 		timerLabel = timerLabel,
@@ -2837,6 +2875,26 @@ local function updateHUD()
 				stowedText = stowedText .. "  -  " .. table.concat(slotParts, "  ")
 			end
 			hud.stowed.Text = stowedText
+
+			-- "END THE INFECTION" finale tracker (hidden until the first Mech falls).
+			if hud.objective and State.finaleHudLines then
+				local title, sub, tint = State.finaleHudLines(player)
+				if title then
+					if hud.objective.Text ~= title then
+						hud.objective.Text = title
+					end
+					hud.objective.TextColor3 = tint or Color3.fromRGB(140, 245, 205)
+					hud.objective.Visible = true
+					local hasSub = sub ~= nil and sub ~= ""
+					hud.objectiveSub.Visible = hasSub
+					if hasSub and hud.objectiveSub.Text ~= sub then
+						hud.objectiveSub.Text = sub
+					end
+				elseif hud.objective.Visible then
+					hud.objective.Visible = false
+					hud.objectiveSub.Visible = false
+				end
+			end
 
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -4308,6 +4366,9 @@ local function killZombie(zombie, player)
 	end
 	zombie.dead = true
 	State.totalKills += 1
+	if zombie.finaleRush and State.finale then
+		State.finale.runKills = (State.finale.runKills or 0) + 1
+	end
 	if zombie.special and cleanupBossSpecial then
 		cleanupBossSpecial(zombie)
 	end
@@ -4640,6 +4701,15 @@ spawnZombieAt = function(position, kind, building, variant)
 		-- Only the Zombie Mech tracks damage per player (for its top-damage reward).
 		damageBy = variant == "mech" and {} or nil,
 	}
+	-- New Strain cycles (after the infection has been ended once) make regular
+	-- zombies tougher; bosses keep their hand-tuned health.
+	if State.finaleStrainMul then
+		local strainMul = State.finaleStrainMul(variant)
+		if strainMul > 1 then
+			zombie.maxHP = math.floor(zombie.maxHP * strainMul + 0.5)
+			zombie.hp = zombie.maxHP
+		end
+	end
 	table.insert(State.zombies, zombie)
 	State.zombieByModel[model] = zombie
 	if bossInfo and variant ~= "mech" then
@@ -5130,6 +5200,12 @@ do
 					end
 				end
 			end
+		end
+
+		-- v49: the wrecked Mech always carries a CURE CORE, which unlocks the
+		-- "END THE INFECTION" finale (see the finale block before BOOT).
+		if State.finaleOnMechKilled then
+			State.finaleOnMechKilled(mech, killer)
 		end
 	end
 end
@@ -9528,7 +9604,7 @@ local function buySkinSpin(player)
 		end
 	end
 	if #unowned == 0 then
-		notify(player, "YOU OWN EVERY SPIN SKIN - DEFEAT THE ZOMBIE MECH FOR MECH CORE")
+		notify(player, "YOU OWN EVERY SPIN SKIN - BEAT THE ZOMBIE MECH FOR MECH CORE OR END THE INFECTION FOR CUREBORN")
 		return
 	end
 	if stats.Coins.Value < CONFIG.skinCost then
@@ -11993,6 +12069,9 @@ local function onCharacterAdded(player, character)
 	if humanoid then
 		applyPermanentStats(player, humanoid)
 		humanoid.Died:Connect(function()
+			if State.finaleOnPlayerDied then
+				State.finaleOnPlayerDied(player)
+			end
 			if State.survivalStart[player] then
 				local endedStreak = os.clock() - State.survivalStart[player]
 				State.bestSurvival[player] = math.max(State.bestSurvival[player] or 0, endedStreak)
@@ -12106,6 +12185,14 @@ local function maxSurvivalSeconds()
 end
 
 local function currentAmbientTarget()
+	-- The finale can quiet the town (0 during the calm after a cure, a small
+	-- cap while a synthesizer / beacon is being defended).
+	if State.finaleAmbientCap then
+		local cap = State.finaleAmbientCap()
+		if cap ~= nil then
+			return cap
+		end
+	end
 	local steps = math.floor(maxSurvivalSeconds() / CONFIG.ambientGrowthInterval)
 	local target = CONFIG.ambientStart + steps * CONFIG.ambientGrowthAmount
 	if State.bloodMoon then
@@ -12115,6 +12202,9 @@ local function currentAmbientTarget()
 end
 
 local function interiorTargetFor(building)
+	if State.finaleSpawnBlocked and State.finaleSpawnBlocked() then
+		return 0
+	end
 	local maxTarget = building.population or CONFIG.interiorPerBuilding
 	local steps = math.floor(maxSurvivalSeconds() / CONFIG.interiorGrowthInterval)
 	local target = math.min(maxTarget, CONFIG.interiorStart + steps)
@@ -12135,7 +12225,8 @@ local function trimAmbientToTarget(target)
 		local farthest = nil
 		local farthestDistance = -1
 		for _, zombie in ipairs(State.zombies) do
-			if not zombie.dead and zombie.kind == "ambient" and not zombie.isBoss then
+			if not zombie.dead and zombie.kind == "ambient" and not zombie.isBoss
+				and not zombie.finaleRush and not zombie.finaleChaser then
 				local distance = nearestPlayerDistance(zombie.model:GetPivot().Position)
 				if distance > farthestDistance then
 					farthest = zombie
@@ -12242,6 +12333,9 @@ local function startSurvival()
 				local entry = State.pendingRespawns[index]
 				if now >= entry.at then
 					table.remove(State.pendingRespawns, index)
+					if State.finaleSpawnBlocked and State.finaleSpawnBlocked() then
+						continue
+					end
 					if entry.kind == "interior" and entry.building
 						and nearestPlayerToBuilding(entry.building) <= CONFIG.interiorDespawnRange then
 						spawnInteriorOne(entry.building)
@@ -12723,6 +12817,7 @@ savePlayer = function(player)
 		loadout = loadout,
 		weapon = State.weapon[player] or "pistol",
 		bossKills = bossKills,
+		cures = State.cures[player] or 0,
 		resume = resume,
 		teamCode = State.teamCode[player] or nil,
 	}
@@ -12882,6 +12977,10 @@ local function loadPlayer(player)
 				end
 			end
 			State.bossKills[player] = restoredKills
+		end
+
+		if type(data.cures) == "number" then
+			State.cures[player] = math.clamp(math.floor(data.cures), 0, 1000000)
 		end
 
 		if type(data.throwAmmo) == "table" then
@@ -17105,11 +17204,1277 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- END THE INFECTION: the finale
+----------------------------------------------------------------
+-- After the Zombie Mech (1,000 kills) falls, its wreck holds a CURE CORE.
+-- Take it to the CURE SYNTHESIZER inside Mercy Hospital and defend the lab
+-- for 70 seconds while the cure is made. Then carry the CURE SERUM to the
+-- BROADCAST BEACON outside the fort gate and survive the final stand for 85
+-- seconds. The broadcast releases a cure wave that purifies every zombie and
+-- ends the infection for that strain. The town is calm for 45 seconds, then a
+-- tougher NEW STRAIN begins (zombies +30% HP per strain) and the whole finale
+-- can be played again. Everything lives in State.finale* / State.cures so the
+-- main chunk gains no new top-level locals. The setup runs inside task.spawn
+-- (which executes immediately) so its locals live in a nested register frame
+-- instead of the main chunk, which is at Luau's 200-register limit.
+task.spawn(function()
+	local FINALE = {
+		labPos = Vector3.new(14, 0, -265),
+		labFloorY = 0.3,
+		labPadPos = Vector3.new(14, 0, -258.6),
+		beaconPos = Vector3.new(0, 0, -24),
+		coreDropPos = Vector3.new(0, 0, 12),
+		labSeconds = 70,
+		fortSeconds = 85,
+		labHP = 1500,
+		fortHP = 2000,
+		hpPerExtraPlayer = 0.45,
+		labRushers = 14,
+		fortRushers = 18,
+		labSpawnEvery = 1.7,
+		fortSpawnEvery = 1.4,
+		hitScale = 0.55,
+		cooldown = 45,
+		rewardCoins = 3000,
+		rewardXP = 800,
+		strainHPStep = 0.3,
+		strainHPCap = 2.8,
+	}
+	local TINT_CORE = Color3.fromRGB(120, 255, 190)
+	local TINT_SERUM = Color3.fromRGB(140, 225, 255)
+
+	-- Weighted variant pools for the two defense waves.
+	local LAB_MIX = {
+		{ variant = "normal", weight = 30 },
+		{ variant = "sprinter", weight = 18 },
+		{ variant = "stalker", weight = 12 },
+		{ variant = "runner", weight = 10 },
+		{ variant = "bloater", weight = 8 },
+		{ variant = "brute", weight = 9 },
+		{ variant = "spitter", weight = 6 },
+		{ variant = "juggernaut", weight = 4 },
+		{ variant = "hivemother", weight = 2 },
+	}
+	local FORT_MIX = {
+		{ variant = "normal", weight = 22 },
+		{ variant = "sprinter", weight = 16 },
+		{ variant = "stalker", weight = 12 },
+		{ variant = "runner", weight = 12 },
+		{ variant = "bloater", weight = 10 },
+		{ variant = "brute", weight = 12 },
+		{ variant = "spitter", weight = 6 },
+		{ variant = "juggernaut", weight = 7 },
+		{ variant = "hivemother", weight = 3 },
+	}
+	local CHASER_MIX = {
+		{ variant = "normal", weight = 40 },
+		{ variant = "runner", weight = 25 },
+		{ variant = "sprinter", weight = 20 },
+		{ variant = "stalker", weight = 10 },
+		{ variant = "brute", weight = 5 },
+	}
+	local STRAIN_LABELS = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" }
+
+	local finale = {
+		stage = "locked", -- locked | core | defend_lab | serum | defend_fort | cooldown
+		cycle = 1,
+		carrier = nil,
+		carrierKind = nil,
+		carrierPos = nil,
+		aura = nil,
+		pickup = nil,
+		objective = nil,
+		endsAt = 0,
+		nextSpawnAt = 0,
+		runKills = 0,
+		cooldownEndsAt = 0,
+		victoryAt = 0,
+		victories = 0,
+		queuedCore = false,
+	}
+	State.finale = finale
+	local props = {}
+
+	local function strainLabel(n)
+		return STRAIN_LABELS[n] or tostring(n)
+	end
+
+	local function activePlayerCount()
+		local count = 0
+		for _, player in ipairs(Players:GetPlayers()) do
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 and not playerInLobby(player) then
+				count += 1
+			end
+		end
+		return math.max(1, count)
+	end
+
+	-- Floating world label: dark rounded card with a bold title and a status line.
+	local function makeWorldSign(adornee, offset, titleText, color)
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "FinaleSign"
+		gui.Size = UDim2.fromOffset(330, 92)
+		gui.StudsOffset = offset
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 170
+		gui.Adornee = adornee
+		gui.Parent = adornee
+
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = Color3.fromRGB(12, 18, 22)
+		frame.BackgroundTransparency = 0.12
+		frame.Parent = gui
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = frame
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = color
+		stroke.Thickness = 2
+		stroke.Parent = frame
+
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -12, 0.46, 0)
+		title.Position = UDim2.fromOffset(6, 5)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(240, 255, 248)
+		title.Text = titleText
+		title.Parent = frame
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 22
+		titleLimit.Parent = title
+
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, -12, 0.4, 0)
+		sub.Position = UDim2.new(0, 6, 0.52, 0)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.GothamBold
+		sub.TextScaled = true
+		sub.TextColor3 = color
+		sub.Text = ""
+		sub.Parent = frame
+		local subLimit = Instance.new("UITextSizeConstraint")
+		subLimit.MaxTextSize = 15
+		subLimit.Parent = sub
+
+		return { gui = gui, frame = frame, stroke = stroke, title = title, sub = sub }
+	end
+
+	local function buildSynthesizer()
+		local pos = FINALE.labPos
+		local fy = FINALE.labFloorY
+		local cabinet = newPart({
+			Name = "CureSynthesizer",
+			Size = Vector3.new(5, 2.6, 3.6),
+			CFrame = CFrame.new(pos.X, fy + 1.3, pos.Z),
+			Color = Color3.fromRGB(226, 234, 236),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "CureSynthesizerBase",
+			Size = Vector3.new(5.3, 0.36, 3.9),
+			CFrame = CFrame.new(pos.X, fy + 0.18, pos.Z),
+			Color = Color3.fromRGB(48, 132, 122),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		newPart({
+			Name = "CureSynthesizerLid",
+			Size = Vector3.new(4.4, 0.42, 3.3),
+			CFrame = CFrame.new(pos.X, fy + 5.15, pos.Z),
+			Color = Color3.fromRGB(58, 74, 84),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		local tank = newPart({
+			Name = "CureSynthesizerTank",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2.3, 1.9, 1.9),
+			CFrame = CFrame.new(pos.X, fy + 3.8, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(96, 240, 190),
+			Material = Enum.Material.Neon,
+			Transparency = 0.22,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+		local glow = Instance.new("PointLight")
+		glow.Brightness = 2.2
+		glow.Range = 24
+		glow.Color = Color3.fromRGB(120, 255, 205)
+		glow.Parent = tank
+		newPart({
+			Name = "CureSynthesizerScreen",
+			Size = Vector3.new(2.8, 1.15, 0.12),
+			CFrame = CFrame.new(pos.X, fy + 1.7, pos.Z + 1.84),
+			Color = Color3.fromRGB(18, 34, 38),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+
+		local pad = newPart({
+			Name = "CureSynthesizerPad",
+			Size = Vector3.new(5.2, 0.08, 3.2),
+			CFrame = CFrame.new(FINALE.labPadPos.X, fy + 0.04, FINALE.labPadPos.Z),
+			Color = Color3.fromRGB(70, 220, 180),
+			Material = Enum.Material.Neon,
+			Transparency = 0.45,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+
+		local click = Instance.new("ClickDetector")
+		click.MaxActivationDistance = 26
+		click.Parent = cabinet
+		click.MouseClick:Connect(function(player)
+			State.finaleClickSynthesizer(player)
+		end)
+		local padClick = Instance.new("ClickDetector")
+		padClick.MaxActivationDistance = 22
+		padClick.Parent = pad
+		padClick.MouseClick:Connect(function(player)
+			State.finaleClickSynthesizer(player)
+		end)
+
+		local sign = makeWorldSign(cabinet, Vector3.new(0, 5.6, 0), "CURE SYNTHESIZER", Color3.fromRGB(120, 250, 205))
+		return {
+			cabinet = cabinet,
+			tank = tank,
+			glow = glow,
+			pad = pad,
+			sign = sign,
+			bar = State.attachHealthBar(cabinet, FINALE.labHP, 4.4, true),
+			lastStatus = "",
+		}
+	end
+
+	local function buildBeacon()
+		local pos = FINALE.beaconPos
+		local base = newPart({
+			Name = "CureBeaconBase",
+			Size = Vector3.new(4.8, 1.2, 4.8),
+			CFrame = CFrame.new(pos.X, 0.6, pos.Z),
+			Color = Color3.fromRGB(46, 54, 64),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		}, workspace)
+		newPart({
+			Name = "CureBeaconPlinth",
+			Size = Vector3.new(2.8, 0.5, 2.8),
+			CFrame = CFrame.new(pos.X, 1.45, pos.Z),
+			Color = Color3.fromRGB(74, 86, 98),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = false,
+		}, workspace)
+		local mast = newPart({
+			Name = "CureBeaconMast",
+			Size = Vector3.new(0.8, 13.4, 0.8),
+			CFrame = CFrame.new(pos.X, 8.3, pos.Z),
+			Color = Color3.fromRGB(150, 160, 172),
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			CanQuery = true,
+		}, workspace)
+		for index, ringY in ipairs({ 4.6, 7.6, 10.4 }) do
+			newPart({
+				Name = "CureBeaconRing" .. index,
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.45, 3.6, 3.6),
+				CFrame = CFrame.new(pos.X, ringY, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+				Color = Color3.fromRGB(96, 214, 255),
+				Material = Enum.Material.Neon,
+				Transparency = 0.3,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, workspace)
+		end
+		local orb = newPart({
+			Name = "CureBeaconOrb",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2.2, 2.2, 2.2),
+			CFrame = CFrame.new(pos.X, 15.6, pos.Z),
+			Color = Color3.fromRGB(140, 230, 255),
+			Material = Enum.Material.Neon,
+			Transparency = 0.08,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+		local light = Instance.new("PointLight")
+		light.Brightness = 2.2
+		light.Range = 40
+		light.Color = Color3.fromRGB(120, 220, 255)
+		light.Parent = orb
+		newPart({
+			Name = "CureBeaconPad",
+			Size = Vector3.new(9.5, 0.06, 9.5),
+			CFrame = CFrame.new(pos.X, 0.2, pos.Z),
+			Color = Color3.fromRGB(86, 204, 246),
+			Material = Enum.Material.Neon,
+			Transparency = 0.55,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, workspace)
+
+		for _, target in ipairs({ base, mast }) do
+			local click = Instance.new("ClickDetector")
+			click.MaxActivationDistance = 28
+			click.Parent = target
+			click.MouseClick:Connect(function(player)
+				State.finaleClickBeacon(player)
+			end)
+		end
+
+		local sign = makeWorldSign(orb, Vector3.new(0, 2.7, 0), "CURE BROADCAST BEACON", Color3.fromRGB(130, 220, 255))
+		return {
+			base = base,
+			orb = orb,
+			light = light,
+			sign = sign,
+			bar = State.attachHealthBar(base, FINALE.fortHP, 13.2, true),
+			lastStatus = "",
+		}
+	end
+
+	-- Local forward declarations (all live inside this block, not the main chunk).
+	local spawnPickup, clearPickup
+	local attachCarrierAura, clearCarrierAura, releaseCarrier, dropCarrierPickup
+	local refreshSigns, countRushers, purgeRushers, purifyAll
+	local spawnWaveOne, startLabDefense, startFortDefense, failObjective, completeLab, completeFort, finishVictory
+	local unlockFinale, beginNextStrain
+
+	local function makePickupModel(kind)
+		local tint = kind == "core" and TINT_CORE or TINT_SERUM
+		local titleText = kind == "core" and "CURE CORE" or "CURE SERUM"
+		local model = Instance.new("Model")
+		model.Name = "FinalePickup"
+		model.Parent = workspace
+
+		local root = newPart({
+			Name = "PickupRoot",
+			Size = Vector3.new(0.4, 0.4, 0.4),
+			CFrame = CFrame.new(0, 0, 0),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = true,
+			CastShadow = false,
+		}, model)
+
+		local body = newPart({
+			Name = "PickupBody",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2.1, 1.25, 1.25),
+			CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = tint,
+			Material = Enum.Material.Neon,
+			Transparency = 0.08,
+			CanCollide = false,
+			CanQuery = true,
+			CastShadow = false,
+		}, model)
+		for _, side in ipairs({ -1, 1 }) do
+			newPart({
+				Name = "PickupCap",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.42, 1.55, 1.55),
+				CFrame = CFrame.new(0, side * 1.05, 0) * CFrame.Angles(0, 0, math.rad(90)),
+				Color = Color3.fromRGB(44, 52, 60),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, model)
+		end
+		newPart({
+			Name = "PickupBeam",
+			Size = Vector3.new(0.6, 80, 0.6),
+			CFrame = CFrame.new(0, 40, 0),
+			Color = tint,
+			Material = Enum.Material.Neon,
+			Transparency = 0.76,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, model)
+		local light = Instance.new("PointLight")
+		light.Brightness = 2.6
+		light.Range = 26
+		light.Color = tint
+		light.Parent = root
+
+		local sign = makeWorldSign(root, Vector3.new(0, 3.4, 0), titleText, tint)
+		sign.sub.Text = "CLICK TO TAKE"
+		sign.sub.TextColor3 = Color3.fromRGB(240, 255, 248)
+
+		local click = Instance.new("ClickDetector")
+		click.MaxActivationDistance = 22
+		click.Parent = body
+		click.MouseClick:Connect(function(player)
+			State.finaleTakePickup(player)
+		end)
+
+		model.PrimaryPart = root
+		return model
+	end
+
+	clearPickup = function()
+		local entry = finale.pickup
+		if entry and entry.model then
+			entry.model:Destroy()
+		end
+		finale.pickup = nil
+	end
+
+	spawnPickup = function(kind, position)
+		clearPickup()
+		local basePos = Vector3.new(
+			math.clamp(position.X, MAP.minX + 8, MAP.maxX - 8),
+			0,
+			math.clamp(position.Z, MAP.minZ + 8, MAP.maxZ - 8)
+		)
+		local model = makePickupModel(kind)
+		finale.pickup = { kind = kind, basePos = basePos, model = model }
+		model:PivotTo(CFrame.new(basePos.X, basePos.Y + 1.75, basePos.Z))
+	end
+
+	clearCarrierAura = function()
+		local aura = finale.aura
+		if aura then
+			if aura.Parent then
+				aura:Destroy()
+			end
+			finale.aura = nil
+		end
+	end
+
+	attachCarrierAura = function(player, kind)
+		clearCarrierAura()
+		local character = player and player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		local tint = kind == "core" and TINT_CORE or TINT_SERUM
+		local orb = Instance.new("Part")
+		orb.Name = "FinaleCarrierAura"
+		orb.Size = Vector3.new(1.05, 1.05, 1.05)
+		orb.Shape = Enum.PartType.Ball
+		orb.Material = Enum.Material.Neon
+		orb.Color = tint
+		orb.Transparency = 0.1
+		orb.Anchored = false
+		orb.CanCollide = false
+		orb.CanQuery = false
+		orb.CanTouch = false
+		orb.Massless = true
+		orb.CFrame = root.CFrame * CFrame.new(0, 3.3, -1.4)
+		orb.Parent = workspace
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = orb
+		weld.Parent = orb
+		local light = Instance.new("PointLight")
+		light.Brightness = 2.2
+		light.Range = 18
+		light.Color = tint
+		light.Parent = orb
+		finale.aura = orb
+	end
+
+	releaseCarrier = function()
+		clearCarrierAura()
+		finale.carrier = nil
+		finale.carrierKind = nil
+		finale.carrierPos = nil
+	end
+
+	dropCarrierPickup = function(player, position, reasonText)
+		if not player or finale.carrier ~= player then
+			return
+		end
+		local kind = finale.carrierKind or (finale.stage == "serum" and "serum" or "core")
+		local pos = position or finale.carrierPos
+		if not pos then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				pos = root.Position
+			end
+		end
+		if not pos then
+			pos = kind == "serum" and Vector3.new(FINALE.labPos.X, 0, FINALE.labPos.Z + 7.5) or FINALE.coreDropPos
+		end
+		releaseCarrier()
+		spawnPickup(kind, pos)
+		local label = kind == "core" and "CURE CORE" or "CURE SERUM"
+		local who = player.Parent and player.DisplayName or "A SURVIVOR"
+		announce(who .. " DROPPED THE " .. label .. " - IT IS MARKED BY A LIGHT BEAM")
+		if reasonText and player.Parent then
+			notify(player, reasonText)
+		end
+		refreshSigns(os.clock())
+	end
+
+	countRushers = function()
+		local count = 0
+		for _, zombie in ipairs(State.zombies) do
+			if not zombie.dead and zombie.finaleRush then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	purgeRushers = function()
+		for index = #State.zombies, 1, -1 do
+			local zombie = State.zombies[index]
+			if zombie.finaleRush then
+				if not zombie.dead then
+					zombie.dead = true
+					State.zombieByModel[zombie.model] = nil
+					popEffect(zombie.model:GetPivot().Position)
+					zombie.model:Destroy()
+				end
+				table.remove(State.zombies, index)
+			end
+		end
+	end
+
+	purifyAll = function()
+		local count = 0
+		for index = #State.zombies, 1, -1 do
+			local zombie = State.zombies[index]
+			local spared = zombie.dead or zombie.kind == "bunker" or zombie.variant == "mech"
+			if not spared then
+				zombie.dead = true
+				if zombie.special and cleanupBossSpecial then
+					cleanupBossSpecial(zombie)
+				end
+				State.zombieByModel[zombie.model] = nil
+				popEffect(zombie.model:GetPivot().Position)
+				zombie.model:Destroy()
+				table.remove(State.zombies, index)
+				count += 1
+			end
+		end
+		return count
+	end
+
+	local function pickWeighted(mix)
+		local total = 0
+		for _, entry in ipairs(mix) do
+			total += entry.weight
+		end
+		local roll = math.random() * total
+		for _, entry in ipairs(mix) do
+			roll -= entry.weight
+			if roll <= 0 then
+				return entry.variant
+			end
+		end
+		return mix[1].variant
+	end
+
+	local function labSpawnPoint()
+		for _ = 1, 48 do
+			local angle = math.random() * math.pi * 2
+			local radius = 24 + math.random() * 22
+			local x = FINALE.labPos.X + math.cos(angle) * radius
+			local z = FINALE.labPos.Z + math.sin(angle) * radius
+			if x > MAP.minX + 10 and x < MAP.maxX - 10 and z > MAP.minZ + 7 and z < MAP.maxZ - 10 then
+				local point = Vector3.new(x, 0, z)
+				if not insideBuilding(point) and not insideBase(point) then
+					return point
+				end
+			end
+		end
+		return Vector3.new(randRange(-3, 3), 0, -204)
+	end
+
+	local function fortSpawnPoint()
+		for _ = 1, 48 do
+			local angle = math.random() * math.pi * 2
+			local radius = 23 + math.random() * 21
+			local x = math.cos(angle) * radius
+			local z = FINALE.beaconPos.Z + math.sin(angle) * radius
+			if x > MAP.minX + 10 and x < MAP.maxX - 10 and z > -29 and z < MAP.maxZ - 10 then
+				local point = Vector3.new(x, 0, z)
+				if not insideBuilding(point) and not insideBase(point) then
+					return point
+				end
+			end
+		end
+		return Vector3.new(randRange(-10, 10), 0, 28)
+	end
+
+	-- One defense-wave zombie. About 1 in 5 is a normal chaser that goes for the
+	-- players; the rest are "finale rushers" that beeline for the cure machine.
+	spawnWaveOne = function(point, mix)
+		local chaser = math.random() < 0.2
+		local variant = pickWeighted(chaser and CHASER_MIX or mix)
+		local zombie = spawnZombieAt(point, "ambient", nil, variant)
+		if not zombie then
+			return false
+		end
+		zombie.lastAttack = -10
+		if chaser then
+			zombie.finaleChaser = true
+		else
+			zombie.finaleRush = true
+			zombie.finaleAngle = math.random() * math.pi * 2
+		end
+		popEffect(point + Vector3.new(0, 2, 0))
+		return true
+	end
+
+	refreshSigns = function(now)
+		local stage = finale.stage
+		local synthStatus, synthColor
+		local beaconStatus, beaconColor
+		if stage == "locked" then
+			synthStatus = "OFFLINE - NEEDS THE CURE CORE"
+			synthColor = Color3.fromRGB(170, 182, 190)
+			beaconStatus = "OFFLINE - NEEDS THE CURE SERUM"
+			beaconColor = Color3.fromRGB(170, 182, 190)
+		elseif stage == "core" then
+			if finale.carrier and finale.carrier.Parent then
+				synthStatus = "READY - " .. finale.carrier.DisplayName .. " MUST BRING THE CORE HERE"
+			else
+				synthStatus = "CLICK WITH THE CURE CORE TO START SYNTHESIS"
+			end
+			synthColor = TINT_CORE
+			beaconStatus = "NEEDS THE CURE SERUM - FINISH THE CURE FIRST"
+			beaconColor = Color3.fromRGB(170, 182, 190)
+		elseif stage == "defend_lab" then
+			local obj = finale.objective
+			synthStatus = string.format(
+				"SYNTHESIZING - %ds - %d HP",
+				math.max(0, math.ceil(finale.endsAt - now)),
+				obj and math.max(0, math.ceil(obj.hp)) or 0
+			)
+			synthColor = Color3.fromRGB(120, 255, 190)
+			beaconStatus = "NEEDS THE CURE SERUM - FINISH THE CURE FIRST"
+			beaconColor = Color3.fromRGB(170, 182, 190)
+		elseif stage == "serum" then
+			synthStatus = "CURE READY - CLICK THE CURE SERUM TO CARRY IT"
+			synthColor = TINT_SERUM
+			if finale.carrier and finale.carrier.Parent then
+				beaconStatus = "READY - " .. finale.carrier.DisplayName .. " MUST BRING THE SERUM HERE"
+			else
+				beaconStatus = "CLICK WITH THE CURE SERUM TO START THE BROADCAST"
+			end
+			beaconColor = TINT_SERUM
+		elseif stage == "defend_fort" then
+			local obj = finale.objective
+			synthStatus = "CURE SYNTHESIZED"
+			synthColor = Color3.fromRGB(170, 182, 190)
+			beaconStatus = string.format(
+				"BROADCASTING - %ds - %d HP",
+				math.max(0, math.ceil(finale.endsAt - now)),
+				obj and math.max(0, math.ceil(obj.hp)) or 0
+			)
+			beaconColor = Color3.fromRGB(120, 220, 255)
+		else
+			synthStatus = "CURE COMPLETE"
+			synthColor = Color3.fromRGB(255, 226, 150)
+			beaconStatus = "CURE BROADCAST - TOWN CLEARED"
+			beaconColor = Color3.fromRGB(255, 226, 150)
+		end
+		local synth = props.synth
+		if synth and synth.lastStatus ~= synthStatus then
+			synth.lastStatus = synthStatus
+			synth.sign.sub.Text = synthStatus
+			synth.sign.sub.TextColor3 = synthColor
+			synth.sign.stroke.Color = synthColor
+		end
+		local beacon = props.beacon
+		if beacon and beacon.lastStatus ~= beaconStatus then
+			beacon.lastStatus = beaconStatus
+			beacon.sign.sub.Text = beaconStatus
+			beacon.sign.sub.TextColor3 = beaconColor
+			beacon.sign.stroke.Color = beaconColor
+		end
+	end
+
+	unlockFinale = function()
+		local now = os.clock()
+		finale.stage = "core"
+		releaseCarrier()
+		spawnPickup("core", FINALE.coreDropPos)
+		announce("THE ZOMBIE MECH'S WRECK HOLDS A CURE CORE! CARRY IT TO THE CURE LAB IN MERCY HOSPITAL")
+		for _, player in ipairs(Players:GetPlayers()) do
+			showMessage(player, "NEW GOAL: END THE INFECTION\nTAKE THE CURE CORE FROM THE MECH WRECK AT THE FORT GATE TO MERCY HOSPITAL", 5.5)
+			SFX.atPlayer(player, "levelUp", 0.5)
+		end
+		refreshSigns(now)
+	end
+
+	startLabDefense = function(starter)
+		local now = os.clock()
+		local count = activePlayerCount()
+		local hp = math.floor(FINALE.labHP * (1 + FINALE.hpPerExtraPlayer * (count - 1)) + 0.5)
+		finale.stage = "defend_lab"
+		finale.endsAt = now + FINALE.labSeconds
+		finale.nextSpawnAt = now + 1.2
+		finale.runKills = 0
+		finale.objective = {
+			kind = "lab",
+			pos = FINALE.labPos,
+			ring = 3.15,
+			hp = hp,
+			maxHP = hp,
+			bar = props.synth.bar,
+		}
+		State.updateHealthBar(props.synth.bar, hp, hp)
+		-- Clear the hospital's own interior horde so the defense is not a pile-on.
+		local hospital = State.buildingAt(Vector3.new(0, 0, FINALE.labPos.Z))
+		if hospital then
+			for index = #State.zombies, 1, -1 do
+				local zombie = State.zombies[index]
+				if not zombie.dead and zombie.kind == "interior" and zombie.building == hospital then
+					zombie.dead = true
+					State.zombieByModel[zombie.model] = nil
+					popEffect(zombie.model:GetPivot().Position)
+					zombie.model:Destroy()
+					table.remove(State.zombies, index)
+				end
+			end
+			State.hordePopulated[hospital] = true
+		end
+		announce("CURE SYNTHESIS STARTED - DEFEND THE SYNTHESIZER IN MERCY HOSPITAL FOR " .. FINALE.labSeconds .. " SECONDS!")
+		for _, player in ipairs(Players:GetPlayers()) do
+			showMessage(player, "DEFEND THE SYNTHESIZER\nZOMBIES ARE COMING FOR IT - KEEP THEM OFF IT", 4)
+			SFX.atPlayer(player, "levelUp", 0.5)
+		end
+		refreshSigns(now)
+	end
+
+	startFortDefense = function(starter)
+		local now = os.clock()
+		local count = activePlayerCount()
+		local hp = math.floor(FINALE.fortHP * (1 + FINALE.hpPerExtraPlayer * (count - 1)) + 0.5)
+		finale.stage = "defend_fort"
+		finale.endsAt = now + FINALE.fortSeconds
+		finale.nextSpawnAt = now + 1.2
+		finale.runKills = 0
+		finale.objective = {
+			kind = "fort",
+			pos = FINALE.beaconPos,
+			ring = 3.7,
+			hp = hp,
+			maxHP = hp,
+			bar = props.beacon.bar,
+		}
+		State.updateHealthBar(props.beacon.bar, hp, hp)
+		announce("CURE BROADCAST STARTED - DEFEND THE BEACON AT THE FORT GATE FOR " .. FINALE.fortSeconds .. " SECONDS!")
+		for _, player in ipairs(Players:GetPlayers()) do
+			showMessage(player, "FINAL STAND - DEFEND THE BEACON\nKEEP THE ZOMBIES OFF IT UNTIL THE BROADCAST FINISHES", 4)
+			SFX.atPlayer(player, "levelUp", 0.5)
+		end
+		refreshSigns(now)
+	end
+
+	failObjective = function()
+		local obj = finale.objective
+		if not obj then
+			return
+		end
+		local kind = obj.kind
+		finale.objective = nil
+		State.updateHealthBar(obj.bar, 1, 1)
+		purgeRushers()
+		if kind == "lab" then
+			finale.stage = "core"
+			spawnPickup("core", Vector3.new(FINALE.labPos.X, 0, FINALE.labPos.Z + 7.5))
+			announce("THE SYNTHESIZER WAS OVERWHELMED! THE CURE CORE SURVIVED - TAKE IT AND TRY AGAIN")
+			for _, player in ipairs(Players:GetPlayers()) do
+				showMessage(player, "THE SYNTHESIZER FELL!\nTHE CURE CORE SURVIVED - CLICK IT AT THE LAB TO TRY AGAIN", 4.5)
+			end
+		else
+			finale.stage = "serum"
+			spawnPickup("serum", Vector3.new(FINALE.beaconPos.X + 6, 0, FINALE.beaconPos.Z + 5))
+			announce("THE BEACON OVERLOADED! THE CURE SERUM WAS EJECTED - TAKE IT AND TRY AGAIN")
+			for _, player in ipairs(Players:GetPlayers()) do
+				showMessage(player, "THE BEACON FELL!\nTHE CURE SERUM WAS EJECTED - CLICK IT TO TRY AGAIN", 4.5)
+			end
+		end
+		refreshSigns(os.clock())
+	end
+
+	completeLab = function()
+		local obj = finale.objective
+		if obj then
+			State.updateHealthBar(obj.bar, 1, 1)
+		end
+		finale.objective = nil
+		purgeRushers()
+		finale.stage = "serum"
+		spawnPickup("serum", Vector3.new(FINALE.labPos.X, 0, FINALE.labPos.Z + 7.5))
+		announce("THE CURE IS SYNTHESIZED! CARRY THE CURE SERUM TO THE BROADCAST BEACON AT THE FORT GATE")
+		for _, player in ipairs(Players:GetPlayers()) do
+			showMessage(player, "CURE SYNTHESIZED!\nTAKE THE CURE SERUM TO THE BROADCAST BEACON AT THE FORT GATE", 4.5)
+			SFX.atPlayer(player, "levelUp", 0.5)
+		end
+		refreshSigns(os.clock())
+	end
+
+	finishVictory = function()
+		local now = os.clock()
+		local f = finale
+		local obj = f.objective
+		if obj then
+			State.updateHealthBar(obj.bar, 1, 1)
+		end
+		f.objective = nil
+		purgeRushers()
+		f.stage = "cooldown"
+		f.victoryAt = now
+		f.cooldownEndsAt = now + FINALE.cooldown
+		f.victories += 1
+		State.pendingRespawns = {}
+		local purified = purifyAll()
+		-- Cure blast: every bump of CurePulseSeq makes clients draw an expanding
+		-- cyan-green dome from (CurePulseX, CurePulseZ) plus a screen flash.
+		State.finalePulseSeq = (State.finalePulseSeq or 0) + 1
+		workspace:SetAttribute("CurePulseX", FINALE.beaconPos.X)
+		workspace:SetAttribute("CurePulseZ", FINALE.beaconPos.Z)
+		workspace:SetAttribute("CurePulseSeq", State.finalePulseSeq)
+		State.setWeather("clear", FINALE.cooldown + 14, true)
+		local names = {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			table.insert(names, player.DisplayName)
+		end
+		local who = #names > 0 and table.concat(names, ", ") or "A SURVIVOR"
+		announce("THE INFECTION IS OVER! " .. who .. " CURED THE TOWN ON DAY " .. (State.dayNumber or 1)
+			.. " - STRAIN " .. strainLabel(f.cycle) .. " CURED (" .. purified .. " ZOMBIES PURIFIED)")
+		for _, player in ipairs(Players:GetPlayers()) do
+			local stats = getStats(player)
+			if stats then
+				stats.Coins.Value += FINALE.rewardCoins
+			end
+			State.addXP(player, FINALE.rewardXP)
+			State.cures[player] = (State.cures[player] or 0) + 1
+			State.ownedSkins[player] = State.ownedSkins[player] or {}
+			local firstCure = not State.ownedSkins[player].cure
+			State.ownedSkins[player].cure = true
+			State.skin[player] = "cure"
+			equipWeapon(player, State.weapon[player] or "pistol")
+			showMessage(
+				player,
+				"THE INFECTION IS OVER!\nSTRAIN " .. strainLabel(f.cycle) .. " CURED  -  +" .. FINALE.rewardCoins .. " COINS  -  +" .. FINALE.rewardXP .. " XP\n"
+					.. (firstCure and "CUREBORN SKIN UNLOCKED AND EQUIPPED!" or "CUREBORN SKIN RE-EQUIPPED!")
+					.. " (CURES: " .. tostring(State.cures[player]) .. ")",
+				7
+			)
+			SFX.atPlayer(player, "levelUp", 0.7)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				coinPopup(root.Position, FINALE.rewardCoins)
+				floatingText(root.Position, "+" .. FINALE.rewardXP .. " XP", Color3.fromRGB(150, 240, 210))
+			end
+			task.spawn(function()
+				savePlayer(player)
+			end)
+		end
+		refreshSigns(now)
+	end
+
+	completeFort = function()
+		finishVictory()
+	end
+
+	beginNextStrain = function()
+		local f = finale
+		f.cycle += 1
+		f.stage = "locked"
+		State.setWeather("clear", 20, true)
+		local nextMechAt = State.nextMechKills
+		announce("STRAIN " .. strainLabel(f.cycle) .. " EMERGES - THE DEAD ARE RISING AGAIN! NEXT MECH AT "
+			.. tostring(nextMechAt) .. " KILLS - END THE INFECTION AGAIN")
+		for _, player in ipairs(Players:GetPlayers()) do
+			showMessage(
+				player,
+				"STRAIN " .. strainLabel(f.cycle) .. " BEGINS\nZOMBIES ARE TOUGHER NOW - END THE INFECTION AGAIN AT THE NEXT MECH",
+				5
+			)
+			SFX.atPlayer(player, "coin", 0.5)
+		end
+		if f.queuedCore then
+			f.queuedCore = false
+			unlockFinale()
+		end
+		refreshSigns(os.clock())
+	end
+
+	-- Called by onMechKilled (every Mech kill, first one included).
+	State.finaleOnMechKilled = function(mech, killer)
+		if finale.stage ~= "locked" then
+			-- A Mech fell while a cure attempt or the calm spell was running:
+			-- hold its core for the next strain so the chain never breaks.
+			finale.queuedCore = true
+			return
+		end
+		unlockFinale()
+	end
+
+	State.finaleOnPlayerDied = function(player)
+		dropCarrierPickup(player, nil, nil)
+	end
+
+	State.finaleOnPlayerLeft = function(player)
+		dropCarrierPickup(player, nil, nil)
+	end
+
+	State.finaleTakePickup = function(player)
+		local entry = finale.pickup
+		if not entry then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 or playerInLobby(player) then
+			return
+		end
+		local kind = entry.kind
+		clearPickup()
+		finale.carrier = player
+		finale.carrierKind = kind
+		local root = character:FindFirstChild("HumanoidRootPart")
+		finale.carrierPos = root and root.Position or entry.basePos
+		attachCarrierAura(player, kind)
+		if kind == "core" then
+			announce(player.DisplayName .. " HAS THE CURE CORE - ESCORT THEM TO THE CURE LAB IN MERCY HOSPITAL")
+		else
+			announce(player.DisplayName .. " HAS THE CURE SERUM - ESCORT THEM TO THE BROADCAST BEACON AT THE FORT GATE")
+		end
+		SFX.atPlayer(player, "levelUp", 0.45)
+		refreshSigns(os.clock())
+	end
+
+	State.finaleClickSynthesizer = function(player)
+		local stage = finale.stage
+		if stage == "core" then
+			if finale.carrier == player then
+				releaseCarrier()
+				startLabDefense(player)
+			elseif finale.carrier and finale.carrier.Parent then
+				notify(player, "THE CURE CORE IS WITH " .. finale.carrier.DisplayName .. " - THEY MUST BRING IT HERE")
+			else
+				notify(player, "PICK UP THE CURE CORE FIRST - LOOK FOR THE LIGHT BEAM AT THE MECH WRECK")
+			end
+		elseif stage == "defend_lab" then
+			notify(player, "SYNTHESIS IN PROGRESS - KEEP THE ZOMBIES OFF THE SYNTHESIZER!")
+		elseif stage == "serum" then
+			notify(player, "THE CURE IS READY - CARRY THE CURE SERUM TO THE BEACON AT THE FORT GATE")
+		elseif stage == "defend_fort" then
+			notify(player, "THE BROADCAST IS RUNNING - DEFEND THE BEACON!")
+		elseif stage == "cooldown" then
+			notify(player, "THE TOWN IS CURED - ENJOY THE CALM BEFORE THE NEXT STRAIN")
+		else
+			notify(player, "THE SYNTHESIZER IS DARK - IT NEEDS THE CURE CORE FROM THE ZOMBIE MECH")
+		end
+	end
+
+	State.finaleClickBeacon = function(player)
+		local stage = finale.stage
+		if stage == "serum" then
+			if finale.carrier == player then
+				releaseCarrier()
+				startFortDefense(player)
+			elseif finale.carrier and finale.carrier.Parent then
+				notify(player, "THE CURE SERUM IS WITH " .. finale.carrier.DisplayName .. " - THEY MUST BRING IT HERE")
+			else
+				notify(player, "PICK UP THE CURE SERUM FIRST - IT IS WAITING IN MERCY HOSPITAL")
+			end
+		elseif stage == "defend_fort" then
+			notify(player, "BROADCAST IN PROGRESS - KEEP THE ZOMBIES OFF THE BEACON!")
+		elseif stage == "cooldown" then
+			notify(player, "THE CURE HAS ALREADY BEEN BROADCAST - THE TOWN IS AT PEACE")
+		else
+			notify(player, "THE BEACON IS OFFLINE - IT NEEDS THE CURE SERUM FROM THE HOSPITAL LAB")
+		end
+	end
+
+	-- Zombie loop hook: where a finale rusher should stand to pound the machine.
+	State.finaleZombieTarget = function(zombie)
+		local f = State.finale
+		if not zombie.finaleRush or not f or not f.objective then
+			return nil
+		end
+		local obj = f.objective
+		local angle = zombie.finaleAngle or 0
+		local ring = obj.ring or 3.2
+		return Vector3.new(obj.pos.X + math.cos(angle) * ring, 0, obj.pos.Z + math.sin(angle) * ring)
+	end
+
+	-- Zombie loop hook: one bite out of the synthesizer / beacon.
+	State.finaleHitObjective = function(zombie)
+		local f = State.finale
+		local obj = f and f.objective
+		if not obj or obj.hp <= 0 then
+			return
+		end
+		if f.stage ~= "defend_lab" and f.stage ~= "defend_fort" then
+			return
+		end
+		local amount = math.max(4, math.floor((zombie.damage or 8) * FINALE.hitScale + 0.5))
+		obj.hp = math.max(0, obj.hp - amount)
+		if math.random() < 0.35 then
+			floatingText(Vector3.new(obj.pos.X, 6.5, obj.pos.Z), "-" .. amount, Color3.fromRGB(255, 120, 100))
+		end
+	end
+
+	-- New Strain difficulty hook used by spawnZombieAt.
+	State.finaleStrainMul = function(variant)
+		local f = State.finale
+		if not f or f.cycle <= 1 or BOSS_INFO[variant] then
+			return 1
+		end
+		return math.min(FINALE.strainHPCap, 1 + (f.cycle - 1) * FINALE.strainHPStep)
+	end
+
+	State.finaleSpawnBlocked = function()
+		return State.finale ~= nil and State.finale.stage == "cooldown"
+	end
+
+	State.finaleAmbientCap = function()
+		local f = State.finale
+		if not f then
+			return nil
+		end
+		if f.stage == "cooldown" then
+			return 0
+		end
+		if f.stage == "defend_lab" or f.stage == "defend_fort" then
+			return 10
+		end
+		return nil
+	end
+
+	-- HUD objective tracker (top centre, under the day/night timer).
+	State.finaleHudLines = function(player)
+		local f = State.finale
+		local now = os.clock()
+		local stage = f.stage
+		if stage == "locked" then
+			return nil
+		end
+		if stage == "core" then
+			local sub
+			if f.carrier == player then
+				sub = "YOU CARRY THE CURE CORE - TAKE IT TO THE CURE LAB IN MERCY HOSPITAL (SOUTH END OF TOWN)"
+			elseif f.carrier and f.carrier.Parent then
+				sub = f.carrier.DisplayName .. " HAS THE CURE CORE - ESCORT THEM TO MERCY HOSPITAL"
+			else
+				sub = "TAKE THE CURE CORE FROM THE MECH WRECK AT THE FORT GATE - CLICK IT TO CARRY IT"
+			end
+			return "END THE INFECTION - RECOVER THE CURE CORE", sub, Color3.fromRGB(140, 245, 205)
+		elseif stage == "defend_lab" then
+			local obj = f.objective
+			if not obj then
+				return nil
+			end
+			local left = math.max(0, math.ceil(f.endsAt - now))
+			local title = string.format("DEFEND THE SYNTHESIZER - %ds", left)
+			local sub = string.format(
+				"SYNTHESIZER %d / %d HP - STOP ZOMBIES REACHING IT IN MERCY HOSPITAL",
+				math.max(0, math.ceil(obj.hp)),
+				obj.maxHP
+			)
+			local tint = obj.hp < obj.maxHP * 0.3 and Color3.fromRGB(255, 130, 110) or Color3.fromRGB(140, 245, 205)
+			return title, sub, tint
+		elseif stage == "serum" then
+			local sub
+			if f.carrier == player then
+				sub = "YOU CARRY THE CURE SERUM - REACH THE BROADCAST BEACON AT THE FORT GATE"
+			elseif f.carrier and f.carrier.Parent then
+				sub = f.carrier.DisplayName .. " HAS THE CURE SERUM - ESCORT THEM TO THE FORT GATE BEACON"
+			else
+				sub = "TAKE THE CURE SERUM FROM THE SYNTHESIZER IN MERCY HOSPITAL - CLICK IT TO CARRY IT"
+			end
+			return "END THE INFECTION - DELIVER THE CURE SERUM", sub, Color3.fromRGB(150, 225, 255)
+		elseif stage == "defend_fort" then
+			local obj = f.objective
+			if not obj then
+				return nil
+			end
+			local left = math.max(0, math.ceil(f.endsAt - now))
+			local title = string.format("FINAL STAND - DEFEND THE BEACON - %ds", left)
+			local sub = string.format(
+				"BEACON %d / %d HP - PROTECT THE BROADCAST AT THE FORT GATE",
+				math.max(0, math.ceil(obj.hp)),
+				obj.maxHP
+			)
+			local tint = obj.hp < obj.maxHP * 0.3 and Color3.fromRGB(255, 130, 110) or Color3.fromRGB(150, 225, 255)
+			return title, sub, tint
+		elseif stage == "cooldown" then
+			local left = math.max(0, math.ceil(f.cooldownEndsAt - now))
+			return string.format("INFECTION ENDED - STRAIN %s CURED!", strainLabel(f.cycle)),
+				string.format("THE TOWN IS AT PEACE - NEXT STRAIN IN %ds", left),
+				Color3.fromRGB(255, 226, 150)
+		end
+		return nil
+	end
+
+	-- Studio-only helper pad at the fort (never created in the live game):
+	-- each click moves the finale one step forward so the whole flow can be
+	-- tested without grinding to 1,000 kills and killing the Mech first.
+	State.finaleTestAdvance = function(player)
+		if not RunService:IsStudio() then
+			return
+		end
+		local f = finale
+		local now = os.clock()
+		if f.stage == "locked" then
+			unlockFinale()
+			notify(player, "STUDIO TEST: FINALE UNLOCKED")
+		elseif f.stage == "core" or f.stage == "serum" then
+			if f.pickup then
+				State.finaleTakePickup(player)
+				notify(player, "STUDIO TEST: PICKED UP THE CURE " .. (f.carrierKind == "core" and "CORE" or "SERUM"))
+			elseif f.carrier then
+				notify(player, "STUDIO TEST: " .. f.carrier.DisplayName .. " ALREADY HAS IT")
+			else
+				notify(player, "STUDIO TEST: NOTHING TO PICK UP")
+			end
+		elseif f.stage == "defend_lab" or f.stage == "defend_fort" then
+			f.endsAt = now - 1
+			notify(player, "STUDIO TEST: DEFENSE TIMER SKIPPED")
+		elseif f.stage == "cooldown" then
+			f.cooldownEndsAt = now - 1
+			notify(player, "STUDIO TEST: CALM SPELL SKIPPED")
+		end
+	end
+
+	State.finaleBuildWorld = function()
+		props.synth = buildSynthesizer()
+		props.beacon = buildBeacon()
+		refreshSigns(os.clock())
+		if RunService:IsStudio() then
+			local testPad = makePad(Vector3.new(20, 0.3, -88), Color3.fromRGB(150, 235, 190), function(player)
+				State.finaleTestAdvance(player)
+			end)
+			testPad.title.Text = "FINALE TEST"
+			testPad.price.Text = "STUDIO ONLY"
+			testPad.blurb.Text = "Click to unlock / skip a step"
+		end
+	end
+
+	-- The finale loop (every 0.2s): pickup bob, carrier safety, defense timer,
+	-- waves, machine HP, the calm spell, pulsing lights and world signs.
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			if props.synth and props.beacon then
+				local now = os.clock()
+				local f = State.finale
+				local p = props
+
+				if f.pickup and f.pickup.model and f.pickup.model.Parent then
+					local base = f.pickup.basePos
+					f.pickup.model:PivotTo(
+						CFrame.new(base.X, base.Y + 1.75 + math.sin(now * 1.5) * 0.24, base.Z)
+							* CFrame.Angles(0, now * 0.7, 0)
+					)
+				end
+
+				if f.carrier then
+					local carrier = f.carrier
+					local character = carrier.Parent and carrier.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart")
+					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+					if not carrier.Parent or not root or not humanoid or humanoid.Health <= 0 then
+						dropCarrierPickup(carrier, f.carrierPos, nil)
+					else
+						f.carrierPos = root.Position
+					end
+				end
+
+				-- Safety net: a needed core / serum can never be lost.
+				if (f.stage == "core" or f.stage == "serum") and not f.pickup and not f.carrier then
+					if f.stage == "core" then
+						spawnPickup("core", FINALE.coreDropPos)
+					else
+						spawnPickup("serum", Vector3.new(FINALE.labPos.X, 0, FINALE.labPos.Z + 7.5))
+					end
+				end
+
+				local obj = f.objective
+				if (f.stage == "defend_lab" or f.stage == "defend_fort") and obj then
+					State.updateHealthBar(obj.bar, obj.hp, obj.maxHP)
+					if obj.hp <= 0 then
+						failObjective()
+					elseif now >= f.endsAt then
+						if f.stage == "defend_lab" then
+							completeLab()
+						else
+							completeFort()
+						end
+					elseif now >= f.nextSpawnAt then
+						local lab = f.stage == "defend_lab"
+						local total = lab and FINALE.labSeconds or FINALE.fortSeconds
+						local maxRush = lab and FINALE.labRushers or FINALE.fortRushers
+						local mix = lab and LAB_MIX or FORT_MIX
+						local progress = 1 - math.clamp((f.endsAt - now) / total, 0, 1)
+						f.nextSpawnAt = now + (lab and FINALE.labSpawnEvery or FINALE.fortSpawnEvery)
+						local aliveRush = countRushers()
+						local batch = progress > 0.6 and 3 or 2
+						for _ = 1, batch do
+							if aliveRush >= maxRush or countAliveZombies() >= CONFIG.hordeSafetyLimit - 20 then
+								break
+							end
+							local point = lab and labSpawnPoint() or fortSpawnPoint()
+							if spawnWaveOne(point, mix) then
+								aliveRush += 1
+							end
+						end
+					end
+				end
+
+				if f.stage == "cooldown" and now >= f.cooldownEndsAt then
+					beginNextStrain()
+				end
+
+				-- Pulsing machine lights while their defense is running.
+				if f.stage == "defend_fort" then
+					p.beacon.light.Brightness = 3.4 + math.sin(now * 6) * 1.5
+					p.beacon.orb.Transparency = 0.05 + 0.12 * (0.5 + 0.5 * math.sin(now * 5))
+				else
+					p.beacon.light.Brightness = f.stage == "cooldown" and 4 or 2.2
+					p.beacon.orb.Transparency = f.stage == "locked" and 0.35 or 0.08
+				end
+				p.synth.glow.Brightness = f.stage == "defend_lab" and (2.6 + math.sin(now * 7) * 1.2) or 2.0
+
+				refreshSigns(now)
+			end
+		end
+	end)
+end)
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
 buildLobby()
 buildBunker()
+if State.finaleBuildWorld then
+	State.finaleBuildWorld()
+end
 startDayNight()
 startTeamMessaging()
 
@@ -17238,6 +18603,9 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	savePlayer(player)
+	if State.finaleOnPlayerLeft then
+		State.finaleOnPlayerLeft(player)
+	end
 
 	local incoming = State.teamIncoming[player]
 	local outgoing = State.teamOutgoing[player]
@@ -17312,6 +18680,7 @@ Players.PlayerRemoving:Connect(function(player)
 	State.notesFound[player] = nil
 	State.unknownActionAt[player] = nil
 	State.throwAmmo[player] = nil
+	State.cures[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
@@ -17687,6 +19056,10 @@ RunService.Heartbeat:Connect(function(delta)
 				if inBunker and not isInBunker(root.Position) then
 					hidden = true
 				end
+				-- Finale rushers ignore players and go straight for the cure machine.
+				if zombie.finaleRush then
+					hidden = true
+				end
 				if not hidden then
 					local distance = (root.Position - position).Magnitude
 					if distance < aggroRange and (not targetDistance or distance < targetDistance) then
@@ -17707,7 +19080,13 @@ RunService.Heartbeat:Connect(function(delta)
 		local targetKind = nil
 		local targetWire = nil
 
-		if targetPlayer then
+		-- "END THE INFECTION" defense: finale rushers beeline for the active
+		-- synthesizer / beacon instead of wandering or chasing players.
+		local finalePoint = State.finaleZombieTarget and State.finaleZombieTarget(zombie)
+		if finalePoint then
+			targetPoint = finalePoint
+			targetKind = "finale"
+		elseif targetPlayer then
 			targetPoint = targetPlayer.Character.HumanoidRootPart.Position
 			targetKind = "player"
 		elseif zombie.kind == "interior" then
@@ -17928,6 +19307,16 @@ RunService.Heartbeat:Connect(function(delta)
 				if targetHumanoid and targetHumanoid.Health > 0 then
 					zombie.attackAt = now
 					targetHumanoid:TakeDamage(zombie.damage)
+				end
+			end
+		elseif targetKind == "finale" and distance < 1.3 then
+			-- Pounding on the cure synthesizer / broadcast beacon. Damage is
+			-- scaled in State.finaleHitObjective; the finale loop spots 0 HP.
+			if now - zombie.lastAttack > 1.2 then
+				zombie.lastAttack = now
+				zombie.attackAt = now
+				if State.finaleHitObjective then
+					State.finaleHitObjective(zombie)
 				end
 			end
 		elseif canMove then
