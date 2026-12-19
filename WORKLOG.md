@@ -3058,3 +3058,27 @@ pistol should begin with maximum bullets.
   compiles clean; place rebuilt (~793 KB).
 - README: ammo table (LIGHT start 300 full), starter-ammo / saving-and-death /
   dying bullets, new "Starting full" bullet, tuning numbers. WORKLOG this entry.
+
+### 2026-12-19 - balance: The Doctor respawn cooldown raised from 90s to 10 minutes
+
+Owner feedback: bosses like The Doctor should have a 10-minute spawn cooldown -
+1.5 minutes is far too fast; The Doctor is the only boss that spawns naturally
+(repeatedly).
+
+- Checked every boss spawn path first: the Abomination (100 kills), Sprint
+  Reaper (300) and Mutant Colossus (500) are one-time kill-count milestones,
+  and the Zombie Mech returns only every 1,000 kills (`nextMechKills += 1000`).
+  None of them run on a timer. The only timed boss respawn is The Doctor in B7
+  (`BUNKER.respawnDelay`, used by `onDoctorKilled` -> `bunker.cooldownUntil =
+  os.clock() + BUNKER.respawnDelay`, checked in `updateBunkerEncounter`).
+- `BUNKER.respawnDelay` changed **90 -> 600 seconds (10 minutes)** with a
+  comment explaining the other bosses are one-shot milestones. Leaving the
+  bunker mid-fight still only resets the fight (`stopBunkerEncounter(5)`), the
+  10-minute timer is set when the Doctor is actually defeated.
+- README: Doctor stat table ("Respawn: 10 minutes after defeat"), Respawn
+  bullet (10 minutes + note that he is the only timed boss while milestones /
+  Mech are kill-gated), a note about leaving mid-fight, and the `BUNKER`
+  tuning bullet (`respawnDelay` 600 = 10 minutes).
+- Checks: server compiles clean, BUNKER.respawnDelay = 600 verified from the
+  source, no `respawnDelay = 90` left, spawn call sites reviewed; place rebuilt
+  (~793 KB). WORKLOG this entry.

@@ -212,7 +212,7 @@ A sealed underground lab directly beneath Mercy Hospital. The **BUNKER ELEVATOR*
 | Speed | 8.5 |
 | Melee | **30** damage (long syringe reach ~6.8 studs) |
 | Coins | **1,000** |
-| Respawn | 90 seconds after defeat |
+| Respawn | **10 minutes** after defeat |
 
 The Doctor is a huge lab-coat figure with a head mirror, surgical mask, glowing green eyes and a giant glowing syringe.
 
@@ -220,7 +220,8 @@ The Doctor is a huge lab-coat figure with a head mirror, surgical mask, glowing 
 - **Summon Mutants:** about **2.5 seconds** in (then every **11 seconds**) he spawns a **3-Leg Runner** or **4-Arm Brute** at a random spot away from players, up to **4 alive at once**. They use their normal stats and coin drops.
 - **Syringe Rush:** once his charge is ready he winds up for 0.6s (red lane on the floor) then darts ~15 studs at speed 30 for **28 contact damage**.
 - **Defeat:** the killer gets **1,000 coins**, and every summoned mutant still alive collapses and pays its coins to the killer too. The kill is announced server-wide.
-- **Respawn:** he comes back **90 seconds** after being defeated, so the bunker can be farmed.
+- **Respawn:** he comes back **10 minutes** after being defeated (the cooldown starts the moment he falls), so the bunker can only be farmed once every 10 minutes. He is the only boss on a respawn timer - the Abomination, Sprint Reaper and Mutant Colossus are one-time 100 / 300 / 500-kill milestones, and the Zombie Mech returns every 1,000 kills, so those also keep at least a 10-minute pace in practice.
+- **Waiting out the cooldown?** Leaving the bunker mid-fight still just resets the fight (4-second grace + a 5-second re-entry cooldown); the 10-minute timer is only set when the Doctor is actually defeated.
 - He has a health bar above his head that only renders for players inside the bunker.
 - Blindness only affects players inside the bunker; players on the surface or in the lobby are unaffected.
 
@@ -954,7 +955,7 @@ Content and numbers live at the top of
 - Polish hooks: `State.updateSpeed(player)` centralises walk speed (aim 0.55×, sprint 1.35×) and is called by the `Sprint` and `Aim` RemoteEvents (both created inside `task.spawn` functions so they add no top-level locals) and by `applyPermanentStats()`; `equipWeapon()` writes the `EquippedWeapon` player attribute the client uses to pick the ADS zoom FOV; `shoot()` multiplies `weapon.spread` by `CONFIG.aimSpreadMultiplier` while aiming and adds `(State.permDamage[player] or 0) * CONFIG.permDamagePerLevel` to the damage multiplier; `spawnZombieAt()` tags every zombie model with the `Zombie` attribute and builds the 136x34 `SpecialHealthBar` BillboardGui on Juggernaut/Hive Mother torsos (its fill is updated in `damageZombie()`); `buildWorld()` places the HOW TO PLAY notice board posts + sign at (20, 5.6, -76); `Client.client.luau` reads `Zombie` for the red crosshair, sends `Sprint` on Shift / RUN and `Aim` on right click / AIM, lerps `Camera.FieldOfView` toward per-gun `AIM_FOV` while aiming, shows the `AimReticle` scope overlay, and builds the mobile FIRE / SWAP / RUN / AIM buttons.
 - Retention systems live in a block of `State.*` functions just before `killZombie()`: `State.xpNeed` / `State.addXP` / `State.grantMilestoneSkin`, `State.claimDaily` (called at the end of `loadPlayer()`), and `State.bountyReset` / `State.noteSurvival` / `State.claimBounties`. `killZombie()` calls the XP, kill-streak and bounty hooks; `updateLeaderboards()` calls `State.noteSurvival(player, survived)` every second; the Died handler resets `State.lifeKills` / `State.streakTier` and clears `State.aiming`; the gold DAILY BOUNTIES pad sits at (-20, 0.3, -76) and the HUD `Info` line shows `LEVEL n` and XP.
 - `BOSS_MILESTONES` / `BOSS_INFO` — when bosses spawn and their HP, speed, damage and coin drops (includes `doctor`).
-- `BUNKER` — bunker bounds, Doctor spawn point, respawn delay, blind/summon timings and max minions.
+- `BUNKER` - bunker bounds, Doctor spawn point, `respawnDelay` (**600 seconds = 10 minutes** after each defeat; the only timer-based boss respawn), blind/summon timings and max minions.
 - `buildBunker()` — the underground lab shell, lights, tanks, tables, signs and both elevator pads.
 - `updateDoctorAbilities()` / `blindBunkerPlayers()` / `onDoctorKilled()` — The Doctor's blind, mutant summons and defeat cleanup.
 - `BOSS_CHARGES` / `BOSS_SLAMS` — wind-up, speed, damage, radius and cooldown for each boss special move.

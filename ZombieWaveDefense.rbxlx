@@ -1172,7 +1172,11 @@ local BUNKER = {
 	arrival = Vector3.new(4, -71.8, -243),
 	hospitalExit = Vector3.new(6, 3.3, -243.5),
 	doctorSpawn = Vector3.new(0, 0, -268),
-	respawnDelay = 90,
+	-- The Doctor is the only boss that respawns on a timer: 10 minutes after
+	-- each defeat (B7 can no longer be farmed every 90 seconds). The kill
+	-- milestone bosses (100 / 300 / 500) and the Mech (every 1,000 kills) are
+	-- one-shot milestones and do not use this timer.
+	respawnDelay = 600,
 	maxMinions = 4,
 	blindInterval = 14,
 	blindDuration = 2.8,
