@@ -2837,3 +2837,25 @@ closes the two biggest "feel" gaps: you could not tell which way anything was
   with the FINALE TEST pad.
 - More polish ideas: damage numbers / low-HP vignette, small map overlay, more
   guns or a new area (sewers).
+
+### 2026-12-19 - v50 declared feature-complete (docs + tag only, no code changes)
+
+The project is considered done by the owner. No game code changed in this
+pass.
+
+- Added a "Status - feature-complete at v50" note at the top of README.
+- Tagged the final commit `v1.0` (a permanent bookmark on the finished
+  version) and pushed it.
+- Final state: commit on `main` with a clean working tree; place
+  `ZombieWaveDefense.rbxlx` (~733 KB) rebuilt from the same sources; 50 logged
+  version passes from the first survival prototype through the End the
+  Infection finale and the compass / hit-marker pass.
+- Open items if the game is ever picked back up: human Studio playtest of
+  v48-v50 (manual weapon switching, finale, compass + hit markers), Robux
+  passes / purchases (VIP pass, coin packs, skin bundles) once ready, and the
+  parked polish ideas (overhead map overlay, damage numbers, low-HP vignette,
+  sewers, custom audio / textures).
+
+**Next**
+
+- Playtest and publish in Roblox Studio; nothing else planned.
