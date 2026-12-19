@@ -37,6 +37,49 @@ local function challengePanelOpen()
 	return challengePanelRef ~= nil and challengePanelRef.Visible
 end
 
+-- Overhead map (N / click the compass strip) and Crafting Bench (C / click the
+-- CRAFT line) references, filled in once the HUD / map blocks load. Both pause
+-- firing while open, just like the Challenge Board.
+local overheadMapActive = false
+local mapToggleRef = nil
+local function overheadMapOpen()
+	return overheadMapActive
+end
+local function toggleOverheadMap()
+	if mapToggleRef then
+		mapToggleRef()
+	end
+end
+local craftPanelRef = nil
+local function craftPanelOpen()
+	return craftPanelRef ~= nil and craftPanelRef.Visible
+end
+local function toggleCraftPanel()
+	if not craftPanelRef then
+		return
+	end
+	local opening = not craftPanelRef.Visible
+	if opening then
+		if overheadMapOpen() then
+			toggleOverheadMap()
+		end
+		if challengePanelOpen() then
+			local challengeEvent = ReplicatedStorage:FindFirstChild("ChallengeAction")
+			if challengeEvent then
+				challengeEvent:FireServer("close")
+			end
+		end
+		if modPanelRef then
+			modPanelRef.Visible = false
+		end
+	end
+	craftPanelRef.Visible = opening
+	local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
+	if craftEvent then
+		craftEvent:FireServer(opening and "open" or "close")
+	end
+end
+
 -- Build mode state (toggled with B or the mobile BUILD button).
 local buildMode = false
 local rotSteps = 0
@@ -179,7 +222,7 @@ local function tryFire()
 	if player:GetAttribute("Downed") == true then
 		return
 	end
-	if challengePanelOpen() then
+	if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() then
 		return
 	end
 	if not holding or not toolEquipped() then
@@ -294,6 +337,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		toggleModPanel()
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.C then
+		toggleCraftPanel()
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.N then
+		toggleOverheadMap()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		setSprint(true)
 		return
@@ -319,7 +370,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
-		if challengePanelOpen() then
+		if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() then
 			return
 		end
 		if buildMode then
@@ -438,6 +489,32 @@ do
 			challengeEvent:FireServer("claimRow", index)
 		end)
 	end
+end
+
+-- CRAFTING BENCH panel (built by the server inside the HUD, v56). C or the
+-- CRAFT line toggles it; recipe rows ask the server to craft, PLACE rows ask
+-- the server to drop that trap ~3.7 studs ahead and then close the panel.
+do
+	local craftEvent = ReplicatedStorage:WaitForChild("CraftAction")
+	local panel = hud:WaitForChild("CraftPanel")
+	craftPanelRef = panel
+	hud:WaitForChild("CraftLine").Activated:Connect(toggleCraftPanel)
+	panel:WaitForChild("CraftClose").Activated:Connect(function()
+		panel.Visible = false
+		craftEvent:FireServer("close")
+	end)
+	for _, trapId in ipairs({ "beartrap", "landmine", "teslacoil", "sentry" }) do
+		panel:WaitForChild("CraftRow_" .. trapId).Activated:Connect(function()
+			craftEvent:FireServer("craft", trapId)
+		end)
+		panel:WaitForChild("PlaceRow_" .. trapId).Activated:Connect(function()
+			panel.Visible = false
+			local camera = workspace.CurrentCamera
+			local look = camera and camera.CFrame.LookVector or Vector3.new(0, 0, 1)
+			craftEvent:FireServer("place", trapId, Vector3.new(look.X, 0, look.Z))
+		end)
+	end
+	craftEvent:FireServer("open")
 end
 
 -- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
@@ -610,7 +687,7 @@ if isTouchDevice then
 
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE - TAP SWAP (CYCLE WEAPONS) - TAP DROP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES) - TAP MODS"
+		hint.Text = "HOLD FIRE - TAP SWAP - TAP DROP - HOLD RUN - HOLD AIM - TAP BUILD - TAP MODS - TAP CRAFT LINE = CRAFT - TAP COMPASS = MAP"
 	end
 end
 
@@ -1285,7 +1362,7 @@ do
 
 	local badge = Instance.new("Frame")
 	badge.Name = "WeatherBadge"
-	badge.Position = UDim2.new(0.015, 0, 0.388, 0)
+	badge.Position = UDim2.new(0.015, 0, 0.414, 0)
 	badge.Size = UDim2.new(isTouchDevice and 0.36 or 0.31, 0, 0, 62)
 	badge.BackgroundColor3 = Color3.fromRGB(10, 13, 18)
 	badge.BackgroundTransparency = 0.28
@@ -1415,8 +1492,10 @@ do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local panelOpen = overheadMapOpen() or craftPanelOpen() or challengePanelOpen()
+			or (modPanelRef ~= nil and modPanelRef.Visible)
 		local visible = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
-			and not thirdPersonActive() and root.Position.Y > -20
+			and not thirdPersonActive() and root.Position.Y > -20 and not panelOpen
 		if badge.Visible ~= visible then
 			badge.Visible = visible
 		end
@@ -1744,6 +1823,22 @@ do
 	local waypointLabel = makeLabel("Waypoint", Color3.fromRGB(130, 255, 225), 3, 12)
 	local ashLabel = makeLabel("AshfallNote", Color3.fromRGB(238, 184, 128), 4, 12)
 	ashLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+	-- Clicking / tapping the compass strip opens the overhead map (N does the
+	-- same on a keyboard).
+	local mapLink = Instance.new("TextButton")
+	mapLink.Name = "MapLink"
+	mapLink.Size = UDim2.fromScale(1, 1)
+	mapLink.BackgroundTransparency = 1
+	mapLink.Text = ""
+	mapLink.AutoButtonColor = false
+	mapLink.BorderSizePixel = 0
+	mapLink.Active = true
+	mapLink.ZIndex = 8
+	mapLink.Parent = strip
+	mapLink.Activated:Connect(function()
+		toggleOverheadMap()
+	end)
 
 	local function placeOnStrip(label, bearing, heading, text, baseColor, dist)
 		local rel = wrap180(bearing - heading)
@@ -2245,6 +2340,482 @@ do
 					slot.barR.BackgroundTransparency = 1 - fade
 				end
 			end
+		end
+	end)
+end
+
+----------------------------------------------------------------
+-- OVERHEAD MAP (client, v56)
+-- Press N or click / tap the compass strip to open a top-down map of the
+-- neighbourhood: roads, park, forest, lake, graveyard and every building
+-- (houses / shops / landmarks coloured by kind), with fixed landmark labels,
+-- a live gold "you" arrow that moves and turns with you, and the mint finale
+-- goal marker when there is one. The layout comes from the server (MapAction
+-- "request" -> "data") because the 15 random buildings change every server.
+-- Opening the map pauses firing while it is up; Esc-like close via N, the X
+-- button, or clicking the dark backdrop.
+----------------------------------------------------------------
+do
+	local MAP_W = 440
+	local MAP_H = 616
+	local WORLD_W = 480
+	local WORLD_H = 672
+	local PX_PER_STUD = MAP_W / WORLD_W -- 0.9167 px per stud on both axes
+	local mapBounds = { minX = -240, maxX = 240, minZ = -330, maxZ = 342 }
+
+	local AREA_COLORS = {
+		fort = Color3.fromRGB(58, 54, 42),
+		forest = Color3.fromRGB(26, 52, 38),
+		park = Color3.fromRGB(30, 50, 36),
+		graveyard = Color3.fromRGB(48, 46, 52),
+		lake = Color3.fromRGB(28, 62, 92),
+	}
+	local BUILDING_COLORS = {
+		house = Color3.fromRGB(96, 118, 140),
+		shop = Color3.fromRGB(150, 134, 104),
+		hospital = Color3.fromRGB(212, 86, 88),
+		school = Color3.fromRGB(224, 168, 92),
+		police = Color3.fromRGB(104, 156, 226),
+		farm = Color3.fromRGB(216, 114, 84),
+		kennel = Color3.fromRGB(148, 196, 148),
+		diner = Color3.fromRGB(190, 160, 104),
+		gas = Color3.fromRGB(190, 160, 104),
+		warehouse = Color3.fromRGB(190, 160, 104),
+	}
+	local LABEL_COLORS = {
+		gold = Color3.fromRGB(255, 214, 120),
+		red = Color3.fromRGB(255, 140, 130),
+		blue = Color3.fromRGB(140, 196, 255),
+		orange = Color3.fromRGB(255, 162, 108),
+		green = Color3.fromRGB(160, 236, 176),
+		white = Color3.fromRGB(236, 240, 246),
+		gray = Color3.fromRGB(176, 182, 194),
+		road = Color3.fromRGB(200, 206, 216),
+		forest = Color3.fromRGB(156, 216, 172),
+	}
+	local LABEL_SIZES = {
+		big = { w = 132, h = 20, fs = 15 },
+		mid = { w = 96, h = 15, fs = 12 },
+		small = { w = 100, h = 12, fs = 10 },
+		road = { w = 104, h = 10, fs = 9 },
+		tiny = { w = 270, h = 11, fs = 9 },
+	}
+
+	local mapGui = Instance.new("ScreenGui")
+	mapGui.Name = "OverheadMap"
+	mapGui.ResetOnSpawn = false
+	mapGui.IgnoreGuiInset = true
+	mapGui.DisplayOrder = 24
+	mapGui.Enabled = false
+	mapGui.Parent = playerGui
+
+	local backdrop = Instance.new("TextButton")
+	backdrop.Name = "Backdrop"
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.BackgroundColor3 = Color3.fromRGB(4, 6, 10)
+	backdrop.BackgroundTransparency = 0.35
+	backdrop.BorderSizePixel = 0
+	backdrop.Text = ""
+	backdrop.AutoButtonColor = false
+	backdrop.Active = true
+	backdrop.Parent = mapGui
+	backdrop.Activated:Connect(function()
+		if overheadMapActive then
+			mapToggleRef()
+		end
+	end)
+
+	local holder = Instance.new("Frame")
+	holder.Name = "MapHolder"
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(500, 740)
+	holder.BackgroundTransparency = 1
+	holder.Parent = mapGui
+	local holderScale = Instance.new("UIScale")
+	holderScale.Scale = 0.9
+	holderScale.Parent = holder
+
+	local panel = Instance.new("Frame")
+	panel.Name = "MapPanel"
+	panel.Size = UDim2.fromScale(1, 1)
+	panel.BackgroundColor3 = Color3.fromRGB(12, 16, 23)
+	panel.BackgroundTransparency = 0.03
+	panel.BorderSizePixel = 0
+	panel.Active = true
+	panel.Parent = holder
+	local panelCorner = Instance.new("UICorner")
+	panelCorner.CornerRadius = UDim.new(0, 16)
+	panelCorner.Parent = panel
+	local panelStroke = Instance.new("UIStroke")
+	panelStroke.Color = Color3.fromRGB(140, 180, 200)
+	panelStroke.Thickness = 2
+	panelStroke.Transparency = 0.3
+	panelStroke.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Position = UDim2.fromOffset(28, 12)
+	title.Size = UDim2.fromOffset(260, 30)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Color3.fromRGB(232, 240, 248)
+	title.Text = "TOWN MAP"
+	title.Parent = panel
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 24
+	titleLimit.Parent = title
+
+	local subtitle = Instance.new("TextLabel")
+	subtitle.Name = "Subtitle"
+	subtitle.Position = UDim2.fromOffset(28, 42)
+	subtitle.Size = UDim2.fromOffset(380, 16)
+	subtitle.BackgroundTransparency = 1
+	subtitle.Font = Enum.Font.GothamBold
+	subtitle.TextScaled = true
+	subtitle.TextXAlignment = Enum.TextXAlignment.Left
+	subtitle.TextColor3 = Color3.fromRGB(166, 178, 194)
+	subtitle.Text = "FORT ZOMBIE  -  NEIGHBOURHOOD OVERHEAD  -  GOLD ARROW = YOU"
+	subtitle.Parent = panel
+	local subtitleLimit = Instance.new("UITextSizeConstraint")
+	subtitleLimit.MaxTextSize = 12
+	subtitleLimit.Parent = subtitle
+
+	local closeButton = Instance.new("TextButton")
+	closeButton.Name = "MapClose"
+	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton.Position = UDim2.new(1, -18, 0, 14)
+	closeButton.Size = UDim2.fromOffset(46, 34)
+	closeButton.BackgroundColor3 = Color3.fromRGB(74, 34, 38)
+	closeButton.BorderSizePixel = 0
+	closeButton.Font = Enum.Font.GothamBlack
+	closeButton.TextScaled = true
+	closeButton.TextColor3 = Color3.fromRGB(255, 220, 214)
+	closeButton.Text = "X"
+	closeButton.AutoButtonColor = true
+	closeButton.Active = true
+	closeButton.Parent = panel
+	local closeCorner = Instance.new("UICorner")
+	closeCorner.CornerRadius = UDim.new(0, 8)
+	closeCorner.Parent = closeButton
+	local closeLimit = Instance.new("UITextSizeConstraint")
+	closeLimit.MaxTextSize = 18
+	closeLimit.Parent = closeButton
+	closeButton.Activated:Connect(function()
+		if overheadMapActive then
+			mapToggleRef()
+		end
+	end)
+
+	local canvas = Instance.new("Frame")
+	canvas.Name = "MapCanvas"
+	canvas.Position = UDim2.fromOffset(30, 68)
+	canvas.Size = UDim2.fromOffset(MAP_W, MAP_H)
+	canvas.BackgroundColor3 = Color3.fromRGB(14, 18, 23)
+	canvas.BackgroundTransparency = 0
+	canvas.BorderSizePixel = 0
+	canvas.ClipsDescendants = true
+	canvas.Active = true
+	canvas.Parent = panel
+	local canvasCorner = Instance.new("UICorner")
+	canvasCorner.CornerRadius = UDim.new(0, 8)
+	canvasCorner.Parent = canvas
+	local canvasStroke = Instance.new("UIStroke")
+	canvasStroke.Color = Color3.fromRGB(80, 94, 110)
+	canvasStroke.Thickness = 1.5
+	canvasStroke.Transparency = 0.25
+	canvasStroke.Parent = canvas
+
+	local loadingLabel = Instance.new("TextLabel")
+	loadingLabel.Name = "LoadingLabel"
+	loadingLabel.Position = UDim2.new(0, 10, 0.46, 0)
+	loadingLabel.Size = UDim2.new(1, -20, 0, 0.08)
+	loadingLabel.BackgroundTransparency = 1
+	loadingLabel.Font = Enum.Font.GothamBlack
+	loadingLabel.TextScaled = true
+	loadingLabel.TextColor3 = Color3.fromRGB(170, 190, 206)
+	loadingLabel.Text = "MAP LOADING..."
+	loadingLabel.ZIndex = 9
+	loadingLabel.Parent = canvas
+	local loadingLimit = Instance.new("UITextSizeConstraint")
+	loadingLimit.MaxTextSize = 18
+	loadingLimit.Parent = loadingLabel
+
+	local staticLayer = Instance.new("Frame")
+	staticLayer.Name = "StaticLayer"
+	staticLayer.Size = UDim2.fromScale(1, 1)
+	staticLayer.BackgroundTransparency = 1
+	staticLayer.ZIndex = 2
+	staticLayer.Parent = canvas
+
+	local markerLayer = Instance.new("Frame")
+	markerLayer.Name = "MarkerLayer"
+	markerLayer.Size = UDim2.fromScale(1, 1)
+	markerLayer.BackgroundTransparency = 1
+	markerLayer.ZIndex = 5
+	markerLayer.Parent = canvas
+
+	local footer = Instance.new("TextLabel")
+	footer.Name = "Footer"
+	footer.Position = UDim2.fromOffset(28, 696)
+	footer.Size = UDim2.fromOffset(444, 30)
+	footer.BackgroundTransparency = 1
+	footer.Font = Enum.Font.GothamBold
+	footer.TextScaled = true
+	footer.TextColor3 = Color3.fromRGB(166, 178, 194)
+	footer.Text = "[N], X OR CLICK OUTSIDE TO CLOSE   -   GOLD = YOU   -   MINT DIAMOND = FINALE GOAL   -   [C] CRAFTING"
+	footer.Parent = panel
+	local footerLimit = Instance.new("UITextSizeConstraint")
+	footerLimit.MaxTextSize = 11
+	footerLimit.Parent = footer
+
+	local function worldToPx(wx, wz)
+		local u = (wx - mapBounds.minX) / (mapBounds.maxX - mapBounds.minX)
+		local v = (mapBounds.maxZ - wz) / (mapBounds.maxZ - mapBounds.minZ)
+		return u * MAP_W, v * MAP_H
+	end
+
+	local function addWorldRect(parent, wx, wz, ww, wd, color, transparency, zindex, name, cornerRadius)
+		local left, top = worldToPx(wx - ww * 0.5, wz + wd * 0.5)
+		local right, bottom = worldToPx(wx + ww * 0.5, wz - wd * 0.5)
+		local wPx = math.max(2, math.floor((right - left) + 0.5))
+		local hPx = math.max(2, math.floor((bottom - top) + 0.5))
+		local frame = Instance.new("Frame")
+		frame.Name = name or "Block"
+		frame.Position = UDim2.fromOffset(math.floor(left + 0.5), math.floor(top + 0.5))
+		frame.Size = UDim2.fromOffset(wPx, hPx)
+		frame.BackgroundColor3 = color
+		frame.BackgroundTransparency = transparency or 0
+		frame.BorderSizePixel = 0
+		frame.ZIndex = zindex or 1
+		frame.Active = false
+		frame.Parent = parent
+		if cornerRadius then
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, cornerRadius)
+			corner.Parent = frame
+		end
+		return frame
+	end
+
+	-- Dynamic markers (created once; positioned every frame while the map is up).
+	local playerMarker = Instance.new("Frame")
+	playerMarker.Name = "PlayerMarker"
+	playerMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	playerMarker.Size = UDim2.fromOffset(34, 34)
+	playerMarker.BackgroundTransparency = 1
+	playerMarker.ZIndex = 6
+	playerMarker.Visible = false
+	playerMarker.Parent = markerLayer
+
+	local playerRing = Instance.new("Frame")
+	playerRing.Name = "Ring"
+	playerRing.AnchorPoint = Vector2.new(0.5, 0.5)
+	playerRing.Position = UDim2.fromScale(0.5, 0.5)
+	playerRing.Size = UDim2.fromOffset(16, 16)
+	playerRing.BackgroundColor3 = Color3.fromRGB(255, 214, 110)
+	playerRing.BackgroundTransparency = 0.55
+	playerRing.BorderSizePixel = 0
+	playerRing.ZIndex = 6
+	playerRing.Parent = playerMarker
+	local ringCorner = Instance.new("UICorner")
+	ringCorner.CornerRadius = UDim.new(1, 0)
+	ringCorner.Parent = playerRing
+	local ringStroke = Instance.new("UIStroke")
+	ringStroke.Color = Color3.fromRGB(255, 226, 150)
+	ringStroke.Thickness = 1.6
+	ringStroke.Parent = playerRing
+
+	local playerNeedle = Instance.new("Frame")
+	playerNeedle.Name = "Needle"
+	playerNeedle.AnchorPoint = Vector2.new(0.5, 1)
+	playerNeedle.Position = UDim2.new(0.5, 0, 0.5, 2)
+	playerNeedle.Size = UDim2.fromOffset(4, 16)
+	playerNeedle.BackgroundColor3 = Color3.fromRGB(255, 214, 110)
+	playerNeedle.BorderSizePixel = 0
+	playerNeedle.ZIndex = 7
+	playerNeedle.Parent = playerMarker
+
+	local goalMarker = Instance.new("Frame")
+	goalMarker.Name = "GoalMarker"
+	goalMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	goalMarker.Size = UDim2.fromOffset(13, 13)
+	goalMarker.BackgroundColor3 = Color3.fromRGB(130, 255, 225)
+	goalMarker.BackgroundTransparency = 0.05
+	goalMarker.BorderSizePixel = 0
+	goalMarker.Rotation = 45
+	goalMarker.Visible = false
+	goalMarker.ZIndex = 7
+	goalMarker.Parent = markerLayer
+	local goalStroke = Instance.new("UIStroke")
+	goalStroke.Color = Color3.fromRGB(235, 255, 250)
+	goalStroke.Thickness = 1.4
+	goalStroke.Parent = goalMarker
+
+	local goalLabel = Instance.new("TextLabel")
+	goalLabel.Name = "GoalLabel"
+	goalLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	goalLabel.Size = UDim2.fromOffset(140, 14)
+	goalLabel.BackgroundTransparency = 1
+	goalLabel.Font = Enum.Font.GothamBlack
+	goalLabel.TextScaled = true
+	goalLabel.TextColor3 = Color3.fromRGB(150, 255, 228)
+	goalLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	goalLabel.TextStrokeTransparency = 0.2
+	goalLabel.Visible = false
+	goalLabel.ZIndex = 8
+	goalLabel.Parent = markerLayer
+	local goalLimit = Instance.new("UITextSizeConstraint")
+	goalLimit.MaxTextSize = 12
+	goalLimit.Parent = goalLabel
+
+	local mapReady = false
+
+	local function drawMap(data)
+		if mapReady then
+			return
+		end
+		if type(data.minX) == "number" and type(data.maxX) == "number"
+			and type(data.minZ) == "number" and type(data.maxZ) == "number" then
+			mapBounds.minX = data.minX
+			mapBounds.maxX = data.maxX
+			mapBounds.minZ = data.minZ
+			mapBounds.maxZ = data.maxZ
+		end
+		-- Background forest/green base so gaps between areas read as grass.
+		addWorldRect(staticLayer, 0, 6, WORLD_W, WORLD_H, Color3.fromRGB(21, 30, 25), 0, 0, "Base", 0)
+		for _, area in ipairs(data.areas or {}) do
+			addWorldRect(staticLayer, area.x, area.z, area.w, area.d,
+				AREA_COLORS[area.k] or Color3.fromRGB(34, 42, 38), 0, 0, "Area_" .. tostring(area.k), 0)
+		end
+		for _, road in ipairs(data.roads or {}) do
+			addWorldRect(staticLayer, road.x, road.z, road.w, road.d, Color3.fromRGB(76, 80, 90), 0, 1, "Road", 0)
+		end
+		for _, building in ipairs(data.buildings or {}) do
+			addWorldRect(staticLayer, building.x, building.z, building.w, building.d,
+				BUILDING_COLORS[building.k] or BUILDING_COLORS.shop, 0, 2, "Building_" .. tostring(building.k), 2)
+		end
+		for _, labelInfo in ipairs(data.labels or {}) do
+			local px, py = worldToPx(labelInfo.x, labelInfo.z)
+			local spec = LABEL_SIZES[labelInfo.s] or LABEL_SIZES.small
+			local label = Instance.new("TextLabel")
+			label.Name = "Label_" .. tostring(labelInfo.t)
+			label.AnchorPoint = Vector2.new(0.5, 0.5)
+			label.Position = UDim2.fromOffset(px, py)
+			label.Size = UDim2.fromOffset(spec.w, spec.h)
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.GothamBlack
+			label.TextScaled = true
+			label.TextColor3 = LABEL_COLORS[labelInfo.c] or LABEL_COLORS.white
+			label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+			label.TextStrokeTransparency = 0.2
+			label.Text = labelInfo.t
+			label.ZIndex = 3
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = spec.fs
+			limit.MinTextSize = 6
+			limit.Parent = label
+			label.Parent = staticLayer
+		end
+		loadingLabel.Visible = false
+		mapReady = true
+	end
+
+	local mapEvent = ReplicatedStorage:WaitForChild("MapAction", 20)
+	local mapRequestedAt = 0
+	local function requestMap()
+		if mapEvent and not mapReady then
+			mapRequestedAt = os.clock()
+			mapEvent:FireServer("request")
+		end
+	end
+	if mapEvent then
+		mapEvent.OnClientEvent:Connect(function(action, data)
+			if action == "data" and type(data) == "table" then
+				drawMap(data)
+			end
+		end)
+		requestMap()
+	end
+
+	mapToggleRef = function()
+		overheadMapActive = not overheadMapActive
+		mapGui.Enabled = overheadMapActive
+		if overheadMapActive then
+			if craftPanelRef and craftPanelRef.Visible then
+				craftPanelRef.Visible = false
+				local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
+				if craftEvent then
+					craftEvent:FireServer("close")
+				end
+			end
+			if challengePanelOpen() then
+				local challengeEvent = ReplicatedStorage:FindFirstChild("ChallengeAction")
+				if challengeEvent then
+					challengeEvent:FireServer("close")
+				end
+			end
+			if not mapReady then
+				requestMap()
+			end
+		end
+	end
+
+	RunService.RenderStepped:Connect(function()
+		if not overheadMapActive then
+			if playerMarker.Visible then
+				playerMarker.Visible = false
+				goalMarker.Visible = false
+				goalLabel.Visible = false
+			end
+			return
+		end
+		local now = os.clock()
+		local camera = workspace.CurrentCamera
+		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		holderScale.Scale = math.clamp(math.min(viewport.X * 0.94 / 500, viewport.Y * 0.94 / 740), 0.38, 1.08)
+		if not mapReady and now - mapRequestedAt > 2 then
+			requestMap()
+		end
+
+		-- Live player arrow (hidden in the lobby / off-map).
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local hum = character and character:FindFirstChildOfClass("Humanoid")
+		local onMap = root ~= nil and hum ~= nil and hum.Health > 0
+			and root.Position.X >= mapBounds.minX and root.Position.X <= mapBounds.maxX
+			and root.Position.Z >= mapBounds.minZ and root.Position.Z <= mapBounds.maxZ
+		playerMarker.Visible = onMap
+		if onMap then
+			local px, py = worldToPx(root.Position.X, root.Position.Z)
+			playerMarker.Position = UDim2.fromOffset(px, py)
+			local look = camera and camera.CFrame.LookVector or Vector3.new(0, 0, -1)
+			if math.abs(look.X) + math.abs(look.Z) > 0.01 then
+				playerMarker.Rotation = math.deg(math.atan2(look.X, look.Z))
+			end
+			local pulse = 0.5 + 0.5 * math.sin(now * 5)
+			local ringSize = 16 + 4 * pulse
+			playerRing.Size = UDim2.fromOffset(ringSize, ringSize)
+			playerRing.BackgroundTransparency = 0.72 - 0.25 * pulse
+		end
+
+		-- Finale goal marker (ObjectiveX / ObjectiveZ / ObjectiveLabel).
+		local wx = tonumber(player:GetAttribute("ObjectiveX"))
+		local wz = tonumber(player:GetAttribute("ObjectiveZ"))
+		local wlabel = player:GetAttribute("ObjectiveLabel")
+		local goalOnMap = type(wlabel) == "string" and wlabel ~= "" and wx ~= nil and wz ~= nil
+			and wx >= mapBounds.minX and wx <= mapBounds.maxX and wz >= mapBounds.minZ and wz <= mapBounds.maxZ
+		goalMarker.Visible = goalOnMap
+		goalLabel.Visible = goalOnMap
+		if goalOnMap then
+			local gx, gy = worldToPx(wx, wz)
+			goalMarker.Position = UDim2.fromOffset(gx, gy)
+			local s = 12 + 3 * (0.5 + 0.5 * math.sin(now * 4))
+			goalMarker.Size = UDim2.fromOffset(s, s)
+			goalLabel.Text = wlabel
+			goalLabel.Position = UDim2.fromOffset(gx, math.clamp(gy - 17, 8, MAP_H - 8))
 		end
 	end)
 end

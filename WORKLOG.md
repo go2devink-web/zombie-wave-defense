@@ -3448,3 +3448,202 @@ and **weather that matters**. Both are in, tested, and pushed.
   22-stud / 320-damage blast (now 16-stud / 200).
 - Not playtested in Studio (no Roblox Studio here) - visual tuning of the
   vignette opacity, heartbeat speed and badge text fit needs a quick human look.
+
+
+### 2026-12-19 - v56: Overhead map, roadkill, craftable trap kit + metal/copper/silver crafting on C
+
+Owner picked four additions from the menu: **overhead map**, **roadkill**, a
+**trap kit**, and a **crafting system** with findable metal / copper / silver
+etc., opened with **C**. All four are in, tested and pushed.
+
+**1. Overhead map (N or click / tap the compass strip)**
+- Server `State.buildMapData()` (called in BOOT after buildWorld / buildBunker /
+  finaleBuildWorld) packs `State.mapData`: `roads` (Main Street z 40, Second
+  Street z 140, Fort Road, both park paths, hospital walkway), `areas` (fort
+  yard, North Forest, park band, graveyard, lake), `buildings` (from
+  `State.buildings`, trimmed to real w/d, kinds house / shop / hospital /
+  school / police / farm / kennel / diner / gas / warehouse) and 18 fixed
+  `labels` (FORT, HOSPITAL, SCHOOL, POLICE, FARM, KENNEL, DINER, GAS,
+  WAREHOUSE, GRAVEYARD, LAKE, CHECKPOINT, PARK, MAIN STREET, SECOND STREET,
+  FORT RD, NORTH FOREST, plus the `B7 BUNKER: ELEVATOR INSIDE HOSPITAL` note).
+- `MapAction` RemoteEvent (created in BOOT): client fires `"request"`, server
+  replies `FireClient(player, "data", State.mapData)`. Payload is plain nested
+  tables of numbers/strings only.
+- Client final `do` block "OVERHEAD MAP (client, v56)": `OverheadMap` ScreenGui
+  (ResetOnSpawn false, IgnoreGuiInset, DisplayOrder 24, Enabled false). Dark
+  backdrop TextButton + 500 x 740 `MapHolder` with `UIScale` =
+  clamp(min(vw * 0.94 / 500, vh * 0.94 / 740), 0.38, 1.08) updated while open
+  (92% of viewport fit). Panel with "TOWN MAP" header, X close button, 440 x
+  616 canvas (clips content) and footer.
+- Uniform projection **0.9167 px per stud** on both axes: canvas covers world X
+  -240..240 and Z -330..342 with north (+Z) at the top. `worldToPx(wx, wz)` maps
+  u = (wx + 240) / 480, v = (342 - wz) / 672. Static layer draws a dark grass
+  base, areas by kind, roads, buildings by kind (rounded 2px) and labels with
+  palette colours + stroke. 17 labels, building counts = whatever the server
+  registered that round (fixed + 15 random).
+- Live markers on a separate marker layer: **gold player arrow** (pulsing ring
+  + 4x16 needle, moves each frame, rotation = `math.deg(math.atan2(look.X,
+  look.Z))` so 0 deg = north/up, +90 = east/right; hidden when off-map / dead /
+  lobby) and **mint finale diamond + goal label** from the `ObjectiveX` /
+  `ObjectiveZ` / `ObjectiveLabel` player attributes (pulsing 12-15 px, hidden
+  when no goal or outside bounds).
+- Toggle: `N` key; transparent `MapLink` TextButton covering the compass strip
+  (`toggleOverheadMap` assigned via top-level `mapToggleRef` so the compass
+  block loads before the map block). Close with N, the X button, or clicking
+  the backdrop. Opening the map pauses firing (`overheadMapOpen()` checked in
+  `tryFire` and the MouseButton1 handler), closes the crafting bench (firing
+  CraftAction `"close"`) and closes the challenge board if open.
+- First `request` is sent when the map block loads; if the map is opened before
+  data arrives, it re-requests every 2s; shows `MAP LOADING...` until then.
+
+**2. Roadkill**
+- `State.roadkillCheck(vehicle, driver)` called from the vehicle heartbeat right
+  after the `PivotTo` when `moved` (only when a driver is seated; early return
+  for lobby drivers). Speed gate **12** (`CONFIG.roadkillMinSpeed`); oriented
+  box half-length `frontHalf + 0.8` (5.3 jeep / 4.7 car) and half-width 3.0,
+  using forward (cos yaw, -sin yaw) and lateral (sin yaw, cos yaw).
+- Only `zombie.kind == "ambient"` non-crow zombies whose `floorY` is within 2.5
+  of the vehicle's floor (so bosses with tall pivots still count, interior / B7
+  zombies never do). Damage `clamp(speed * 3.2, 40, 110)` = 40 at 12 speed, 64
+  at 20, 96 at 30, 108.8 at 34; bosses x **0.35** (`CONFIG.roadkillBossMul`);
+  Armored Juggernauts keep their 0.55 armor in damageZombie (~59.8 at top
+  speed). Per-zombie 0.55s re-hit cooldown (`zombie.lastRoadkillAt`);
+  non-boss survivors get `stunUntil = now + 0.5`; crunch sound (`SFX.slam`
+  radius 4, throttled 0.45s per vehicle); a kill pops `ROADKILL!` gold floating
+  text, bumps `State.roadkillCount[driver]` and tracks lifetime stat `roadkills`.
+- Damage goes through `damageZombie(zombie, dmg, driver)` (not quiet) so hit /
+  kill markers flash for the driver, coins/XP/challenges pay out normally via
+  killZombie, and material drop rolls apply.
+- New zombie stun branch in the heartbeat (after crows, before targeting):
+  `zombie.stunUntil and now < zombie.stunUntil` -> `animateZombie(..., false)`
+  and `continue` (no chasing, attacks or boss specials; bosses are never
+  rooted/stunned by design).
+
+**3. Crafting + trap kit (press C / click the CRAFT line under MODS)**
+- Materials: `metal` SCRAP METAL, `copper` COPPER WIRE, `silver` SILVER INGOT,
+  cap **99** each, respawn 70 / 85 / 110s. 47 world pickups placed in buildWorld
+  right after the wood/fuel pickups: **15 metal, 15 copper, 17 silver** (fort
+  yard starter pile: metal at 22,-66 and -24,-68; copper at 24,-58; plus roads,
+  gas forecourt, checkpoint, parks, graveyard, lake shore, walkway, forest edge
+  and inside gun shop, police HQ, school, hospital, diner, warehouse, farm,
+  kennel and Houses A/B/C). Pickups: unique little part models (plates+pipe /
+  copper spool / 3 silver bars), BillboardGui with name + "+1 - CLICK TO
+  COLLECT", ClickDetector 11 studs, hide parts + respawn timer.
+- Zombie drops in killZombie -> `State.craftingOnZombieKilled(zombie, player,
+  position)`: regular/mutant kills roll one material: <1.5% silver, <6% copper,
+  <15% metal (so 1.5 / 4.5 / 9%, 15% total; measured over 200k rolls: 1.50 /
+  4.46 / 8.90); bosses always add 3 metal + 2 copper + 2 silver. Floating
+  "+N METAL/COPPER/SILVER" text at the kill position.
+- Recipes (`State.TRAP_DEFS` / `State.TRAP_ORDER`, costs in wood / fuel cans /
+  metals, per-recipe carry caps):
+  - **Bear Trap** - 2 wood + 2 metal, max 5, 42 damage + 2.6s root on first
+    zombie within 2.6 studs (floor check 2.5), arms 0.5s, life 75s; bosses take
+    42 and are not rooted. Jaws snap shut and trigger pad turns red, 1s cleanup.
+  - **Landmine** - 2 metal + 1 copper + 1 fuel, max 5, arms 1.5s, triggers at
+    2.9 studs, 90s life; reuses `explode(owner, pos + 0.5, 1, { blastRadius = 9,
+    blastDamage = 150, projectileColor = ... })` -> 150 centre / 52.5 edge,
+    every zombie in 9 studs, never players; blinking red bulb + prongs.
+  - **Tesla Coil** - 2 metal + 2 copper + 1 silver, max 3, arms 1s, life 25s,
+    every 0.9s zaps up to 3 nearest zombies within 15 studs (floor 3) for 30
+    each, cyan `fireTracer` arcs twice per target + `SFX.poisonFire` hum; base,
+    pole, 3 copper rings, neon orb + PointLight.
+  - **Sentry Turret** - 3 metal + 2 copper + 2 silver + 1 fuel, max 2, arms
+    0.8s, life 30s, tracks nearest zombie within 34 studs (floor 3), fires
+    every 0.36s for 24 damage (66.7 DPS) with tracer + `SFX.turret`, idles with
+    a slow scan; base, post, head, red eye, twin barrels.
+  - Bear / Tesla / Sentry use `damageZombie(..., owner, true)` (quiet hit
+    markers, kills still credited); Landmine uses explode (normal feedback).
+    `State.trackStat(owner, "trapsTriggered", 1)` on bear/mine triggers and
+    `"crafted"` on each craft (no challenge definitions reference them yet, so
+    they simply accumulate in lifetime stats; `crafted`, `roadkills` also saved
+    as counters).
+- Placement: client PLACE row sends `("place", trapId, lookVecXZ)` using the
+  camera's flattened LookVector; server `State.trapPlacementPoint(player,
+  direction)` uses that direction (falls back to character facing), raycasts a
+  wall 3.4 studs at chest height (wall shortens reach), then raycasts down from
+  6 studs up at 3.7 studs ahead, requires ground within 6 Y, normal.Y >= 0.55,
+  inside map bounds, not lobby, not downed. `State.placeTrap` checks the
+  per-player kit count, **5 active traps max per player**, a separate 0.6s
+  `State.placeCooldown`, and 2.4-stud minimum spacing from other live traps,
+  then spawns the entity via `State.spawnTrapEntity` and decrements the kit.
+- One 0.1s trap loop owns `State.activeTraps`: removes dead entries, pops and
+  notifies `<NAME> EXPIRED` on lifetime expiry, otherwise calls `trap.update`
+  (arming, trigger scans, tesla zaps, sentry aim/shots, pulses). Bear trap
+  marks dead and destroys its model after 1s; Landmine/Tesla/Sentry trigger
+  or expire immediately. PlayerRemoving destroys owned live traps and clears
+  all new per-player state.
+- Crafting bench UI built by `State.createCraftPanel(gui)` inside makeHUD (saved
+  as `State.hud[player].craft`): 0.62 x 0.86 panel, ZIndex 30, header
+  "CRAFTING BENCH", X (`CraftClose`), material summary line
+  `WOOD n  FUEL n  METAL n  COPPER n  SILVER n`, 4 recipe buttons
+  `CraftRow_<id>` (title "NAME (owned/max)", state CRAFT / NEED n X / FULL,
+  description, cost right-aligned), 4 `PlaceRow_<id>` buttons ("NAME xN",
+  PLACE / CRAFT ONE), footer hint. Refresh via `State.refreshCraftUi(player)`
+  on open/craft/place/pickups/load and a 0.4s loop while the server-side
+  `State.craftOpen[player]` flag is true (set by CraftAction `open`/`close`/
+  `place`; closing the panel, placing, or opening the map sends close so the
+  loop never refreshes stale panels).
+- HUD: materials label now reads `WOOD n  FUEL n  METAL n  COPPER n  SILVER n`;
+  new clickable `CraftLine` directly under MODS ("CRAFT [C] - TRAPS, MINES,
+  COILS & TURRETS"); bottom hint line adds `C CRAFT - N MAP`; mobile hint
+  updated (`TAP CRAFT LINE = CRAFT - TAP COMPASS = MAP`). WeatherInfo badge
+  moved down to y 0.414 and now hides while the map, craft panel, challenge
+  board or mod panel is open.
+- Client controls: top-level refs `overheadMapActive`, `mapToggleRef`,
+  `craftPanelRef` + `overheadMapOpen()`, `craftPanelOpen()`,
+  `toggleCraftPanel()`; guards in `tryFire` and the MouseButton1 InputBegan
+  (plus existing Downed guard); C toggles crafting (closes map / challenge
+  panel / mod panel when opening), N toggles the map. Craft wiring block waits
+  for `CraftAction` / `CraftPanel` / `CraftLine` and connects `CraftClose`,
+  4 craft rows, 4 place rows.
+- Persistence: `materials` (metal/copper/silver clamped 0..99), `traps`
+  (clamped to each recipe max), `crafted`, `roadkills` saved in savePlayer and
+  validated in loadPlayer. Materials and crafted traps survive death (only the
+  gun loadout / ammo reset on death); old saves without the fields start empty.
+  Live placed traps and pickup respawn timers are session-only.
+
+**Balance notes**
+- Roadkill: 12+ speed for 40-110 damage (bosses 38 max, juggernaut ~60 max,
+  regular zombie 60 HP dies at 19+ speed); one hit per zombie per 0.55s; fuel
+  burn unchanged.
+- Traps: Bear Trap 42 + 2.6s root (2 wood + 2 metal, max 5) - a cheap chokepoint
+  tool; Landmine 150/9 is rocket-scale but static, single-use and needs copper +
+  fuel (max 5); Tesla Coil 33.3 DPS per target up to 100 DPS for 25s (max 3);
+  Sentry 66.7 DPS for 30s (max 2, most expensive recipe). Only 5 active traps
+  per player prevents minefield spam. Starter fort pile + wood pile already
+  funds one Bear Trap to teach the loop.
+- Materials: metals cap at 99; world pickups respawn 70-110s; kill drops 15%
+  total; boss bundle 3/2/2.
+
+**Tests / verification**
+- `luau-compile` clean for server + client. `luau-analyze` (no definitions)
+  reports only the usual standard Roblox globals; zero new top-level `local`
+  lines in the server diff (everything new lives in one `task.spawn(function()
+  ... end)` block before BOOT).
+- `test_v56.luau`: **95 checks pass** (recipe costs / cap limits / material cap
+  99, cost text, trap constants + timings, bear boss no-root, tesla 3-nearest
+  range/interval picks, landmine edge 52.5, sentry DPS 66.7, 5-active trap cap,
+  roadkill damage curve + boss + armor math, oriented box at yaw 0 and 90,
+  speed gate, 0.55s cooldown, 200k-roll drop distribution, map worldToPx
+  transform / uniform scale / label bounds / arrow heading, save clamps for
+  materials + traps including old saves).
+- `check_v56.py`: all source checks pass (CONFIG / State fields, killZombie
+  drop hook, vehicle roadkill hook, stun branch ordering, BOOT map build +
+  remotes, HUD CraftLine / materials / hints, save-load-cleanup-setup, 47
+  pickup calls counted 15/15/17 with bounds + allowed topY + no duplicates,
+  recipe/trap/roadkill/map-data block tokens, floorY checks, client refs /
+  keys / guards, craft panel wiring names, compass MapLink, badge y 0.414,
+  map block tokens). All older sims (`test_*` v48-v55 + weather/explosives) and
+  source checks (`check_ammo_boxes`, `check_challenges`, `check_index`,
+  `check_explosives`, `check_weather_hp`) still pass.
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (**~954 KB**).
+- README: v56 status, intro, 7 new controls-table rows, 5 new controls bullets,
+  badge moved under CRAFT line, three new sections (Overhead map; Crafting,
+  materials & traps; Roadkill), saved-progress fields, tips 49-51, tuning
+  bullet, project layout, roadmap, known limits.
+
+**Not playtested in Studio** - things a human should eyeball first: map label
+readability at small phone sizes, panel button clicks while the first-person
+mouse is locked, trap placement distance/height (3.7 studs ahead), pickup
+positions inside buildings (some sit 1.5-3 studs from walls), and roadkill feel
+(12 speed gate, crunch frequency, kill pop-up).

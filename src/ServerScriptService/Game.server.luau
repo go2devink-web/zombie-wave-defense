@@ -220,6 +220,21 @@ local CONFIG = {
 	maxModBag = 8,
 	modRespawn = 70,
 	modActionCooldown = 0.12,
+
+	-- Crafting, traps and roadkill (v56). Materials (scrap metal, copper,
+	-- silver) come from world pickups and zombie drops; the crafting bench
+	-- (C) turns them plus wood / fuel cans into placeable traps.
+	maxMaterial = 99,
+	metalRespawn = 70,
+	copperRespawn = 85,
+	silverRespawn = 110,
+	maxActiveTraps = 5,
+	trapPlaceCooldown = 0.6,
+	roadkillMinSpeed = 12,
+	roadkillDamagePerSpeed = 3.2,
+	roadkillMinDamage = 40,
+	roadkillMaxDamage = 110,
+	roadkillBossMul = 0.35,
 }
 
 -- Compact town bounds: 430 x 470 studs (was 1000 x 1000) so almost every
@@ -1331,6 +1346,17 @@ local State = {
 	doors = {},
 	wood = {},
 	fuelCans = {},
+	-- Crafting (v56): material inventories, crafted trap kits, rate limits,
+	-- lifetime counters and the list of live traps in the world.
+	materials = {},
+	trapKit = {},
+	craftCooldown = {},
+	placeCooldown = {},
+	craftOpen = {},
+	craftCount = {},
+	roadkillCount = {},
+	activeTraps = {},
+	mapData = nil,
 	barricades = {},
 	barricadeGrid = {},
 	barricadeCount = {},
@@ -2181,6 +2207,28 @@ local function makeHUD(player)
 	modsLimit.MaxTextSize = 14
 	modsLimit.Parent = modsLine
 
+	-- Crafting button/line right under the mods line (v56). Clicking it (or
+	-- pressing C) opens the CRAFTING BENCH panel; material counts are shown on
+	-- the Materials line above.
+	local craftLine = Instance.new("TextButton")
+	craftLine.Name = "CraftLine"
+	craftLine.Position = UDim2.fromScale(0.015, 0.372)
+	craftLine.Size = UDim2.new(0.34, 0, 0.028, 0)
+	craftLine.BackgroundTransparency = 1
+	craftLine.AutoButtonColor = false
+	craftLine.Font = Enum.Font.GothamBold
+	craftLine.TextScaled = true
+	craftLine.TextXAlignment = Enum.TextXAlignment.Left
+	craftLine.TextColor3 = Color3.fromRGB(150, 222, 255)
+	craftLine.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	craftLine.TextStrokeTransparency = 0.55
+	craftLine.Text = "CRAFT [C]  -  TRAPS, MINES, COILS & TURRETS"
+	craftLine.Active = true
+	craftLine.Parent = gui
+	local craftLimit = Instance.new("UITextSizeConstraint")
+	craftLimit.MaxTextSize = 13
+	craftLimit.Parent = craftLine
+
 	local coins = makeHUDLabel(
 		gui, "Coins",
 		UDim2.fromScale(0.985, 0.015), UDim2.new(0.26, 0, 0.05, 0),
@@ -2251,7 +2299,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  M MODS  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  M MODS  -  C CRAFT  -  N MAP  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -2706,10 +2754,16 @@ local function makeHUD(player)
 	if State.createChallengePanel then
 		challengeUi = State.createChallengePanel(gui)
 	end
+	-- Crafting bench panel (v56), hidden until C / the CRAFT line opens it.
+	local craftUi = nil
+	if State.createCraftPanel then
+		craftUi = State.createCraftPanel(gui)
+	end
 
 	State.hud[player] = {
 		gui = gui,
 		challenge = challengeUi,
+		craft = craftUi,
 		mechBar = mechBar,
 		mechFill = mechFill,
 		mechHp = mechHp,
@@ -2731,6 +2785,7 @@ local function makeHUD(player)
 		thirstBar = thirstBar,
 		materials = materials,
 		modsLine = modsLine,
+		craftLine = craftLine,
 		modPanel = modPanel,
 		modTitle = modTitle,
 		modHelp = modHelp,
@@ -3028,10 +3083,14 @@ local function updateHUD()
 					or (thirst <= 50 and YELLOW or hud.thirstBar.baseColor)
 			end
 			if hud.materials then
+				local mats = State.materials and State.materials[player]
 				hud.materials.Text = string.format(
-					"WOOD %d  -  FUEL CANS %d  -  BUILD: TAP B",
+					"WOOD %d  FUEL %d  METAL %d  COPPER %d  SILVER %d",
 					State.wood[player] or 0,
-					State.fuelCans[player] or 0
+					State.fuelCans[player] or 0,
+					mats and mats.metal or 0,
+					mats and mats.copper or 0,
+					mats and mats.silver or 0
 				)
 			end
 		end
@@ -4460,6 +4519,12 @@ local function killZombie(zombie, player)
 	State.zombieByModel[zombie.model] = nil
 	popEffect(position)
 	zombie.model:Destroy()
+
+	-- Crafting materials can drop from kills (guaranteed bundle from bosses);
+	-- see the CRAFTING + TRAPS block before BOOT.
+	if State.craftingOnZombieKilled then
+		State.craftingOnZombieKilled(zombie, player, position)
+	end
 
 	if zombie.variant == "bloater" then
 		bloaterBurst(position)
@@ -11513,6 +11578,57 @@ local function buildWorld()
 	State.makeWoodPickup(-196, 17, 0.3)
 	State.makeWoodPickup(-30, -62, 0.08)
 
+	-- Crafting material pickups (v56): scrap metal, copper wire and silver
+	-- ingots. Fort-yard starter pile + streets, landmarks and building floors
+	-- (topY 0.08 fort base, 0.03 grass, 0.12-0.16 roads/sidewalk, 0.3 floors).
+	State.makeMaterialPickup("metal", 22, -66, 0.08)     -- fort starter
+	State.makeMaterialPickup("metal", -24, -68, 0.08)    -- fort starter
+	State.makeMaterialPickup("copper", 24, -58, 0.08)    -- fort starter
+	State.makeMaterialPickup("metal", 8, 38, 0.16)       -- Main St / Fort Rd
+	State.makeMaterialPickup("metal", -48, 44, 0.16)     -- Main St west
+	State.makeMaterialPickup("metal", 70, 136, 0.16)     -- Second St
+	State.makeMaterialPickup("metal", 160, 15, 0.12)     -- gas forecourt
+	State.makeMaterialPickup("metal", -226, 14, 0.3)     -- warehouse
+	State.makeMaterialPickup("metal", -170, 100, 0.03)   -- checkpoint
+	State.makeMaterialPickup("metal", 79, 84, 0.3)       -- gun shop
+	State.makeMaterialPickup("metal", 94, -9, 0.3)       -- police HQ
+	State.makeMaterialPickup("metal", 24, -8, 0.3)       -- school
+	State.makeMaterialPickup("metal", 146, -186, 0.3)    -- Rotten Roost Farm
+	State.makeMaterialPickup("metal", -140, -152, 0.3)   -- K9 Kennel
+	State.makeMaterialPickup("metal", 200, 18, 0.3)      -- House B
+	State.makeMaterialPickup("metal", -50, 3, 0.3)       -- House A
+	State.makeMaterialPickup("copper", 4, 58, 0.16)      -- Fort Rd north
+	State.makeMaterialPickup("copper", -130, 44, 0.16)   -- Main St west
+	State.makeMaterialPickup("copper", 200, 44, 0.16)    -- Main St east
+	State.makeMaterialPickup("copper", -60, 136, 0.16)   -- Second St
+	State.makeMaterialPickup("copper", 84, 63, 0.3)      -- gun shop
+	State.makeMaterialPickup("copper", 180, -12, 0.3)    -- gas station
+	State.makeMaterialPickup("copper", 68, -8, 0.3)      -- school
+	State.makeMaterialPickup("copper", 136, -9, 0.3)     -- police HQ
+	State.makeMaterialPickup("copper", 32, -270, 0.3)    -- hospital
+	State.makeMaterialPickup("copper", 128, -188, 0.3)   -- Rotten Roost Farm
+	State.makeMaterialPickup("copper", -176, -134, 0.3)  -- K9 Kennel
+	State.makeMaterialPickup("copper", -180, 12, 0.3)    -- warehouse
+	State.makeMaterialPickup("copper", -126, 78, 0.3)    -- House C
+	State.makeMaterialPickup("copper", -74, 18, 0.3)     -- diner
+	State.makeMaterialPickup("silver", -141, -34, 0.03)  -- graveyard
+	State.makeMaterialPickup("silver", -130, -210, 0.03) -- lake shore
+	State.makeMaterialPickup("silver", 150, 120, 0.03)   -- east park
+	State.makeMaterialPickup("silver", 52, 120, 0.03)    -- west park
+	State.makeMaterialPickup("silver", -128, 122, 0.03)  -- behind checkpoint
+	State.makeMaterialPickup("silver", 2, -196, 0.12)    -- hospital walkway
+	State.makeMaterialPickup("silver", 6, 194, 0.03)     -- forest edge
+	State.makeMaterialPickup("silver", 113, 84, 0.3)     -- gun shop
+	State.makeMaterialPickup("silver", 36, -276, 0.3)    -- hospital
+	State.makeMaterialPickup("silver", 46, -9, 0.3)      -- school
+	State.makeMaterialPickup("silver", 116, -10, 0.3)    -- police HQ
+	State.makeMaterialPickup("silver", -178, -12, 0.3)   -- warehouse
+	State.makeMaterialPickup("silver", 174, -188, 0.3)   -- Rotten Roost Farm
+	State.makeMaterialPickup("silver", -106, 18, 0.3)    -- diner
+	State.makeMaterialPickup("silver", -30, 3, 0.3)      -- House A
+	State.makeMaterialPickup("silver", 226, 2, 0.3)      -- House B
+	State.makeMaterialPickup("silver", -104, 63, 0.3)    -- House C
+
 	-- Weapon mod cases: fort starter + shops, civic buildings and houses.
 	State.addModPickup("reddot", 11, -68, 0.08)       -- fort yard (starter)
 	State.addModPickup("reddot", 90, 64, 0.3)         -- gun shop
@@ -12634,6 +12750,12 @@ local function setupPlayer(player)
 	State.thirst[player] = State.thirst[player] or 100
 	State.wood[player] = State.wood[player] or 0
 	State.fuelCans[player] = State.fuelCans[player] or 0
+	if State.materialTable then
+		State.materialTable(player, true)
+	end
+	if State.trapKitTable then
+		State.trapKitTable(player, true)
+	end
 	State.modBag[player] = State.modBag[player] or {}
 	State.weaponMods[player] = State.weaponMods[player] or {}
 	State.notesFound[player] = State.notesFound[player] or {}
@@ -12652,6 +12774,9 @@ local function setupPlayer(player)
 	end
 
 	makeHUD(player)
+	if State.refreshCraftUi then
+		State.refreshCraftUi(player)
+	end
 	showMessage(player, "LOOT THE TOWN - SURVIVE THE HORDE", 3)
 end
 
@@ -13260,6 +13385,21 @@ savePlayer = function(player)
 		end
 	end
 
+	-- Crafting (v56): scrap metal / copper / silver counts + crafted trap kit.
+	local materialsOut = {}
+	for kind, count in pairs(State.materials[player] or {}) do
+		if State.CRAFT_MATERIALS and State.CRAFT_MATERIALS[kind] and type(count) == "number" and count > 0 then
+			materialsOut[kind] = math.clamp(math.floor(count), 0, CONFIG.maxMaterial)
+		end
+	end
+	local trapsOut = {}
+	for trapId, count in pairs(State.trapKit[player] or {}) do
+		local def = State.TRAP_DEFS and State.TRAP_DEFS[trapId]
+		if def and type(count) == "number" and count > 0 then
+			trapsOut[trapId] = math.clamp(math.floor(count), 0, def.max)
+		end
+	end
+
 	-- Save the live run only while the player is alive in town/bunker (not
 	-- in the lobby): position, HP and how long the streak has lasted.
 	local resume = nil
@@ -13350,6 +13490,10 @@ savePlayer = function(player)
 		notesFound = notesFound,
 		throwAmmo = throwAmmo,
 		ammo = ammo,
+		materials = materialsOut,
+		traps = trapsOut,
+		crafted = State.craftCount[player] or 0,
+		roadkills = State.roadkillCount[player] or 0,
 		challengeDaily = { day = dailyDayOut, stats = dailyStatsOut, claimed = dailyClaimedOut },
 		challengeWeekly = { week = weeklyWeekOut, stats = weeklyStatsOut, claimed = weeklyClaimedOut },
 		lifetimeStats = lifetimeOut,
@@ -13461,6 +13605,34 @@ local function loadPlayer(player)
 		end
 		if type(data.fuelCans) == "number" then
 			State.fuelCans[player] = math.clamp(math.floor(data.fuelCans), 0, CONFIG.maxFuelCans)
+		end
+		if type(data.materials) == "table" then
+			local mats = State.materialTable and State.materialTable(player, true)
+			if mats then
+				for kind, count in pairs(data.materials) do
+					if type(kind) == "string" and State.CRAFT_MATERIALS and State.CRAFT_MATERIALS[kind]
+						and type(count) == "number" then
+						mats[kind] = math.clamp(math.floor(count), 0, CONFIG.maxMaterial)
+					end
+				end
+			end
+		end
+		if type(data.traps) == "table" then
+			local kit = State.trapKitTable and State.trapKitTable(player, true)
+			if kit then
+				for trapId, count in pairs(data.traps) do
+					local def = type(trapId) == "string" and State.TRAP_DEFS and State.TRAP_DEFS[trapId] or nil
+					if def and type(count) == "number" then
+						kit[trapId] = math.clamp(math.floor(count), 0, def.max)
+					end
+				end
+			end
+		end
+		if type(data.crafted) == "number" then
+			State.craftCount[player] = math.clamp(math.floor(data.crafted), 0, 1000000000)
+		end
+		if type(data.roadkills) == "number" then
+			State.roadkillCount[player] = math.clamp(math.floor(data.roadkills), 0, 1000000000)
 		end
 		if type(data.modBag) == "table" then
 			local restoredBag = {}
@@ -13739,6 +13911,9 @@ local function loadPlayer(player)
 
 	State.loading[player] = nil
 	State.loaded[player] = true
+	if State.refreshCraftUi then
+		State.refreshCraftUi(player)
+	end
 	State.claimDaily(player)
 	onTeamLoaded(player)
 end
@@ -21333,6 +21508,1305 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- CRAFTING + TRAPS + ROADKILL + MAP DATA (v56)
+----------------------------------------------------------------
+-- One self-contained task.spawn block so every local helper stays off the
+-- server main chunk (which sits at Luau's 200-local cap).
+--   * Materials: SCRAP METAL, COPPER and SILVER are found as world pickups
+--     (State.makeMaterialPickup, placed in buildWorld) and drop from kills
+--     (State.craftingOnZombieKilled, called from killZombie).
+--   * Crafting bench (C / CRAFT line): 4 recipes built from wood + fuel cans +
+--     the three metals. State.createCraftPanel(gui) builds the panel inside
+--     makeHUD; the client wires it to the CraftAction RemoteEvent.
+--   * Traps: Bear Trap, Landmine, Tesla Coil and Sentry Turret. Placing one
+--     drops it ~3.7 studs ahead; max 5 active per player. A single 0.1s loop
+--     runs arming, triggers, firing, pulses and expiry (State.activeTraps).
+--   * Roadkill: State.roadkillCheck(vehicle, driver) is called from the
+--     vehicle heartbeat whenever a driven vehicle moved this frame.
+--   * Overhead map: State.buildMapData() (called in BOOT after buildWorld)
+--     packs roads, areas, buildings and labels into State.mapData; the
+--     MapAction remote answers a client "request" with it.
+task.spawn(function()
+	local MATERIAL_ORDER = { "metal", "copper", "silver" }
+	local MATERIAL_DEFS = {
+		metal = {
+			name = "SCRAP METAL", short = "METAL",
+			color = Color3.fromRGB(190, 202, 216),
+			partColor = Color3.fromRGB(132, 142, 156),
+			respawn = CONFIG.metalRespawn,
+		},
+		copper = {
+			name = "COPPER WIRE", short = "COPPER",
+			color = Color3.fromRGB(255, 164, 98),
+			partColor = Color3.fromRGB(214, 118, 62),
+			respawn = CONFIG.copperRespawn,
+		},
+		silver = {
+			name = "SILVER INGOT", short = "SILVER",
+			color = Color3.fromRGB(228, 238, 250),
+			partColor = Color3.fromRGB(212, 222, 234),
+			respawn = CONFIG.silverRespawn,
+		},
+	}
+	local TRAP_ORDER = { "beartrap", "landmine", "teslacoil", "sentry" }
+	local TRAP_DEFS = {
+		beartrap = {
+			name = "BEAR TRAP",
+			desc = "SNAPS ON A ZOMBIE: 42 DMG + 2.6s ROOT (NOT BOSSES)",
+			cost = { wood = 2, metal = 2 }, max = 5,
+			color = Color3.fromRGB(210, 218, 228),
+		},
+		landmine = {
+			name = "LANDMINE",
+			desc = "ARMS IN 1.5s - BLAST 150 CENTRE / 53 EDGE IN 9 STUDS",
+			cost = { metal = 2, copper = 1, fuel = 1 }, max = 5,
+			color = Color3.fromRGB(255, 150, 104),
+		},
+		teslacoil = {
+			name = "TESLA COIL",
+			desc = "25s - ZAPS UP TO 3 ZOMBIES IN 15 STUDS, 30 DMG / 0.9s",
+			cost = { metal = 2, copper = 2, silver = 1 }, max = 3,
+			color = Color3.fromRGB(140, 226, 255),
+		},
+		sentry = {
+			name = "SENTRY TURRET",
+			desc = "30s AUTO-TURRET - 24 DMG EVERY 0.36s IN 34 STUDS",
+			cost = { metal = 3, copper = 2, silver = 2, fuel = 1 }, max = 2,
+			color = Color3.fromRGB(255, 214, 130),
+		},
+	}
+	State.CRAFT_MATERIALS = MATERIAL_DEFS
+	State.CRAFT_MATERIAL_ORDER = MATERIAL_ORDER
+	State.TRAP_DEFS = TRAP_DEFS
+	State.TRAP_ORDER = TRAP_ORDER
+
+	----------------------------------------------------------------
+	-- Material + trap inventories
+	----------------------------------------------------------------
+	State.materialTable = function(player, create)
+		local inv = State.materials[player]
+		if not inv and create then
+			inv = { metal = 0, copper = 0, silver = 0 }
+			State.materials[player] = inv
+		end
+		return inv
+	end
+
+	State.trapKitTable = function(player, create)
+		local kit = State.trapKit[player]
+		if not kit and create then
+			kit = { beartrap = 0, landmine = 0, teslacoil = 0, sentry = 0 }
+			State.trapKit[player] = kit
+		end
+		return kit
+	end
+
+	State.addMaterial = function(player, kind, amount, worldPosition)
+		local def = MATERIAL_DEFS[kind]
+		if not def or not player or not player.Parent then
+			return 0
+		end
+		local inv = State.materialTable(player, true)
+		local before = inv[kind] or 0
+		local after = math.clamp(before + (amount or 1), 0, CONFIG.maxMaterial)
+		inv[kind] = after
+		local gained = after - before
+		if gained > 0 then
+			if worldPosition then
+				floatingText(worldPosition + Vector3.new(0, 2.2, 0), "+" .. gained .. " " .. def.short, def.color)
+			end
+			State.refreshCraftUi(player)
+		end
+		return gained
+	end
+
+	State.addTrapItem = function(player, trapId, amount)
+		local def = TRAP_DEFS[trapId]
+		if not def or not player or not player.Parent then
+			return 0
+		end
+		local kit = State.trapKitTable(player, true)
+		local before = kit[trapId] or 0
+		kit[trapId] = math.clamp(before + (amount or 1), 0, def.max)
+		State.refreshCraftUi(player)
+		return kit[trapId] - before
+	end
+
+	local function costParts(cost)
+		local parts = {}
+		for _, key in ipairs({ "wood", "metal", "copper", "silver", "fuel" }) do
+			local n = cost[key]
+			if n and n > 0 then
+				local label
+				if key == "wood" then
+					label = "WOOD"
+				elseif key == "fuel" then
+					label = "FUEL"
+				else
+					label = MATERIAL_DEFS[key].short
+				end
+				table.insert(parts, n .. " " .. label)
+			end
+		end
+		return table.concat(parts, " + ")
+	end
+
+	local function missingLabel(key, n)
+		if key == "wood" then
+			return "NEED " .. n .. " WOOD"
+		elseif key == "fuel" then
+			return "NEED " .. n .. " FUEL"
+		end
+		return "NEED " .. n .. " " .. MATERIAL_DEFS[key].short
+	end
+
+	local function hasCost(player, trapId)
+		local def = TRAP_DEFS[trapId]
+		if not def then
+			return false, "UNKNOWN"
+		end
+		local kit = State.trapKitTable(player, false) or {}
+		if (kit[trapId] or 0) >= def.max then
+			return false, "FULL"
+		end
+		local inv = State.materialTable(player, false) or {}
+		for key, n in pairs(def.cost) do
+			local have
+			if key == "wood" then
+				have = State.wood[player] or 0
+			elseif key == "fuel" then
+				have = State.fuelCans[player] or 0
+			else
+				have = inv[key] or 0
+			end
+			if have < n then
+				return false, missingLabel(key, n)
+			end
+		end
+		return true, "CRAFT"
+	end
+
+	local function countActiveTraps(owner)
+		local count = 0
+		for _, trap in ipairs(State.activeTraps) do
+			if trap.owner == owner and not trap.dead then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	----------------------------------------------------------------
+	-- Crafting bench UI (built inside makeHUD) + refresh
+	----------------------------------------------------------------
+	State.createCraftPanel = function(gui)
+		if not gui then
+			return nil
+		end
+		local panel = Instance.new("Frame")
+		panel.Name = "CraftPanel"
+		panel.AnchorPoint = Vector2.new(0.5, 0.5)
+		panel.Position = UDim2.fromScale(0.5, 0.5)
+		panel.Size = UDim2.new(0.62, 0, 0.86, 0)
+		panel.BackgroundColor3 = Color3.fromRGB(12, 16, 23)
+		panel.BackgroundTransparency = 0.04
+		panel.BorderSizePixel = 0
+		panel.Visible = false
+		panel.Active = true
+		panel.ZIndex = 30
+		panel.Parent = gui
+		local panelCorner = Instance.new("UICorner")
+		panelCorner.CornerRadius = UDim.new(0, 14)
+		panelCorner.Parent = panel
+		local panelStroke = Instance.new("UIStroke")
+		panelStroke.Color = Color3.fromRGB(110, 200, 255)
+		panelStroke.Thickness = 2
+		panelStroke.Transparency = 0.15
+		panelStroke.Parent = panel
+
+		local function panelLabel(name, pos, size, font, color, maxText, text)
+			local label = Instance.new("TextLabel")
+			label.Name = name
+			label.Position = pos
+			label.Size = size
+			label.BackgroundTransparency = 1
+			label.Font = font
+			label.TextScaled = true
+			label.TextXAlignment = Enum.TextXAlignment.Left
+			label.TextColor3 = color
+			label.Text = text or ""
+			label.ZIndex = 32
+			label.Parent = panel
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = maxText
+			limit.Parent = label
+			return label
+		end
+
+		panelLabel("Title", UDim2.new(0.04, 0, 0.02, 0), UDim2.new(0.74, 0, 0.048, 0),
+			Enum.Font.GothamBlack, Color3.fromRGB(150, 226, 255), 30, "CRAFTING BENCH")
+		panelLabel("Subtitle", UDim2.new(0.04, 0, 0.072, 0), UDim2.new(0.86, 0, 0.026, 0),
+			Enum.Font.GothamBold, Color3.fromRGB(170, 180, 196), 13,
+			"FIND SCRAP METAL, COPPER & SILVER  -  CRAFT TRAPS  -  DROP THEM AHEAD OF YOU")
+
+		local closeButton = Instance.new("TextButton")
+		closeButton.Name = "CraftClose"
+		closeButton.Text = "X"
+		closeButton.AnchorPoint = Vector2.new(1, 0)
+		closeButton.Position = UDim2.new(0.965, 0, 0.02, 0)
+		closeButton.Size = UDim2.new(0, 44, 0.05, 0)
+		closeButton.BackgroundColor3 = Color3.fromRGB(74, 34, 38)
+		closeButton.BorderSizePixel = 0
+		closeButton.Font = Enum.Font.GothamBlack
+		closeButton.TextScaled = true
+		closeButton.TextColor3 = Color3.fromRGB(255, 220, 214)
+		closeButton.AutoButtonColor = true
+		closeButton.Active = true
+		closeButton.ZIndex = 31
+		closeButton.Parent = panel
+		local closeCorner = Instance.new("UICorner")
+		closeCorner.CornerRadius = UDim.new(0, 8)
+		closeCorner.Parent = closeButton
+		local closeLimit = Instance.new("UITextSizeConstraint")
+		closeLimit.MaxTextSize = 20
+		closeLimit.Parent = closeButton
+
+		local materialLabel = panelLabel("MaterialLine", UDim2.new(0.04, 0, 0.108, 0), UDim2.new(0.92, 0, 0.032, 0),
+			Enum.Font.GothamBlack, Color3.fromRGB(232, 238, 246), 16, "WOOD 0   FUEL 0   METAL 0   COPPER 0   SILVER 0")
+
+		panelLabel("CraftHeader", UDim2.new(0.04, 0, 0.152, 0), UDim2.new(0.92, 0, 0.024, 0),
+			Enum.Font.GothamBlack, Color3.fromRGB(130, 210, 255), 13, "CRAFT TRAPS  -  CLICK A RECIPE TO CRAFT ONE")
+
+		local function rowLabel(parent, name, pos, size, font, color, align, maxText)
+			local label = Instance.new("TextLabel")
+			label.Name = name
+			label.Position = pos
+			label.Size = size
+			label.BackgroundTransparency = 1
+			label.Font = font
+			label.TextScaled = true
+			label.TextXAlignment = align or Enum.TextXAlignment.Left
+			label.TextColor3 = color
+			label.Text = ""
+			label.ZIndex = 32
+			label.Parent = parent
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = maxText
+			limit.Parent = label
+			return label
+		end
+
+		local rows = {}
+		for index, trapId in ipairs(TRAP_ORDER) do
+			local def = TRAP_DEFS[trapId]
+			local y = 0.184 + (index - 1) * 0.096
+			local button = Instance.new("TextButton")
+			button.Name = "CraftRow_" .. trapId
+			button.Text = ""
+			button.AutoButtonColor = false
+			button.Position = UDim2.new(0.04, 0, y, 0)
+			button.Size = UDim2.new(0.92, 0, 0.084, 0)
+			button.BackgroundColor3 = Color3.fromRGB(26, 30, 40)
+			button.BackgroundTransparency = 0.12
+			button.BorderSizePixel = 0
+			button.Active = true
+			button.ZIndex = 31
+			button.Parent = panel
+			local rowCorner = Instance.new("UICorner")
+			rowCorner.CornerRadius = UDim.new(0, 8)
+			rowCorner.Parent = button
+			local rowStroke = Instance.new("UIStroke")
+			rowStroke.Color = Color3.fromRGB(60, 78, 104)
+			rowStroke.Thickness = 1
+			rowStroke.Transparency = 0.45
+			rowStroke.Parent = button
+
+			local titleLabel = rowLabel(button, "Title", UDim2.new(0, 10, 0, 3), UDim2.new(0.58, 0, 0.42, 0),
+				Enum.Font.GothamBlack, def.color, Enum.TextXAlignment.Left, 17)
+			local stateLabel = rowLabel(button, "State", UDim2.new(1, -10, 0, 3), UDim2.new(0.4, 0, 0.42, 0),
+				Enum.Font.GothamBlack, Color3.fromRGB(140, 245, 170), Enum.TextXAlignment.Right, 15)
+			stateLabel.AnchorPoint = Vector2.new(1, 0)
+			local descLabel = rowLabel(button, "Desc", UDim2.new(0, 10, 0.46, 1), UDim2.new(0.6, 0, 0.44, 0),
+				Enum.Font.GothamBold, Color3.fromRGB(186, 196, 210), Enum.TextXAlignment.Left, 12)
+			local costLabel = rowLabel(button, "Cost", UDim2.new(1, -10, 0.46, 1), UDim2.new(0.38, 0, 0.44, 0),
+				Enum.Font.GothamBold, Color3.fromRGB(255, 220, 140), Enum.TextXAlignment.Right, 12)
+			costLabel.AnchorPoint = Vector2.new(1, 0)
+			rows[trapId] = { button = button, title = titleLabel, state = stateLabel, desc = descLabel, cost = costLabel }
+		end
+
+		panelLabel("PlaceHeader", UDim2.new(0.04, 0, 0.576, 0), UDim2.new(0.92, 0, 0.024, 0),
+			Enum.Font.GothamBlack, Color3.fromRGB(255, 214, 130), 13,
+			"YOUR TRAPS  -  CLICK PLACE TO DROP ONE ~3.7 STUDS AHEAD (MAX 5 ACTIVE)")
+
+		local placeRows = {}
+		for index, trapId in ipairs(TRAP_ORDER) do
+			local def = TRAP_DEFS[trapId]
+			local y = 0.606 + (index - 1) * 0.074
+			local button = Instance.new("TextButton")
+			button.Name = "PlaceRow_" .. trapId
+			button.Text = ""
+			button.AutoButtonColor = false
+			button.Position = UDim2.new(0.04, 0, y, 0)
+			button.Size = UDim2.new(0.92, 0, 0.064, 0)
+			button.BackgroundColor3 = Color3.fromRGB(22, 26, 34)
+			button.BackgroundTransparency = 0.3
+			button.BorderSizePixel = 0
+			button.Active = true
+			button.ZIndex = 31
+			button.Parent = panel
+			local rowCorner = Instance.new("UICorner")
+			rowCorner.CornerRadius = UDim.new(0, 8)
+			rowCorner.Parent = button
+			local rowStroke = Instance.new("UIStroke")
+			rowStroke.Color = Color3.fromRGB(56, 72, 94)
+			rowStroke.Thickness = 1
+			rowStroke.Transparency = 0.5
+			rowStroke.Parent = button
+
+			local titleLabel = rowLabel(button, "Title", UDim2.new(0, 10, 0, 2), UDim2.new(0.5, 0, 0.5, 0),
+				Enum.Font.GothamBlack, def.color, Enum.TextXAlignment.Left, 15)
+			local descLabel = rowLabel(button, "Desc", UDim2.new(0, 10, 0.5, 1), UDim2.new(0.66, 0, 0.42, 0),
+				Enum.Font.GothamBold, Color3.fromRGB(168, 178, 194), Enum.TextXAlignment.Left, 11)
+			descLabel.Text = "DROP 3.7 STUDS AHEAD - TRIGGERS ON ZOMBIES"
+			local stateLabel = rowLabel(button, "State", UDim2.new(1, -10, 0.18, 0), UDim2.new(0.3, 0, 0.62, 0),
+				Enum.Font.GothamBlack, Color3.fromRGB(140, 245, 170), Enum.TextXAlignment.Right, 16)
+			stateLabel.AnchorPoint = Vector2.new(1, 0)
+			placeRows[trapId] = { button = button, title = titleLabel, state = stateLabel, desc = descLabel }
+		end
+
+		panelLabel("Hint", UDim2.new(0.04, 0, 0.912, 0), UDim2.new(0.92, 0, 0.028, 0),
+			Enum.Font.GothamBold, Color3.fromRGB(150, 160, 176), 12,
+			"PRESS C OR CLICK THE CRAFT LINE TO OPEN  -  CRAFT, THEN CLICK PLACE IN FRONT OF YOU")
+
+		return {
+			panel = panel,
+			materialLabel = materialLabel,
+			rows = rows,
+			placeRows = placeRows,
+		}
+	end
+
+	State.refreshCraftUi = function(player)
+		local hud = State.hud and State.hud[player]
+		local craft = hud and hud.craft
+		if not craft or not player or not player.Parent then
+			return
+		end
+		local inv = State.materialTable(player, false) or {}
+		craft.materialLabel.Text = string.format(
+			"WOOD %d   FUEL %d   METAL %d   COPPER %d   SILVER %d",
+			State.wood[player] or 0,
+			State.fuelCans[player] or 0,
+			inv.metal or 0,
+			inv.copper or 0,
+			inv.silver or 0
+		)
+		local kit = State.trapKitTable(player, false) or {}
+		for _, trapId in ipairs(TRAP_ORDER) do
+			local def = TRAP_DEFS[trapId]
+			local owned = kit[trapId] or 0
+			local ok, why = hasCost(player, trapId)
+			local row = craft.rows[trapId]
+			row.title.Text = def.name .. "  (" .. owned .. "/" .. def.max .. ")"
+			row.desc.Text = def.desc
+			row.cost.Text = costParts(def.cost)
+			if ok then
+				row.state.Text = "CRAFT"
+				row.state.TextColor3 = Color3.fromRGB(140, 245, 170)
+				row.button.BackgroundColor3 = Color3.fromRGB(28, 60, 46)
+				row.button.BackgroundTransparency = 0.05
+			elseif why == "FULL" then
+				row.state.Text = "FULL"
+				row.state.TextColor3 = Color3.fromRGB(150, 160, 174)
+				row.button.BackgroundColor3 = Color3.fromRGB(26, 30, 40)
+				row.button.BackgroundTransparency = 0.25
+			else
+				row.state.Text = why
+				row.state.TextColor3 = Color3.fromRGB(255, 132, 118)
+				row.button.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+				row.button.BackgroundTransparency = 0.22
+			end
+			local prow = craft.placeRows[trapId]
+			prow.title.Text = def.name .. "  x" .. owned
+			prow.title.TextColor3 = owned > 0 and def.color or Color3.fromRGB(128, 136, 150)
+			prow.state.Text = owned > 0 and "PLACE" or "CRAFT ONE"
+			prow.state.TextColor3 = owned > 0 and Color3.fromRGB(140, 245, 170) or Color3.fromRGB(118, 126, 140)
+			prow.button.BackgroundColor3 = owned > 0 and Color3.fromRGB(24, 48, 58) or Color3.fromRGB(22, 26, 34)
+			prow.button.BackgroundTransparency = owned > 0 and 0.08 or 0.3
+		end
+	end
+
+	State.craftTrap = function(player, trapId)
+		local def = TRAP_DEFS[trapId]
+		if not def or not player or not player.Parent then
+			return false
+		end
+		local now = os.clock()
+		if now - (State.craftCooldown[player] or 0) < 0.2 then
+			return false
+		end
+		State.craftCooldown[player] = now
+		local ok, why = hasCost(player, trapId)
+		if not ok then
+			if why == "FULL" then
+				notify(player, def.name .. " LIMIT REACHED (" .. def.max .. ")")
+			else
+				notify(player, "CAN'T CRAFT " .. def.name .. " - " .. why)
+			end
+			State.refreshCraftUi(player)
+			return false
+		end
+		for key, n in pairs(def.cost) do
+			if key == "wood" then
+				State.wood[player] = math.max(0, (State.wood[player] or 0) - n)
+			elseif key == "fuel" then
+				State.fuelCans[player] = math.max(0, (State.fuelCans[player] or 0) - n)
+			else
+				local inv = State.materialTable(player, true)
+				inv[key] = math.max(0, (inv[key] or 0) - n)
+			end
+		end
+		local kit = State.trapKitTable(player, true)
+		kit[trapId] = (kit[trapId] or 0) + 1
+		State.craftCount[player] = (State.craftCount[player] or 0) + 1
+		if State.trackStat then
+			State.trackStat(player, "crafted", 1)
+		end
+		local character = player.Character
+		local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
+		if head then
+			SFX.coin(head.Position, 0.4)
+		end
+		notify(player, "CRAFTED " .. def.name .. " (x" .. kit[trapId] .. ") - CLICK PLACE IN THE BENCH")
+		State.refreshCraftUi(player)
+		return true
+	end
+
+	----------------------------------------------------------------
+	-- Trap placement + entities
+	----------------------------------------------------------------
+	State.trapPlacementPoint = function(player, direction)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 or not root then
+			return nil, "NO CHARACTER"
+		end
+		if State.downed and State.downed[player] then
+			return nil, "YOU ARE DOWN"
+		end
+		if playerInLobby(player) then
+			return nil, "NOT IN THE LOBBY"
+		end
+		-- Prefer the client's camera look direction (flattened) so the trap drops
+		-- where you are looking; fall back to the character's facing direction.
+		local flat = nil
+		if typeof(direction) == "Vector3" then
+			local dx, dz = direction.X, direction.Z
+			if dx == dx and dz == dz and (math.abs(dx) + math.abs(dz)) > 0.01 then
+				flat = Vector3.new(dx, 0, dz).Unit
+			end
+		end
+		if not flat then
+			local look = root.CFrame.LookVector
+			flat = Vector3.new(look.X, 0, look.Z)
+			if flat.Magnitude < 0.05 then
+				flat = Vector3.new(0, 0, -1)
+			end
+			flat = flat.Unit
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		-- Distance: 3.7 studs ahead, or a little closer if a wall is in the way.
+		local reach = 3.7
+		local wallHit = workspace:Raycast(root.Position + Vector3.new(0, 0.9, 0) + flat * 0.5, flat * 3.4, params)
+		if wallHit and wallHit.Distance < 3.2 then
+			reach = math.max(1.5, wallHit.Distance + 0.5 - 0.7)
+		end
+		local origin = root.Position + flat * reach
+		local result = workspace:Raycast(origin + Vector3.new(0, 6, 0), Vector3.new(0, -16, 0), params)
+		if not result then
+			return nil, "NO GROUND AHEAD"
+		end
+		if math.abs(result.Position.Y - root.Position.Y) > 6 then
+			return nil, "NO GROUND AHEAD"
+		end
+		if result.Normal.Y < 0.55 then
+			return nil, "GROUND TOO STEEP"
+		end
+		local pos = result.Position + Vector3.new(0, 0.03, 0)
+		if pos.X < MAP.minX + 6 or pos.X > MAP.maxX - 6 or pos.Z < MAP.minZ + 4 or pos.Z > MAP.maxZ - 4 then
+			return nil, "TOO CLOSE TO THE EDGE"
+		end
+		return pos
+	end
+
+	-- BEAR TRAP: 42 damage + 2.6s root (not bosses), 2.6-stud trigger, 75s life.
+	local function buildBearTrap(owner, pos, now)
+		local def = TRAP_DEFS.beartrap
+		local model = Instance.new("Model")
+		model.Name = "Trap_BearTrap"
+		local baseCF = CFrame.new(pos.X, pos.Y + 0.05, pos.Z) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
+		local base = newPart({
+			Name = "Base", Size = Vector3.new(2.7, 0.11, 1.9), CFrame = baseCF,
+			Color = Color3.fromRGB(64, 68, 76), Material = Enum.Material.Metal,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local trigger = newPart({
+			Name = "Trigger", Size = Vector3.new(0.6, 0.08, 0.6), CFrame = baseCF * CFrame.new(0, 0.1, 0),
+			Color = Color3.fromRGB(255, 196, 90), Material = Enum.Material.Neon,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local function jaw(zOff, tilt)
+			return newPart({
+				Name = "Jaw", Size = Vector3.new(2.5, 0.22, 0.17),
+				CFrame = baseCF * CFrame.new(0, 0.26, zOff) * CFrame.Angles(tilt, 0, 0),
+				Color = Color3.fromRGB(182, 190, 202), Material = Enum.Material.Metal,
+				CanCollide = false, CanQuery = false, CastShadow = false,
+			}, model)
+		end
+		local jawA = jaw(-0.82, -0.95)
+		local jawB = jaw(0.82, 0.95)
+		for _, sx in ipairs({ -1, 1 }) do
+			newPart({
+				Name = "Post", Size = Vector3.new(0.18, 0.42, 0.18),
+				CFrame = baseCF * CFrame.new(sx * 1.18, 0.24, 0),
+				Color = Color3.fromRGB(92, 98, 110), Material = Enum.Material.Metal,
+				CanCollide = false, CanQuery = false, CastShadow = false,
+			}, model)
+		end
+		model.PrimaryPart = base
+		model.Parent = workspace
+
+		local trap = {
+			kind = "beartrap", def = def, owner = owner, position = pos, model = model,
+			dead = false, armAt = now + 0.5, untilAt = now + 75,
+		}
+		trap.update = function(tickNow)
+			if tickNow < trap.armAt then
+				return
+			end
+			for index = #State.zombies, 1, -1 do
+				local zombie = State.zombies[index]
+				if zombie and not zombie.dead and not zombie.crow and zombie.model and zombie.model.Parent then
+					local zp = zombie.model:GetPivot().Position
+					local dx, dz = zp.X - pos.X, zp.Z - pos.Z
+					if dx * dx + dz * dz <= 2.6 * 2.6 and math.abs((zombie.floorY or 0) - pos.Y) <= 2.5 then
+						trigger.Color = Color3.fromRGB(255, 92, 74)
+						jawA.CFrame = baseCF * CFrame.new(0, 0.26, 0)
+						jawB.CFrame = baseCF * CFrame.new(0, 0.26, -0.08)
+						base.Color = Color3.fromRGB(42, 44, 50)
+						SFX.slam(pos.X, pos.Y - 1.2, pos.Z, 4)
+						damageZombie(zombie, 42, owner, true)
+						if not zombie.dead and not zombie.isBoss then
+							zombie.stunUntil = math.max(zombie.stunUntil or 0, tickNow + 2.6)
+						end
+						if State.trackStat and owner and owner.Parent then
+							State.trackStat(owner, "trapsTriggered", 1)
+						end
+						floatingText(zp + Vector3.new(0, 2.0, 0), "SNAPPED!", Color3.fromRGB(255, 206, 120))
+						trap.dead = true
+						task.delay(1.0, function()
+							if model.Parent then
+								model:Destroy()
+							end
+						end)
+						return
+					end
+				end
+			end
+		end
+		return trap
+	end
+
+	-- LANDMINE: arms in 1.5s, 2.9-stud trigger, reuses explode() with a 9-stud
+	-- 150-damage blast (same 65% edge falloff as rockets), 90s life.
+	local function buildLandmine(owner, pos, now)
+		local def = TRAP_DEFS.landmine
+		local model = Instance.new("Model")
+		model.Name = "Trap_Landmine"
+		local mx, my, mz = pos.X, pos.Y + 0.05, pos.Z
+		local base = newPart({
+			Name = "MineBase", Size = Vector3.new(0.26, 1.9, 1.9),
+			CFrame = CFrame.new(mx, my + 0.14, mz) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(58, 72, 60), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		newPart({
+			Name = "MineRing", Size = Vector3.new(0.32, 1.3, 1.3),
+			CFrame = CFrame.new(mx, my + 0.2, mz) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(38, 44, 40), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		for _, angle in ipairs({ 0.6, 2.7, 4.8 }) do
+			newPart({
+				Name = "MineProng", Size = Vector3.new(0.12, 0.34, 0.12),
+				CFrame = CFrame.new(mx + math.cos(angle) * 0.52, my + 0.36, mz + math.sin(angle) * 0.52),
+				Color = Color3.fromRGB(112, 122, 108), Material = Enum.Material.Metal,
+				CanCollide = false, CanQuery = false, CastShadow = false,
+			}, model)
+		end
+		local bulb = newPart({
+			Name = "MineLight", Size = Vector3.new(0.34, 0.34, 0.34), CFrame = CFrame.new(mx, my + 0.44, mz),
+			Color = Color3.fromRGB(255, 78, 64), Material = Enum.Material.Neon, Shape = Enum.PartType.Ball,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 96, 70)
+		glow.Range = 9
+		glow.Brightness = 0.6
+		glow.Parent = bulb
+		model.PrimaryPart = base
+		model.Parent = workspace
+
+		local trap = {
+			kind = "landmine", def = def, owner = owner, position = pos, model = model,
+			dead = false, armAt = now + 1.5, untilAt = now + 90, nextPulse = now,
+		}
+		trap.update = function(tickNow)
+			if tickNow >= trap.nextPulse then
+				trap.nextPulse = tickNow + (tickNow < trap.armAt and 0.3 or 0.65)
+				if bulb.Transparency > 0.4 then
+					bulb.Transparency = 0
+					glow.Brightness = 2.2
+				else
+					bulb.Transparency = 0.55
+					glow.Brightness = 0.5
+				end
+			end
+			if tickNow < trap.armAt then
+				return
+			end
+			for index = #State.zombies, 1, -1 do
+				local zombie = State.zombies[index]
+				if zombie and not zombie.dead and not zombie.crow and zombie.model and zombie.model.Parent then
+					local zp = zombie.model:GetPivot().Position
+					local dx, dz = zp.X - pos.X, zp.Z - pos.Z
+					if dx * dx + dz * dz <= 2.9 * 2.9 and math.abs((zombie.floorY or 0) - pos.Y) <= 2.5 then
+						trap.dead = true
+						if model.Parent then
+							model:Destroy()
+						end
+						explode(owner, Vector3.new(pos.X, pos.Y + 0.5, pos.Z), 1, {
+							blastRadius = 9, blastDamage = 150,
+							projectileColor = Color3.fromRGB(255, 156, 74),
+						})
+						if State.trackStat and owner and owner.Parent then
+							State.trackStat(owner, "trapsTriggered", 1)
+						end
+						return
+					end
+				end
+			end
+		end
+		return trap
+	end
+
+	-- TESLA COIL: 25s, zaps up to 3 zombies within 15 studs every 0.9s for 30.
+	local function buildTeslaCoil(owner, pos, now)
+		local def = TRAP_DEFS.teslacoil
+		local model = Instance.new("Model")
+		model.Name = "Trap_TeslaCoil"
+		local base = newPart({
+			Name = "CoilBase", Size = Vector3.new(0.36, 1.6, 1.6),
+			CFrame = CFrame.new(pos.X, pos.Y + 0.2, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(52, 58, 72), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		newPart({
+			Name = "CoilPole", Size = Vector3.new(0.28, 2.2, 0.28), CFrame = CFrame.new(pos.X, pos.Y + 1.5, pos.Z),
+			Color = Color3.fromRGB(96, 104, 122), Material = Enum.Material.Metal,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		for ringIndex = 1, 3 do
+			local radius = 1.2 - (ringIndex - 1) * 0.14
+			newPart({
+				Name = "CoilRing" .. ringIndex, Size = Vector3.new(0.14, radius, radius),
+				CFrame = CFrame.new(pos.X, pos.Y + 0.95 + (ringIndex - 1) * 0.5, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+				Color = Color3.fromRGB(224, 132, 70), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder,
+				CanCollide = false, CanQuery = false, CastShadow = false,
+			}, model)
+		end
+		local orbPos = Vector3.new(pos.X, pos.Y + 2.85, pos.Z)
+		local orb = newPart({
+			Name = "CoilOrb", Size = Vector3.new(0.62, 0.62, 0.62), CFrame = CFrame.new(orbPos),
+			Color = Color3.fromRGB(140, 228, 255), Material = Enum.Material.Neon, Shape = Enum.PartType.Ball,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(120, 220, 255)
+		glow.Range = 16
+		glow.Brightness = 2.2
+		glow.Parent = orb
+		model.PrimaryPart = base
+		model.Parent = workspace
+
+		local trap = {
+			kind = "teslacoil", def = def, owner = owner, position = pos, model = model,
+			dead = false, armAt = now + 1.0, untilAt = now + 25, nextZap = now + 1.0,
+		}
+		trap.update = function(tickNow)
+			orb.Transparency = 0.05 + 0.2 * (0.5 + 0.5 * math.sin(tickNow * 7))
+			glow.Brightness = 2.0 + 0.9 * math.sin(tickNow * 5)
+			if tickNow < trap.armAt or tickNow < trap.nextZap then
+				return
+			end
+			local targets = {}
+			for index = #State.zombies, 1, -1 do
+				local zombie = State.zombies[index]
+				if zombie and not zombie.dead and not zombie.crow and zombie.model and zombie.model.Parent then
+					local zp = zombie.model:GetPivot().Position
+					local dx, dz = zp.X - pos.X, zp.Z - pos.Z
+					local d2 = dx * dx + dz * dz
+					if d2 <= 15 * 15 and math.abs((zombie.floorY or 0) - pos.Y) <= 3 then
+						table.insert(targets, { zombie = zombie, pos = zp, d2 = d2 })
+					end
+				end
+			end
+			if #targets == 0 then
+				return
+			end
+			trap.nextZap = tickNow + 0.9
+			table.sort(targets, function(a, b)
+				return a.d2 < b.d2
+			end)
+			SFX.poisonFire(orbPos)
+			for i = 1, math.min(3, #targets) do
+				local entry = targets[i]
+				fireTracer(orbPos, entry.pos + Vector3.new(0, 1.2, 0), Color3.fromRGB(140, 232, 255), 0.22)
+				fireTracer(orbPos + Vector3.new(0.3, 0, 0.3), entry.pos + Vector3.new(0, 1.0, 0), Color3.fromRGB(214, 246, 255), 0.12)
+				damageZombie(entry.zombie, 30, owner, true)
+			end
+		end
+		return trap
+	end
+
+	-- SENTRY TURRET: 30s, 34-stud range, 24 damage every 0.36s, head tracks
+	-- the nearest zombie and idles with a slow scan.
+	local function buildSentry(owner, pos, now)
+		local def = TRAP_DEFS.sentry
+		local model = Instance.new("Model")
+		model.Name = "Trap_Sentry"
+		local base = newPart({
+			Name = "SentryBase", Size = Vector3.new(0.3, 1.7, 1.7),
+			CFrame = CFrame.new(pos.X, pos.Y + 0.16, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(56, 62, 74), Material = Enum.Material.Metal, Shape = Enum.PartType.Cylinder,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		newPart({
+			Name = "SentryPost", Size = Vector3.new(0.34, 1.5, 0.34), CFrame = CFrame.new(pos.X, pos.Y + 1.1, pos.Z),
+			Color = Color3.fromRGB(80, 88, 102), Material = Enum.Material.Metal,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local headPos = Vector3.new(pos.X, pos.Y + 2.05, pos.Z)
+		local startCF = CFrame.lookAt(headPos, headPos + Vector3.new(0, 0, -1))
+		local head = newPart({
+			Name = "SentryHead", Size = Vector3.new(0.72, 0.56, 0.78), CFrame = startCF,
+			Color = Color3.fromRGB(66, 74, 90), Material = Enum.Material.Metal,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local eye = newPart({
+			Name = "SentryEye", Size = Vector3.new(0.26, 0.2, 0.1), CFrame = startCF * CFrame.new(0, 0.08, -0.42),
+			Color = Color3.fromRGB(255, 86, 70), Material = Enum.Material.Neon,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local barrelL = newPart({
+			Name = "SentryBarrelL", Size = Vector3.new(0.12, 0.12, 1.15), CFrame = startCF * CFrame.new(-0.16, -0.08, -0.9),
+			Color = Color3.fromRGB(150, 158, 172), Material = Enum.Material.Metal,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local barrelR = newPart({
+			Name = "SentryBarrelR", Size = Vector3.new(0.12, 0.12, 1.15), CFrame = startCF * CFrame.new(0.16, -0.08, -0.9),
+			Color = Color3.fromRGB(150, 158, 172), Material = Enum.Material.Metal,
+			CanCollide = false, CanQuery = false, CastShadow = false,
+		}, model)
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 196, 120)
+		glow.Range = 10
+		glow.Brightness = 1.0
+		glow.Parent = head
+		model.PrimaryPart = base
+		model.Parent = workspace
+
+		local trap = {
+			kind = "sentry", def = def, owner = owner, position = pos, model = model,
+			dead = false, armAt = now + 0.8, untilAt = now + 30, nextShot = now + 0.8,
+			scanAngle = math.random() * 6.28,
+		}
+		local function aimAt(direction)
+			local aimCF = CFrame.lookAt(headPos, headPos + direction)
+			head.CFrame = aimCF
+			eye.CFrame = aimCF * CFrame.new(0, 0.08, -0.42)
+			barrelL.CFrame = aimCF * CFrame.new(-0.16, -0.08, -0.9)
+			barrelR.CFrame = aimCF * CFrame.new(0.16, -0.08, -0.9)
+		end
+		trap.update = function(tickNow)
+			local best, bestD2 = nil, nil
+			for index = #State.zombies, 1, -1 do
+				local zombie = State.zombies[index]
+				if zombie and not zombie.dead and not zombie.crow and zombie.model and zombie.model.Parent then
+					local zp = zombie.model:GetPivot().Position
+					local dx, dz = zp.X - pos.X, zp.Z - pos.Z
+					local d2 = dx * dx + dz * dz
+					if d2 <= 34 * 34 and math.abs((zombie.floorY or 0) - pos.Y) <= 3 and (not bestD2 or d2 < bestD2) then
+						best = zombie
+						bestD2 = d2
+					end
+				end
+			end
+			if best then
+				local zp = best.model:GetPivot().Position
+				local flat = Vector3.new(zp.X - headPos.X, 0, zp.Z - headPos.Z)
+				if flat.Magnitude > 0.05 then
+					local dir = flat.Unit
+					aimAt(dir)
+					if tickNow >= trap.armAt and tickNow >= trap.nextShot then
+						trap.nextShot = tickNow + 0.36
+						local muzzle = headPos + dir * 1.35 + Vector3.new(0, -0.08, 0)
+						fireTracer(muzzle, zp + Vector3.new(0, 1.1, 0), Color3.fromRGB(255, 200, 120), 0.12)
+						SFX.turret(muzzle)
+						damageZombie(best, 24, owner, true)
+					end
+				end
+			else
+				trap.scanAngle += 0.08
+				aimAt(Vector3.new(math.cos(trap.scanAngle), 0, math.sin(trap.scanAngle)))
+			end
+		end
+		return trap
+	end
+
+	State.spawnTrapEntity = function(owner, trapId, pos)
+		local now = os.clock()
+		local trap
+		if trapId == "beartrap" then
+			trap = buildBearTrap(owner, pos, now)
+		elseif trapId == "landmine" then
+			trap = buildLandmine(owner, pos, now)
+		elseif trapId == "teslacoil" then
+			trap = buildTeslaCoil(owner, pos, now)
+		elseif trapId == "sentry" then
+			trap = buildSentry(owner, pos, now)
+		end
+		if trap then
+			table.insert(State.activeTraps, trap)
+		end
+		return trap
+	end
+
+	State.placeTrap = function(player, trapId, direction)
+		local def = TRAP_DEFS[trapId]
+		if not def or not player or not player.Parent then
+			return false
+		end
+		local now = os.clock()
+		if now - (State.placeCooldown[player] or 0) < CONFIG.trapPlaceCooldown then
+			notify(player, "SLOW DOWN - A TRAP WAS JUST PLACED")
+			return false
+		end
+		local kit = State.trapKitTable(player, false)
+		if not kit or (kit[trapId] or 0) <= 0 then
+			notify(player, "NO " .. def.name .. " READY - CRAFT ONE FIRST (PRESS C)")
+			return false
+		end
+		if countActiveTraps(player) >= CONFIG.maxActiveTraps then
+			notify(player, "TRAP LIMIT REACHED (" .. CONFIG.maxActiveTraps .. " ACTIVE) - WAIT FOR ONE TO FINISH")
+			return false
+		end
+		local pos, why = State.trapPlacementPoint(player, direction)
+		if not pos then
+			notify(player, "CAN'T PLACE: " .. (why or "NO ROOM"))
+			return false
+		end
+		for _, trap in ipairs(State.activeTraps) do
+			if not trap.dead then
+				local dx, dz = trap.position.X - pos.X, trap.position.Z - pos.Z
+				if dx * dx + dz * dz < 2.4 * 2.4 then
+					notify(player, "TOO CLOSE TO ANOTHER TRAP")
+					return false
+				end
+			end
+		end
+		State.placeCooldown[player] = now
+		kit[trapId] = (kit[trapId] or 0) - 1
+		State.spawnTrapEntity(player, trapId, pos)
+		notify(player, def.name .. " PLACED  -  " .. kit[trapId] .. " LEFT")
+		State.refreshCraftUi(player)
+		return true
+	end
+
+	State.craftHandleAction = function(player, action, arg, extra)
+		if not player or not player.Parent or type(action) ~= "string" then
+			return
+		end
+		if action == "craft" then
+			if type(arg) == "string" and TRAP_DEFS[arg] then
+				State.craftTrap(player, arg)
+			end
+		elseif action == "place" then
+			State.craftOpen[player] = false
+			if type(arg) == "string" and TRAP_DEFS[arg] then
+				State.placeTrap(player, arg, extra)
+			end
+		elseif action == "open" then
+			State.craftOpen[player] = true
+			State.refreshCraftUi(player)
+		elseif action == "close" then
+			State.craftOpen[player] = false
+			State.refreshCraftUi(player)
+		end
+	end
+
+	-- One loop drives every live trap (0.1s tick): arming, triggers, firing,
+	-- pulsing and expiry. Bear traps play their snap and stay for 1s (destroyed
+	-- by their own task.delay); expired traps pop and notify their owner.
+	task.spawn(function()
+		while true do
+			task.wait(0.1)
+			local now = os.clock()
+			for index = #State.activeTraps, 1, -1 do
+				local trap = State.activeTraps[index]
+				if trap.dead then
+					table.remove(State.activeTraps, index)
+				elseif now >= trap.untilAt then
+					trap.dead = true
+					if trap.model and trap.model.Parent then
+						trap.model:Destroy()
+					end
+					popEffect(trap.position + Vector3.new(0, 0.8, 0))
+					if trap.owner and trap.owner.Parent then
+						notify(trap.owner, trap.def.name .. " EXPIRED")
+					end
+					table.remove(State.activeTraps, index)
+				else
+					trap.update(now)
+					if trap.dead then
+						table.remove(State.activeTraps, index)
+					end
+				end
+			end
+		end
+	end)
+
+	-- Keep open crafting panels in sync with wood / fuel pickups and anything
+	-- else that changes inventory without calling refreshCraftUi directly.
+	task.spawn(function()
+		while true do
+			task.wait(0.4)
+			for player, hud in pairs(State.hud) do
+				if player.Parent and State.craftOpen[player] and hud.craft then
+					State.refreshCraftUi(player)
+				end
+			end
+		end
+	end)
+
+	----------------------------------------------------------------
+	-- Material world pickups (called from buildWorld)
+	----------------------------------------------------------------
+	State.makeMaterialPickup = function(kind, x, z, topY)
+		local def = MATERIAL_DEFS[kind]
+		if not def then
+			return nil
+		end
+		local model = Instance.new("Model")
+		model.Name = "MaterialPickup_" .. kind
+		local parts = {}
+		local function mp(name, size, cframe, color, material, shape)
+			local part = newPart({
+				Name = name, Size = size, CFrame = cframe, Color = color,
+				Material = material or Enum.Material.Metal, Shape = shape or Enum.PartType.Block,
+				CanCollide = false, CanQuery = false, CastShadow = false,
+			}, model)
+			table.insert(parts, part)
+			return part
+		end
+		local baseY = topY or 0.03
+		local main
+		if kind == "metal" then
+			main = mp("ScrapPlateA", Vector3.new(1.3, 0.12, 0.9),
+				CFrame.new(x, baseY + 0.08, z) * CFrame.Angles(0, 0.3, 0), def.partColor)
+			mp("ScrapPlateB", Vector3.new(1.1, 0.12, 0.8),
+				CFrame.new(x + 0.18, baseY + 0.22, z - 0.1) * CFrame.Angles(0.1, -0.4, 0.15),
+				def.partColor:Lerp(Color3.fromRGB(80, 86, 96), 0.4), Enum.Material.CorrodedMetal)
+			mp("ScrapPipe", Vector3.new(0.18, 0.18, 1.0),
+				CFrame.new(x - 0.2, baseY + 0.36, z + 0.05) * CFrame.Angles(0.4, 0.7, 1.57),
+				Color3.fromRGB(156, 164, 176))
+		elseif kind == "copper" then
+			main = mp("CopperDrum", Vector3.new(0.62, 1.1, 1.1),
+				CFrame.new(x, baseY + 0.37, z) * CFrame.Angles(0, 0, math.rad(90)), def.partColor,
+				Enum.Material.Metal, Enum.PartType.Cylinder)
+			for ringIndex = 0, 2 do
+				mp("CopperWire" .. ringIndex, Vector3.new(0.09, 1.22, 1.22),
+					CFrame.new(x, baseY + 0.15 + ringIndex * 0.22, z) * CFrame.Angles(0, 0, math.rad(90)),
+					ringIndex % 2 == 0 and Color3.fromRGB(242, 150, 88) or Color3.fromRGB(206, 110, 56),
+					Enum.Material.Metal, Enum.PartType.Cylinder)
+			end
+			for _, sy in ipairs({ -0.27, 0.27 }) do
+				mp("CopperSpoolEnd", Vector3.new(0.12, 1.48, 1.48),
+					CFrame.new(x, baseY + 0.37 + sy, z) * CFrame.Angles(0, 0, math.rad(90)),
+					Color3.fromRGB(112, 86, 62), Enum.Material.Wood, Enum.PartType.Cylinder)
+			end
+		else
+			main = mp("SilverBarA", Vector3.new(0.95, 0.34, 0.46),
+				CFrame.new(x, baseY + 0.2, z) * CFrame.Angles(0, 0.12, 0), def.partColor)
+			mp("SilverBarB", Vector3.new(0.95, 0.34, 0.46),
+				CFrame.new(x + 0.06, baseY + 0.2, z + 0.5) * CFrame.Angles(0, -0.08, 0), def.partColor)
+			mp("SilverBarC", Vector3.new(0.95, 0.34, 0.46),
+				CFrame.new(x - 0.03, baseY + 0.52, z + 0.22) * CFrame.Angles(0, 0.05, 0),
+				Color3.fromRGB(238, 246, 255))
+		end
+		model.PrimaryPart = main
+		model.Parent = workspace
+
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "MaterialSign"
+		billboard.Size = UDim2.fromOffset(190, 50)
+		billboard.StudsOffset = Vector3.new(0, kind == "copper" and 1.7 or 1.55, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 30
+		billboard.Parent = main
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, 0, 0.52, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = def.color
+		title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		title.TextStrokeTransparency = 0.25
+		title.Text = def.name
+		title.Parent = billboard
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 15
+		titleLimit.Parent = title
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, 0, 0.42, 0)
+		sub.Position = UDim2.fromScale(0, 0.54)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.GothamBold
+		sub.TextScaled = true
+		sub.TextColor3 = Color3.fromRGB(230, 236, 244)
+		sub.Text = "+1 - CLICK TO COLLECT"
+		sub.Parent = billboard
+		local subLimit = Instance.new("UITextSizeConstraint")
+		subLimit.MaxTextSize = 11
+		subLimit.Parent = sub
+
+		local click = Instance.new("ClickDetector")
+		click.MaxActivationDistance = 11
+		click.Parent = main
+		local item = { ready = true }
+		click.MouseClick:Connect(function(player)
+			if not item.ready then
+				return
+			end
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not humanoid or humanoid.Health <= 0 then
+				return
+			end
+			local inv = State.materialTable(player, true)
+			if (inv[kind] or 0) >= CONFIG.maxMaterial then
+				notify(player, def.name .. " FULL (" .. CONFIG.maxMaterial .. ")")
+				return
+			end
+			inv[kind] = (inv[kind] or 0) + 1
+			notify(player, "COLLECTED " .. def.name .. " (+1)  -  PRESS C TO CRAFT")
+			floatingText(Vector3.new(x, baseY + 1.6, z), "+1 " .. def.short, def.color)
+			SFX.coin(Vector3.new(x, baseY + 0.8, z), 0.35)
+			State.refreshCraftUi(player)
+			item.ready = false
+			for _, part in ipairs(parts) do
+				part.Transparency = 1
+			end
+			billboard.Enabled = false
+			click.MaxActivationDistance = 0
+			task.delay(def.respawn, function()
+				if not item.ready then
+					item.ready = true
+					for _, part in ipairs(parts) do
+						part.Transparency = 0
+					end
+					billboard.Enabled = true
+					click.MaxActivationDistance = 11
+				end
+			end)
+		end)
+		return model
+	end
+
+	----------------------------------------------------------------
+	-- Zombie kill drops (called from killZombie)
+	----------------------------------------------------------------
+	State.craftingOnZombieKilled = function(zombie, player, position)
+		if not player or not player.Parent or not position then
+			return
+		end
+		if zombie.isBoss then
+			State.addMaterial(player, "metal", 3, position + Vector3.new(-1.4, 0, 0))
+			State.addMaterial(player, "copper", 2, position)
+			State.addMaterial(player, "silver", 2, position + Vector3.new(1.4, 0, 0))
+			return
+		end
+		-- Regular / mutant kills: 15% chance of one material (mostly metal,
+		-- sometimes copper, rarely silver).
+		local roll = math.random()
+		if roll < 0.015 then
+			State.addMaterial(player, "silver", 1, position)
+		elseif roll < 0.06 then
+			State.addMaterial(player, "copper", 1, position)
+		elseif roll < 0.15 then
+			State.addMaterial(player, "metal", 1, position)
+		end
+	end
+
+	----------------------------------------------------------------
+	-- Roadkill (called from the vehicle heartbeat when a vehicle moved)
+	----------------------------------------------------------------
+	State.roadkillCheck = function(vehicle, driver)
+		if not driver or not driver.Parent or playerInLobby(driver) then
+			return
+		end
+		local speed = math.abs(vehicle.speed or 0)
+		if speed < CONFIG.roadkillMinSpeed then
+			return
+		end
+		local now = os.clock()
+		local yaw = vehicle.yaw
+		local fx, fz = math.cos(yaw), -math.sin(yaw)
+		local rx, rz = math.sin(yaw), math.cos(yaw)
+		local halfLen = (vehicle.frontHalf or 4.0) + 0.8
+		local halfWid = 3.0
+		local hitDamage = math.clamp(
+			speed * CONFIG.roadkillDamagePerSpeed,
+			CONFIG.roadkillMinDamage,
+			CONFIG.roadkillMaxDamage
+		)
+		for index = #State.zombies, 1, -1 do
+			local zombie = State.zombies[index]
+			if zombie and not zombie.dead and not zombie.crow and zombie.kind == "ambient"
+				and zombie.model and zombie.model.Parent then
+				local zpos = zombie.model:GetPivot().Position
+				if math.abs((zombie.floorY or 0) - vehicle.position.Y) < 2.5 then
+					local dx, dz = zpos.X - vehicle.position.X, zpos.Z - vehicle.position.Z
+					local along = dx * fx + dz * fz
+					local side = dx * rx + dz * rz
+					if math.abs(along) <= halfLen and math.abs(side) <= halfWid
+						and now - (zombie.lastRoadkillAt or -10) >= 0.55 then
+						zombie.lastRoadkillAt = now
+						local dmg = hitDamage
+						if zombie.isBoss then
+							dmg *= CONFIG.roadkillBossMul
+						else
+							zombie.stunUntil = math.max(zombie.stunUntil or 0, now + 0.5)
+						end
+						damageZombie(zombie, dmg, driver)
+						if zombie.dead then
+							State.roadkillCount[driver] = (State.roadkillCount[driver] or 0) + 1
+							if State.trackStat then
+								State.trackStat(driver, "roadkills", 1)
+							end
+							floatingText(Vector3.new(zpos.X, zpos.Y + 2.4, zpos.Z), "ROADKILL!", Color3.fromRGB(255, 196, 96))
+						end
+						if now - (vehicle.lastRoadkillSfxAt or -10) >= 0.45 then
+							vehicle.lastRoadkillSfxAt = now
+							SFX.slam(zpos.X, zpos.Y - 1.5, zpos.Z, 4)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	----------------------------------------------------------------
+	-- Overhead map data (built in BOOT after buildWorld)
+	----------------------------------------------------------------
+	State.buildMapData = function()
+		local data = {
+			minX = -240, maxX = 240, minZ = -330, maxZ = 342,
+			roads = {}, areas = {}, buildings = {}, labels = {},
+		}
+		-- Areas (drawn first, under roads and buildings).
+		for _, area in ipairs({
+			{ x = 0, z = -68, w = 130, d = 80, k = "fort" },
+			{ x = 0, z = 271, w = 480, d = 142, k = "forest" },
+			{ x = 0, z = 109, w = 480, d = 36, k = "park" },
+			{ x = -141, z = -46, w = 46, d = 32, k = "graveyard" },
+			{ x = -166, z = -213, w = 60, d = 42, k = "lake" },
+		}) do
+			table.insert(data.areas, area)
+		end
+		-- Roads: Main Street, Second Street, Fort Road, park paths, hospital walkway.
+		for _, road in ipairs({
+			{ x = 0, z = 40, w = 480, d = 16 },
+			{ x = 0, z = 140, w = 480, d = 16 },
+			{ x = 0, z = 77.5, w = 20, d = 225 },
+			{ x = -128, z = 109, w = 224, d = 8 },
+			{ x = 128, z = 109, w = 224, d = 8 },
+			{ x = 0, z = -167, w = 8, d = 122 },
+		}) do
+			table.insert(data.roads, road)
+		end
+		-- Special building kinds by rounded center (all other boxes are house / shop).
+		local specialKeys = {
+			["-90:7"] = "diner",
+			["170:-6"] = "gas",
+			["-202:1"] = "warehouse",
+			["46:4"] = "school",
+			["115:4"] = "police",
+		}
+		if State.hospitalCenter then
+			specialKeys[math.floor(State.hospitalCenter.X + 0.5) .. ":" .. math.floor(State.hospitalCenter.Z + 0.5)] = "hospital"
+		end
+		if State.crowFarm then
+			specialKeys[math.floor(State.crowFarm.X + 0.5) .. ":" .. math.floor(State.crowFarm.Z + 0.5)] = "farm"
+		end
+		if State.dogKennel then
+			specialKeys[math.floor(State.dogKennel.X + 0.5) .. ":" .. math.floor(State.dogKennel.Z + 0.5)] = "kennel"
+		end
+		for _, box in ipairs(State.buildings) do
+			local cx = (box.minX + box.maxX) * 0.5
+			local cz = (box.minZ + box.maxZ) * 0.5
+			local w = (box.maxX - box.minX) - 2
+			local d = (box.maxZ - box.minZ) - 2
+			local key = math.floor(cx + 0.5) .. ":" .. math.floor(cz + 0.5)
+			local kind = specialKeys[key] or (box.mutant and "hospital") or (box.house and "house") or "shop"
+			table.insert(data.buildings, {
+				x = math.floor(cx * 10 + 0.5) / 10,
+				z = math.floor(cz * 10 + 0.5) / 10,
+				w = w, d = d, k = kind,
+			})
+		end
+		-- Labels use a palette key c and a size class s.
+		for _, label in ipairs({
+			{ x = 0, z = -68, t = "FORT", c = "gold", s = "big" },
+			{ x = 0, z = -260, t = "HOSPITAL", c = "red", s = "big" },
+			{ x = 46, z = 4, t = "SCHOOL", c = "gold", s = "mid" },
+			{ x = 115, z = 4, t = "POLICE", c = "blue", s = "mid" },
+			{ x = 150, z = -176, t = "FARM", c = "orange", s = "mid" },
+			{ x = -158, z = -142, t = "KENNEL", c = "green", s = "mid" },
+			{ x = -90, z = 7, t = "DINER", c = "white", s = "small" },
+			{ x = 170, z = -6, t = "GAS", c = "white", s = "small" },
+			{ x = -202, z = 1, t = "WAREHOUSE", c = "white", s = "small" },
+			{ x = -141, z = -46, t = "GRAVEYARD", c = "gray", s = "small" },
+			{ x = -166, z = -213, t = "LAKE", c = "blue", s = "small" },
+			{ x = -150, z = 100, t = "CHECKPOINT", c = "red", s = "small" },
+			{ x = 150, z = 97, t = "PARK", c = "green", s = "small" },
+			{ x = 0, z = 40, t = "MAIN STREET", c = "road", s = "road" },
+			{ x = 0, z = 140, t = "SECOND STREET", c = "road", s = "road" },
+			{ x = 0, z = 84, t = "FORT RD", c = "road", s = "road" },
+			{ x = 0, z = 264, t = "NORTH FOREST", c = "forest", s = "big" },
+			{ x = 0, z = -305, t = "B7 BUNKER: ELEVATOR INSIDE HOSPITAL", c = "gray", s = "tiny" },
+		}) do
+			table.insert(data.labels, label)
+		end
+		State.mapData = data
+		return data
+	end
+end)
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -21340,6 +22814,11 @@ buildLobby()
 buildBunker()
 if State.finaleBuildWorld then
 	State.finaleBuildWorld()
+end
+-- Overhead map layout for clients (v56): buildings registered by buildWorld,
+-- plus the fixed roads, areas and landmark labels.
+if State.buildMapData then
+	State.buildMapData()
 end
 startDayNight()
 startTeamMessaging()
@@ -21455,6 +22934,31 @@ teamEvent.OnServerEvent:Connect(function(player, action, data)
 	end
 end)
 
+-- Crafting + overhead map remotes (v56). CraftAction handles craft / place /
+-- open / close; MapAction answers "request" with the town layout table.
+task.spawn(function(craftEvent, mapEvent)
+	craftEvent.Name = "CraftAction"
+	craftEvent.Parent = ReplicatedStorage
+	craftEvent.OnServerEvent:Connect(function(player, action, arg, extra)
+		if State.craftHandleAction then
+			State.craftHandleAction(player, action, arg, extra)
+		end
+	end)
+	mapEvent.Name = "MapAction"
+	mapEvent.Parent = ReplicatedStorage
+	mapEvent.OnServerEvent:Connect(function(player, action)
+		if action ~= "request" then
+			return
+		end
+		if not State.mapData and State.buildMapData then
+			State.buildMapData()
+		end
+		if State.mapData then
+			mapEvent:FireClient(player, "data", State.mapData)
+		end
+	end)
+end, Instance.new("RemoteEvent"), Instance.new("RemoteEvent"))
+
 Players.PlayerAdded:Connect(setupPlayer)
 for _, player in ipairs(Players:GetPlayers()) do
 	setupPlayer(player)
@@ -21473,6 +22977,17 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	savePlayer(player)
+	-- Live traps owned by a leaving player are packed up (v56).
+	for index = #State.activeTraps, 1, -1 do
+		local trap = State.activeTraps[index]
+		if trap.owner == player then
+			trap.dead = true
+			if trap.model then
+				trap.model:Destroy()
+			end
+			table.remove(State.activeTraps, index)
+		end
+	end
 	if State.finaleOnPlayerLeft then
 		State.finaleOnPlayerLeft(player)
 	end
@@ -21569,6 +23084,13 @@ Players.PlayerRemoving:Connect(function(player)
 	State.ammoGranted[player] = nil
 	State.outOfAmmoAt[player] = nil
 	State.scavengeAt[player] = nil
+	State.materials[player] = nil
+	State.trapKit[player] = nil
+	State.craftCooldown[player] = nil
+	State.placeCooldown[player] = nil
+	State.craftOpen[player] = nil
+	State.craftCount[player] = nil
+	State.roadkillCount[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)
@@ -21795,6 +23317,11 @@ RunService.Heartbeat:Connect(function(delta)
 					* vehicle.localBody
 			)
 		end
+		-- Roadkill (v56): a moving vehicle with a driver bowls over ground
+		-- zombies it touches. Defined in the CRAFTING + TRAPS block before BOOT.
+		if moved and State.roadkillCheck then
+			State.roadkillCheck(vehicle, driver)
+		end
 	end
 
 	updateBunkerEncounter(now)
@@ -21930,6 +23457,13 @@ RunService.Heartbeat:Connect(function(delta)
 			if State.updateCrow then
 				State.updateCrow(zombie, now, delta)
 			end
+			continue
+		end
+
+		-- Stunned by a bear trap or clipped by a vehicle (v56): stand still and
+		-- recover instead of chasing, attacking or triggering specials.
+		if zombie.stunUntil and now < zombie.stunUntil then
+			animateZombie(zombie, now, delta, false)
 			continue
 		end
 
