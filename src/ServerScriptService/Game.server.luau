@@ -196,6 +196,7 @@ local CONFIG = {
 	rocketDamage = 170,
 
 	foodRespawn = 45,
+	ammoRespawn = 55,
 
 	-- Survival: hunger + thirst slowly drain while alive in town.
 	hungerDrainSeconds = 8,
@@ -1327,6 +1328,11 @@ local State = {
 	modCooldown = {},
 	throwAmmo = {},
 	molotovFires = {},
+	-- Ammo system (see the "AMMO SYSTEM" block before BOOT).
+	ammo = {},
+	ammoGranted = {},
+	outOfAmmoAt = {},
+	scavengeAt = {},
 
 	-- UNKNOWN mystery system (see the block just before BOOT).
 	treeSpots = {},
@@ -2877,8 +2883,25 @@ local function updateHUD()
 			if weapon.kind == "throw" then
 				local ammo = (State.getThrowAmmo and State.getThrowAmmo(player, weapon.id)) or 0
 				hud.weapon.Text = string.format("[%d] %s  x%d", activeSlot, weapon.name, ammo)
+				hud.weapon.TextColor3 = Color3.fromRGB(214, 220, 230)
+			elseif State.AMMO_BY_WEAPON and State.AMMO_BY_WEAPON[weapon.id] and State.AMMO_TYPES then
+				local ammoType = State.AMMO_BY_WEAPON[weapon.id]
+				local ammoDef = State.AMMO_TYPES[ammoType]
+				local count = (State.ammoForWeapon and State.ammoForWeapon(player, weapon.id)) or 0
+				if count <= 0 then
+					hud.weapon.Text = string.format("[%d] %s  NO %s AMMO", activeSlot, weapon.name, ammoDef.short)
+					hud.weapon.TextColor3 = RED
+				else
+					hud.weapon.Text = string.format("[%d] %s  %d %s", activeSlot, weapon.name, count, ammoDef.short)
+					if count <= ammoDef.pickup then
+						hud.weapon.TextColor3 = YELLOW
+					else
+						hud.weapon.TextColor3 = Color3.fromRGB(214, 220, 230)
+					end
+				end
 			else
 				hud.weapon.Text = string.format("[%d] %s", activeSlot, weapon.name)
+				hud.weapon.TextColor3 = Color3.fromRGB(214, 220, 230)
 			end
 
 			local skin = SKIN_BY_ID[State.skin[player]]
@@ -2886,14 +2909,26 @@ local function updateHUD()
 			hud.skin.TextColor3 = skin and (skin.labelColor or skin.color) or Color3.fromRGB(170, 176, 190)
 
 			-- Numbered loadout strip; the weapon in your hands is in brackets.
+			-- Guns show how many rounds of their ammo type you have left,
+			-- throwables show their bundle count, melee weapons show nothing extra.
 			local slotParts = {}
 			for index, carriedId in ipairs(loadout) do
 				local def = WEAPON_BY_ID[carriedId]
 				if def then
-					if carriedId == weapon.id then
-						table.insert(slotParts, string.format("[%d %s]", index, def.name))
+					local label
+					if def.kind == "throw" then
+						local count = (State.getThrowAmmo and State.getThrowAmmo(player, carriedId)) or 0
+						label = string.format("%d %s x%d", index, def.name, count)
+					elseif State.AMMO_BY_WEAPON and State.AMMO_BY_WEAPON[carriedId] then
+						local count = (State.ammoForWeapon and State.ammoForWeapon(player, carriedId)) or 0
+						label = string.format("%d %s %d", index, def.name, count)
 					else
-						table.insert(slotParts, string.format("%d %s", index, def.name))
+						label = string.format("%d %s", index, def.name)
+					end
+					if carriedId == weapon.id then
+						table.insert(slotParts, "[" .. label .. "]")
+					else
+						table.insert(slotParts, label)
 					end
 				end
 			end
@@ -7292,6 +7327,13 @@ acquireWeapon = function(player, weaponId)
 			State.throwAmmo[player] = State.throwAmmo[player] or {}
 			State.throwAmmo[player][weaponId] = weapon.ammo or 1
 		end
+		local ammoNote = ""
+		if State.grantStarterAmmo then
+			local addedAmmo, ammoDef = State.grantStarterAmmo(player, weaponId)
+			if addedAmmo and addedAmmo > 0 and ammoDef then
+				ammoNote = "  +" .. addedAmmo .. " " .. ammoDef.short .. " AMMO"
+			end
+		end
 		local newSlot = #loadout
 		if not loadoutHas(loadout, held) then
 			-- Your held weapon was the one that got replaced: take whatever
@@ -7300,7 +7342,7 @@ acquireWeapon = function(player, weaponId)
 		end
 		State.weapon[player] = held
 		equipWeapon(player, held)
-		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name .. " - ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. " (Q OR " .. newSlot .. " TO SWITCH)")
+		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name .. " - ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. ammoNote .. " (Q OR " .. newSlot .. " TO SWITCH)")
 		SFX.atPlayer(player, "coin", 0.55)
 		return
 	end
@@ -7310,13 +7352,20 @@ acquireWeapon = function(player, weaponId)
 		State.throwAmmo[player] = State.throwAmmo[player] or {}
 		State.throwAmmo[player][weaponId] = weapon.ammo or 1
 	end
+	local ammoNote = ""
+	if State.grantStarterAmmo then
+		local addedAmmo, ammoDef = State.grantStarterAmmo(player, weaponId)
+		if addedAmmo and addedAmmo > 0 and ammoDef then
+			ammoNote = "  +" .. addedAmmo .. " " .. ammoDef.short .. " AMMO"
+		end
+	end
 	local newSlot = #loadout
 	local held = State.weapon[player]
 	if not (held and loadoutHas(loadout, held)) then
 		State.weapon[player] = loadout[1]
 		equipWeapon(player, State.weapon[player])
 	end
-	notify(player, "ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. " (Q OR " .. newSlot .. " TO SWITCH)")
+	notify(player, "ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. ammoNote .. " (Q OR " .. newSlot .. " TO SWITCH)")
 	SFX.atPlayer(player, "coin", 0.55)
 end
 
@@ -7709,6 +7758,19 @@ local function shoot(player, aimPoint)
 	local offset = aimPoint - head.Position
 	if offset.Magnitude < 0.1 or offset.Magnitude > 600 then
 		return
+	end
+
+	-- Ammo: every gun shot spends one round from its shared ammo pool
+	-- (melee swings and throwables skip this and use their own rules below).
+	local isGun = weapon.kind ~= "melee" and weapon.kind ~= "throw"
+	if isGun and State.trySpendAmmo then
+		local spent, ammoType = State.trySpendAmmo(player, baseWeapon.id)
+		if not spent then
+			if State.notifyOutOfAmmo then
+				State.notifyOutOfAmmo(player, ammoType)
+			end
+			return
+		end
 	end
 
 	State.shotCooldown[player] = now
@@ -11521,6 +11583,67 @@ local function buildWorld()
 	State.addModPickup("compensator", -121, 80, 0.3)  -- house C
 	State.addModPickup("holo", 180.5, 1.5, 0.3)       -- gas station
 
+	-- Ammo boxes: six shared pools (light / rifle / shell / heavy / energy /
+	-- explosive). topY is the floor height: 0.08 fort base, 0.3 building
+	-- floors, ~0.03 outdoors. Each respawns after CONFIG.ammoRespawn seconds.
+	-- Fort yard (free starter supplies)
+	State.addAmmoBox("light", 10, -50, 0.08)
+	State.addAmmoBox("light", -10, -52, 0.08)
+	State.addAmmoBox("shell", 17, -66, 0.08)
+	State.addAmmoBox("rifle", -17, -66, 0.08)
+	State.addAmmoBox("heavy", -14, -68, 0.08)
+	-- Gun Shop (96, 73)
+	State.addAmmoBox("light", 86, 68, 0.3)
+	State.addAmmoBox("light", 106, 68, 0.3)
+	State.addAmmoBox("rifle", 84, 80, 0.3)
+	State.addAmmoBox("shell", 108, 80, 0.3)
+	State.addAmmoBox("shell", 96, 63, 0.3)
+	State.addAmmoBox("heavy", 90, 74, 0.3)
+	-- Police HQ (115, 4)
+	State.addAmmoBox("rifle", 92, 16, 0.3)
+	State.addAmmoBox("rifle", 138, 16, 0.3)
+	State.addAmmoBox("light", 104, 16, 0.3)
+	State.addAmmoBox("shell", 126, 16, 0.3)
+	State.addAmmoBox("explosive", 116, 16, 0.3)
+	-- Infected High School (46, 4)
+	State.addAmmoBox("light", 34, 13, 0.3)
+	State.addAmmoBox("light", 58, 13, 0.3)
+	State.addAmmoBox("energy", 64, 13, 0.3)
+	-- Mercy Hospital (0, -260)
+	State.addAmmoBox("light", -24, -240, 0.3)
+	State.addAmmoBox("energy", 30, -241, 0.3)
+	State.addAmmoBox("shell", -34, -240, 0.3)
+	-- Warehouse (-202, 1)
+	State.addAmmoBox("heavy", -208, 13, 0.3)
+	State.addAmmoBox("heavy", -215, 13, 0.3)
+	State.addAmmoBox("rifle", -196, 14, 0.3)
+	-- Military Checkpoint (park, west) - just in front of the weapon racks
+	State.addAmmoBox("explosive", -150, 103.8, 0.03)
+	State.addAmmoBox("energy", -162, 97.6, 0.03)
+	State.addAmmoBox("explosive", -138, 97.6, 0.03)
+	State.addAmmoBox("rifle", -144, 109.5, 0.1)
+	-- Gas Station (170, -6)
+	State.addAmmoBox("light", 160, 1, 0.3)
+	State.addAmmoBox("shell", 180, 1, 0.3)
+	State.addAmmoBox("energy", 174, 2, 0.3)
+	-- Church (-142, -4)
+	State.addAmmoBox("light", -142, 16, 0.3)
+	State.addAmmoBox("shell", -142, -18, 0.3)
+	-- Diner (-90, 7)
+	State.addAmmoBox("light", -84, 17.5, 0.3)
+	State.addAmmoBox("light", -96, 17.5, 0.3)
+	-- Rotten Roost Farm (150, -176)
+	State.addAmmoBox("shell", 158, -164, 0.3)
+	State.addAmmoBox("shell", 163, -164, 0.3)
+	State.addAmmoBox("light", 136, -164, 0.3)
+	State.addAmmoBox("rifle", 170, -180, 0.3)
+	-- K9 Kennel (-158, -142)
+	State.addAmmoBox("light", -164, -141, 0.3)
+	State.addAmmoBox("rifle", -151, -141, 0.3)
+	State.addAmmoBox("shell", -158, -132, 0.3)
+	-- Outdoors: the mouth of the North Forest trail and the graveyard lane
+	State.addAmmoBox("rifle", 14, 194, 0.03)
+	State.addAmmoBox("light", -170, -48, 0.03)
 
 	----------------------------------------------------------------
 	-- NEIGHBOURHOOD LANDMARKS (bigger, cleaner buildings)
@@ -12468,6 +12591,11 @@ local function onCharacterAdded(player, character)
 			State.loadout[player] = { "pistol" }
 			State.weapon[player] = "pistol"
 			State.throwAmmo[player] = {}
+			-- Dying also resets ammo: a fresh run starts with only the starter
+			-- pistol rounds (and the starter-ammo grant for the new life).
+			if State.resetAmmoForNewLife then
+				State.resetAmmoForNewLife(player)
+			end
 			State.sprinting[player] = nil
 			State.aiming[player] = nil
 			State.lifeKills[player] = nil
@@ -12501,6 +12629,18 @@ local function onCharacterAdded(player, character)
 		State.weapon[player] = bestCarried(State.loadout[player])
 	end
 	equipWeapon(player, State.weapon[player])
+	-- Ammo defaults (the save restore in loadPlayer overwrites these if it
+	-- arrives later; dying resets them through State.resetAmmoForNewLife).
+	if State.startingAmmo and not State.ammo[player] then
+		State.ammo[player] = State.startingAmmo()
+	end
+	if not State.ammoGranted[player] then
+		local granted = { pistol = true }
+		for _, carriedId in ipairs(State.loadout[player] or {}) do
+			granted[carriedId] = true
+		end
+		State.ammoGranted[player] = granted
+	end
 
 	if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
 		State.survivalStart[player] = nil
@@ -13160,6 +13300,14 @@ savePlayer = function(player)
 		end
 	end
 
+	local ammo = {}
+	for ammoType, count in pairs(State.ammo[player] or {}) do
+		local def = State.AMMO_TYPES and State.AMMO_TYPES[ammoType]
+		if def and type(count) == "number" and count > 0 then
+			ammo[ammoType] = math.clamp(math.floor(count), 0, def.cap)
+		end
+	end
+
 	-- Save the live run only while the player is alive in town/bunker (not
 	-- in the lobby): position, HP and how long the streak has lasted.
 	local resume = nil
@@ -13202,6 +13350,7 @@ savePlayer = function(player)
 		weaponMods = weaponMods,
 		notesFound = notesFound,
 		throwAmmo = throwAmmo,
+		ammo = ammo,
 		bountyDay = State.bountyDay[player] or 0,
 		bountyKills = State.bountyKillCount[player] or 0,
 		bountySpecials = State.bountySpecialCount[player] or 0,
@@ -13429,6 +13578,28 @@ local function loadPlayer(player)
 			else
 				State.weapon[player] = bestCarried(restored)
 			end
+		end
+
+		if State.AMMO_TYPES then
+			local restoredPool = {}
+			if type(data.ammo) == "table" then
+				for ammoType, count in pairs(data.ammo) do
+					local def = type(ammoType) == "string" and State.AMMO_TYPES[ammoType] or nil
+					if def and type(count) == "number" then
+						restoredPool[ammoType] = math.clamp(math.floor(count), 0, def.cap)
+					end
+				end
+			else
+				restoredPool = State.startingAmmo()
+			end
+			State.ammo[player] = restoredPool
+			-- Carried guns count as already granted, so rejoining never re-grants
+			-- starter ammo for weapons you already own.
+			local granted = { pistol = true }
+			for _, carriedId in ipairs(State.loadout[player] or {}) do
+				granted[carriedId] = true
+			end
+			State.ammoGranted[player] = granted
 		end
 
 		if type(data.resume) == "table" then
@@ -18180,6 +18351,358 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- AMMO SYSTEM: guns use ammo; find ammo boxes around the map
+----------------------------------------------------------------
+-- Every gun fires rounds from one of six shared ammo pools (light, rifle,
+-- shell, heavy, energy, explosive). Each shot spends one round (a shotgun
+-- blast is one shell, a rocket launcher shot is one rocket). Pools are capped
+-- and ammo boxes are placed around the fort, shops, landmarks and a couple of
+-- outdoor spots; each box refills its ammo type when clicked and respawns
+-- after CONFIG.ammoRespawn seconds. Taking a gun for the first time in a life
+-- also grants one box worth of its ammo. If every carried gun is completely
+-- dry, loose rounds for the held gun trickle in (2 every 3s) so nobody can
+-- ever be soft-locked. HUD: the weapon line shows "[slot] NAME  count TYPE"
+-- (red NO AMMO at zero) and the loadout strip lists each carried gun's ammo.
+task.spawn(function()
+	local TYPES = {
+		light = {
+			name = "LIGHT AMMO", short = "LIGHT",
+			color = Color3.fromRGB(236, 206, 112), start = 60, cap = 300, pickup = 30,
+		},
+		rifle = {
+			name = "RIFLE AMMO", short = "RIFLE",
+			color = Color3.fromRGB(238, 150, 84), cap = 180, pickup = 24,
+		},
+		shell = {
+			name = "SHOTGUN SHELLS", short = "SHELL",
+			color = Color3.fromRGB(238, 104, 90), cap = 80, pickup = 10,
+		},
+		heavy = {
+			name = "HEAVY AMMO", short = "HEAVY",
+			color = Color3.fromRGB(168, 186, 214), cap = 300, pickup = 50,
+		},
+		energy = {
+			name = "ENERGY CELLS", short = "ENERGY",
+			color = Color3.fromRGB(112, 228, 238), cap = 150, pickup = 18,
+		},
+		explosive = {
+			name = "ROCKETS + GRENADES", short = "EXPLOSIVE",
+			color = Color3.fromRGB(196, 132, 242), cap = 20, pickup = 3,
+		},
+	}
+	local ORDER = { "light", "rifle", "shell", "heavy", "energy", "explosive" }
+	local BY_WEAPON = {
+		pistol = "light", smg = "light", magnum = "light", viper = "light",
+		rifle = "rifle", carbine = "rifle", lmg = "rifle", sniper = "rifle", crossbow = "rifle",
+		shotgun = "shell", autoshotgun = "shell",
+		minigun = "heavy", flamethrower = "heavy",
+		railgun = "energy", tesla = "energy", plasma = "energy", frostcannon = "energy",
+		grenadelauncher = "explosive", rpg = "explosive", rocketpod = "explosive", doomsday = "explosive",
+	}
+	State.AMMO_TYPES = TYPES
+	State.AMMO_ORDER = ORDER
+	State.AMMO_BY_WEAPON = BY_WEAPON
+
+	local function ammoTable(player, create)
+		local pool = State.ammo[player]
+		if not pool and create then
+			pool = {}
+			State.ammo[player] = pool
+		end
+		return pool
+	end
+
+	State.startingAmmo = function()
+		local pool = {}
+		for _, ammoType in ipairs(ORDER) do
+			pool[ammoType] = TYPES[ammoType].start or 0
+		end
+		return pool
+	end
+
+	State.getAmmo = function(player, ammoType)
+		local pool = ammoTable(player, false)
+		return (pool and pool[ammoType]) or 0
+	end
+
+	-- Returns count, ammoType (both nil for melee / throwables).
+	State.ammoForWeapon = function(player, weaponId)
+		local ammoType = BY_WEAPON[weaponId]
+		if not ammoType then
+			return nil, nil
+		end
+		local pool = ammoTable(player, false)
+		return (pool and pool[ammoType]) or 0, ammoType
+	end
+
+	-- Sum of the pools for the guns this player is actually carrying (used by
+	-- the emergency scavenger so leftover rockets without a launcher don't
+	-- count as "having ammo").
+	State.usableAmmo = function(player)
+		local pool = ammoTable(player, false)
+		if not pool then
+			return 0
+		end
+		local total = 0
+		local seen = {}
+		for _, carriedId in ipairs(State.loadout[player] or {}) do
+			local ammoType = BY_WEAPON[carriedId]
+			if ammoType and not seen[ammoType] then
+				seen[ammoType] = true
+				total += pool[ammoType] or 0
+			end
+		end
+		return total
+	end
+
+	-- Adds up to `amount`, clamped to the pool cap. Returns added, newTotal.
+	State.giveAmmo = function(player, ammoType, amount)
+		local def = TYPES[ammoType]
+		if not def or type(amount) ~= "number" then
+			return 0, 0
+		end
+		local pool = ammoTable(player, true)
+		local current = pool[ammoType] or 0
+		local added = math.min(math.floor(amount), def.cap - current)
+		if added <= 0 then
+			return 0, current
+		end
+		pool[ammoType] = current + added
+		return added, current + added
+	end
+
+	-- Spends one round for a gun shot. Returns ok, ammoType.
+	State.trySpendAmmo = function(player, weaponId)
+		local ammoType = BY_WEAPON[weaponId]
+		if not ammoType then
+			return true, nil
+		end
+		local pool = ammoTable(player, true)
+		local current = pool[ammoType] or 0
+		if current <= 0 then
+			pool[ammoType] = 0
+			return false, ammoType
+		end
+		pool[ammoType] = current - 1
+		return true, ammoType
+	end
+
+	-- One box worth of a gun's ammo the first time you take that gun in a
+	-- life. Returns added, ammoDef.
+	State.grantStarterAmmo = function(player, weaponId)
+		local ammoType = BY_WEAPON[weaponId]
+		if not ammoType then
+			return 0, nil
+		end
+		local def = TYPES[ammoType]
+		local granted = State.ammoGranted[player]
+		if not granted then
+			granted = {}
+			State.ammoGranted[player] = granted
+		end
+		if granted[weaponId] then
+			return 0, def
+		end
+		granted[weaponId] = true
+		local added = State.giveAmmo(player, ammoType, def.pickup)
+		return added, def
+	end
+
+	State.resetAmmoForNewLife = function(player)
+		State.ammo[player] = State.startingAmmo()
+		State.ammoGranted[player] = { pistol = true }
+		State.outOfAmmoAt[player] = nil
+		State.scavengeAt[player] = nil
+	end
+
+	State.notifyOutOfAmmo = function(player, ammoType)
+		local now = os.clock()
+		if now - (State.outOfAmmoAt[player] or -10) < 2.5 then
+			return
+		end
+		State.outOfAmmoAt[player] = now
+		local def = TYPES[ammoType]
+		local pool = ammoTable(player, false) or {}
+		local fallback = nil
+		for _, carriedId in ipairs(State.loadout[player] or {}) do
+			if carriedId ~= State.weapon[player] then
+				local otherType = BY_WEAPON[carriedId]
+				local otherDef = WEAPON_BY_ID[carriedId]
+				if otherDef then
+					if otherType == nil and otherDef.kind ~= "throw" then
+						fallback = otherDef.name
+						break
+					elseif otherType and (pool[otherType] or 0) > 0 then
+						fallback = otherDef.name
+						break
+					end
+				end
+			end
+		end
+		local msg = "OUT OF " .. (def and def.short or "GUN") .. " AMMO - FIND "
+			.. (def and def.name or "AMMO") .. " BOXES"
+		if fallback then
+			msg ..= " OR SWITCH TO " .. fallback
+		end
+		notify(player, msg)
+	end
+
+	-- World ammo box: small military crate with a coloured band, floating
+	-- label and ClickDetector. Click to take def.pickup rounds (at cap the box
+	-- stays put); respawns after CONFIG.ammoRespawn seconds.
+	State.addAmmoBox = function(ammoType, x, z, topY)
+		local def = TYPES[ammoType]
+		if not def then
+			return
+		end
+		local base = topY or 0.03
+		local model = Instance.new("Model")
+		model.Name = "AmmoBox_" .. ammoType
+		local parts = {}
+		local function bp(name, size, cframe, color, material, shape)
+			local part = newPart({
+				Name = name,
+				Size = size,
+				CFrame = cframe,
+				Color = color,
+				Material = material or Enum.Material.SmoothPlastic,
+				Shape = shape or Enum.PartType.Block,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, model)
+			table.insert(parts, part)
+			return part
+		end
+		local body = bp("AmmoBoxBody", Vector3.new(1.5, 0.78, 1.02), CFrame.new(x, base + 0.39, z),
+			Color3.fromRGB(52, 64, 54), Enum.Material.Metal)
+		-- Only the body is mouse-targetable so the ClickDetector fires.
+		body.CanQuery = true
+		bp("AmmoBoxLid", Vector3.new(1.58, 0.14, 1.1), CFrame.new(x, base + 0.82, z),
+			Color3.fromRGB(70, 84, 70), Enum.Material.Metal)
+		bp("AmmoBoxBand", Vector3.new(1.54, 0.16, 1.06), CFrame.new(x, base + 0.45, z),
+			def.color, Enum.Material.Neon)
+		bp("AmmoBoxHandle", Vector3.new(0.72, 0.1, 0.16), CFrame.new(x, base + 0.93, z),
+			Color3.fromRGB(36, 42, 38), Enum.Material.SmoothPlastic)
+		for _, dx in ipairs({ -0.28, 0.28 }) do
+			bp("AmmoRound", Vector3.new(0.14, 0.34, 0.14), CFrame.new(x + dx, base + 1.08, z),
+				def.color, Enum.Material.Neon, Enum.PartType.Cylinder)
+		end
+		model.PrimaryPart = body
+		model.Parent = workspace
+
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "AmmoSign"
+		billboard.Size = UDim2.fromOffset(196, 52)
+		billboard.StudsOffset = Vector3.new(0, 2.2, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 38
+		billboard.Parent = body
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, 0, 0.56, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = def.color
+		title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		title.TextStrokeTransparency = 0.25
+		title.Text = def.name
+		title.Parent = billboard
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 15
+		titleLimit.Parent = title
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.new(1, 0, 0.4, 0)
+		sub.Position = UDim2.fromScale(0, 0.58)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.GothamBold
+		sub.TextScaled = true
+		sub.TextColor3 = Color3.fromRGB(232, 238, 244)
+		sub.Text = "+" .. def.pickup .. " - CLICK TO TAKE"
+		sub.Parent = billboard
+		local subLimit = Instance.new("UITextSizeConstraint")
+		subLimit.MaxTextSize = 11
+		subLimit.Parent = sub
+
+		local click = Instance.new("ClickDetector")
+		click.MaxActivationDistance = 14
+		click.Parent = body
+		local item = { ready = true }
+		click.MouseClick:Connect(function(player)
+			if not item.ready then
+				return
+			end
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not humanoid or humanoid.Health <= 0 or playerInLobby(player) then
+				return
+			end
+			local added, total = State.giveAmmo(player, ammoType, def.pickup)
+			if added <= 0 then
+				notify(player, def.short .. " AMMO IS FULL (" .. def.cap .. "/" .. def.cap .. ")")
+				return
+			end
+			notify(player, "+" .. added .. " " .. def.short .. " AMMO  (" .. total .. "/" .. def.cap .. ")")
+			SFX.atPlayer(player, "coin", 0.5)
+			item.ready = false
+			for _, part in ipairs(parts) do
+				part.Transparency = 1
+			end
+			billboard.Enabled = false
+			click.MaxActivationDistance = 0
+			task.delay(CONFIG.ammoRespawn, function()
+				if not item.ready then
+					item.ready = true
+					for _, part in ipairs(parts) do
+						part.Transparency = 0
+					end
+					billboard.Enabled = true
+					click.MaxActivationDistance = 14
+				end
+			end)
+		end)
+	end
+
+	-- Emergency scavenging: when none of your carried guns has any ammo left,
+	-- loose rounds for the gun in your hand (or the first carried gun, else
+	-- light ammo) trickle in - 2 every 3s (1 for rockets/grenades). Nobody can
+	-- ever be completely stuck without a way to fight.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local now = os.clock()
+			for _, player in ipairs(Players:GetPlayers()) do
+				if State.usableAmmo(player) <= 0 then
+					local character = player.Character
+					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+					if humanoid and humanoid.Health > 0 and not playerInLobby(player)
+						and not (State.downed and State.downed[player]) then
+						if now >= (State.scavengeAt[player] or 0) then
+							State.scavengeAt[player] = now + 3
+							local targetType = BY_WEAPON[State.weapon[player] or "pistol"]
+							if not targetType then
+								for _, carriedId in ipairs(State.loadout[player] or {}) do
+									if BY_WEAPON[carriedId] then
+										targetType = BY_WEAPON[carriedId]
+										break
+									end
+								end
+							end
+							targetType = targetType or "light"
+							local amount = targetType == "explosive" and 1 or 2
+							local added = State.giveAmmo(player, targetType, amount)
+							if added > 0 then
+								notify(player, "OUT OF ALL AMMO - SCAVENGED " .. added .. " LOOSE " .. TYPES[targetType].short .. " ROUNDS")
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+end)
+
+----------------------------------------------------------------
 -- END THE INFECTION: the finale
 ----------------------------------------------------------------
 -- After the Zombie Mech (1,000 kills) falls, its wreck holds a CURE CORE.
@@ -19694,6 +20217,10 @@ Players.PlayerRemoving:Connect(function(player)
 	State.unknownActionAt[player] = nil
 	State.throwAmmo[player] = nil
 	State.cures[player] = nil
+	State.ammo[player] = nil
+	State.ammoGranted[player] = nil
+	State.outOfAmmoAt[player] = nil
+	State.scavengeAt[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)

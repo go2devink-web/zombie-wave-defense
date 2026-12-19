@@ -2953,3 +2953,91 @@ and swoop down, infected dogs that sprint and bite) and more landmarks.
 - Playtest v51 in Studio: get downed solo (6s second wind) and with a
   teammate (stand within 9 studs), fight crows at Rotten Roost Farm and dogs
   at K9 Kennel, check the new buildings for blocked doors or floating loot.
+
+### 2026-12-19 - v52: ammo system (six shared pools + 45 ammo crates)
+
+Requested: an ammo system where you find ammo for different weapons around
+the map.
+
+- **Six shared ammo pools** (new "AMMO SYSTEM" block before BOOT, wrapped in
+  `task.spawn` so its locals stay off the main chunk):
+  - `light` LIGHT AMMO (yellow): pistol, smg, magnum, viper - start **60**,
+    cap 300, crate +30
+  - `rifle` RIFLE AMMO (orange): rifle, carbine, lmg, sniper, crossbow - start
+    0, cap 180, crate +24
+  - `shell` SHOTGUN SHELLS (red): shotgun, autoshotgun - start 0, cap 80,
+    crate +10
+  - `heavy` HEAVY AMMO (steel blue): minigun, flamethrower - start 0, cap
+    300, crate +50
+  - `energy` ENERGY CELLS (cyan): railgun, tesla, plasma, frostcannon - start
+    0, cap 150, crate +18
+  - `explosive` ROCKETS + GRENADES (purple): grenadelauncher, rpg, rocketpod,
+    doomsday - start 0, cap 20, crate +3
+  - `State.AMMO_TYPES`, `State.AMMO_ORDER`, `State.AMMO_BY_WEAPON` (all 21
+    guns mapped; melee + throwables use no gun ammo).
+- **Firing:** `shoot()` now calls `State.trySpendAmmo(player, baseWeapon.id)`
+  right before `State.shotCooldown[player] = now` for guns only (one round per
+  trigger pull; shotguns spend one shell per blast, rocket launchers one
+  rocket). A dry gun returns false, does not start the cooldown and calls
+  `State.notifyOutOfAmmo` (throttled to once per 2.5s): "OUT OF LIGHT AMMO -
+  FIND LIGHT AMMO BOXES OR SWITCH TO <weapon>".
+- **Ammo crates (`State.addAmmoBox(ammoType, x, z, topY)`, 45 placed in
+  `buildWorld()` right after the mod pickups):** small military crate model
+  (dark-metal body, lid, handle, coloured neon band, two glowing rounds on
+  top) + BillboardGui (`LIGHT AMMO  +30 - CLICK TO TAKE`) + ClickDetector.
+  Click adds up to `def.pickup` clamped at the cap (full pools leave the crate
+  on the floor), hides the parts and respawns after `CONFIG.ammoRespawn` 55s.
+  - Fort yard 5 (light x2, shell, rifle, heavy); Gun Shop 6 (light x2, rifle,
+    shell x2, heavy); Police HQ 5 (rifle x2, light, shell, explosive); High
+    School 3 (light x2, energy); Hospital 3 (light, shell, energy); Warehouse
+    3 (heavy x2, rifle); Military Checkpoint 4 (explosive x2, energy, rifle);
+    Gas Station 3 (light, shell, energy); Church 2 (light, shell); Diner 2
+    (light x2); Rotten Roost Farm 4 (shell x2, light, rifle); K9 Kennel 3
+    (light, rifle, shell); outdoors: North Forest trail mouth (rifle) and
+    graveyard lane (light).
+- **Starter ammo:** first time a gun is picked up in a life
+  (`State.grantStarterAmmo` from `acquireWeapon`, tracked per player per weapon
+  in `State.ammoGranted`) grants one crate's worth of its ammo and folds
+  " +N TYPE AMMO" into the ADDED / DROPPED notice. Re-taking or dropping and
+  re-taking the same gun gives nothing extra. On load, carried guns are marked
+  granted so rejoining never re-grants.
+- **New life / death:** `State.resetAmmoForNewLife` (Died handler) resets the
+  pools to starting (60 LIGHT) and `ammoGranted` to `{ pistol = true }`.
+  `onCharacterAdded` fills defaults if nothing is loaded yet.
+- **Scavenging fallback:** a 0.5s loop checks `State.usableAmmo(player)` (only
+  ammo types of guns currently carried). If it is 0, every 3s (`State.scavengeAt`)
+  the player gets 2 loose rounds for the held gun's type (1 for explosive), or
+  the first carried gun if holding melee/throwables, else light - with a
+  `SCAVENGED ...` notice. Nobody can be soft-locked.
+- **HUD:** `updateHUD` weapon line now reads `[1] PISTOL  54 LIGHT` (YELLOW at
+  or below one crate's worth, RED `[2] SHOTGUN  NO SHELL AMMO` at zero); the
+  loadout strip lists each slot with its rounds, e.g.
+  `LOADOUT 2/3 - 1 PISTOL 24  [2 SMG 36]  3 FIRE AXE` (throwables keep xN).
+- **Saving:** `ammo` table (clamped per cap, zero pools omitted) added to
+  `savePlayer`; `loadPlayer` restores it (old saves without `ammo` get the
+  starting 60 light) and rebuilds `ammoGranted` from the restored loadout.
+  `State.ammo` / `ammoGranted` / `outOfAmmoAt` / `scavengeAt` cleaned in
+  `PlayerRemoving`. `State.ammo`, `ammoGranted`, `outOfAmmoAt`, `scavengeAt`
+  fields added to the State table; `CONFIG.ammoRespawn = 55`.
+- **Tests:** `luau-compile` clean for server and client; `luau-analyze` only
+  the usual Roblox globals. Source check script verified all 45 `addAmmoBox`
+  calls: light 15, rifle 9, shell 10, heavy 4, energy 4, explosive 3; all
+  inside map bounds; no two crates closer than 2.6 studs. Luau simulation
+  passed: 21-gun mapping, pool start/cap/clamp rules, dry-gun refusal,
+  melee/throwables free, starter ammo once per weapon (re-take 0), usableAmmo
+  ignores leftover rockets without a launcher, scavenger 3s cooldown / 1
+  rocket / held-melee fallback, dry-fire notify throttle + fallback weapon
+  suggestion, HUD strings, save/load clamping, and a balance printout (full
+  pool 8-260s of continuous fire; one crate 1-28s depending on the gun).
+  Finale, loadout, compass/hit and v51 simulations still pass. Place rebuilt
+  (~790 KB).
+- README: status note, summary, controls (Ammo bullet), new "Ammo (find ammo
+  boxes around the map)" section with the six-type table, saved progress,
+  death wording, tuning bullet, savePlayer shape mention, roadmap, known
+  limits; WORKLOG this entry.
+
+**Next**
+
+- Playtest v52 in Studio: check crate reachability in Mercy Hospital / the
+  Gun Shop / K9 Kennel, HUD ammo colours, the dry-fire message, scavenging
+  when broke, and ammo restore after leaving and rejoining.
