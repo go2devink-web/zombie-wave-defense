@@ -2624,3 +2624,60 @@ bat as melee (escape goal is planned next).
 
 - Playtest v47, then move on to the escape goal (rescue / evacuation finale)
   the user planned after this.
+
+### 2026-12-19 - v47 follow-up: manual weapon switching (no more auto-equip "best" gun)
+
+Requested: let the player switch which carried weapon they are holding
+instead of automatically equipping the best one.
+
+- **`acquireWeapon` no longer changes the held weapon:**
+  - Free slot: the new weapon is appended to `State.loadout` and the current
+    weapon stays in hand. Notice: "ADDED <name> IN SLOT n (Q OR n TO SWITCH)".
+  - Already carried: non-throwables just report "ALREADY CARRY <name> (SLOT n)
+    - PRESS Q OR n TO SWITCH"; carried throwables still refill the bundle to
+    full ammo, without equipping them.
+  - Slots full: a weaker new weapon is left behind (the held weapon stays);
+    otherwise the lowest-rank carried weapon is still replaced by the new one
+    in the last slot, but if the held weapon is still carried it stays in
+    hand; only when the held weapon was the one dropped, the player is put on
+    whichever weapon slid into that slot (never `bestCarried`).
+- **Manual selection:**
+  - `State.equipSlot(player, slotIndex)` validates 1..#loadout and equips that
+    slot ("EQUIPPED <name> (n/total)").
+  - `cycleWeapon` (Q / SWAP / GUN LOCKER pad) now includes the slot position
+    in its notice.
+  - `SwapGun` remote handler now takes an argument: a number = equip that
+    loadout slot; `"drop"` = drop held weapon; anything else = cycle.
+  - Client: `SLOT_KEYS` maps Enum.KeyCode.One..Nine to 1..9 and fires
+    `swapEvent:FireServer(n)`; **G** fires `"drop"`.
+- **Drop held weapon (`State.dropEquippedWeapon`, G / mobile DROP):** refuses
+  when it is your only weapon ("CAN'T DROP YOUR ONLY WEAPON"); otherwise
+  clears throwable ammo for it, removes it from the loadout, spawns the usual
+  `dropWeaponPickup` on the ground and holds the weapon in the neighbouring
+  slot (`loadout[min(index, #loadout)]`). Mobile gets a new round **DROP**
+  button (76x76, left of BUILD) and updated hint text; desktop hint now reads
+  "Q / 1-9 SWITCH WEAPON - G DROP - ...".
+- **Throwables running out:** `State.removeEmptyThrowable` now falls back to
+  the neighbouring slot instead of `bestCarried`; `State.weapon` always stays
+  valid (empty loadout gets the pistol).
+- **HUD:** weapon label now shows the active slot, e.g. `[2] SMG` or
+  `[2] SHURIKEN  x12`; the "Stowed" line became a numbered loadout strip with
+  the active weapon in brackets, e.g. `LOADOUT 3/4  -  1 PISTOL  [2 SMG]  3
+  FIRE AXE`.
+- **Tests (Luau simulation, mirrors the new functions):** pickups of smg + axe
+  left the pistol in hand; 1-9 selection (incl. invalid slots 0/-3 rejected
+  and fractional slots floored); Q cycles pistol -> smg -> axe -> pistol;
+  full-slot pickup while holding pistol replaced the pistol with axe and slid
+  the player onto smg (not the best); full-slot pickup while holding axe kept
+  the axe in hand; weaker pickup with full slots stayed behind; G drop moved
+  to the neighbour slot and refused dropping the last weapon; shuriken running
+  out held the pistol (slot 1 neighbour), not the bat; refilling a carried
+  throwable while holding the bat kept the bat. All passed.
+  `luau-compile` clean for server and client; place rebuilt (~674 KB).
+- README: controls table, rewritten "Gun slots" section (no auto-equip, Q /
+  1-9 / G / DROP, full-slot rules, HUD strip), throwables section tweaks,
+  tuning bullet, roadmap, layout; WORKLOG this entry.
+
+**Next**
+
+- Playtest v47 + this change in Studio, then start on the escape goal.

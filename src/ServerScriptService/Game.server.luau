@@ -2167,7 +2167,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q SWAP GUN  -  M MODS  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  M MODS  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -2800,36 +2800,43 @@ local function updateHUD()
 			hud.coins.Text = "COINS  " .. (stats and stats.Coins.Value or 0)
 
 			local weapon = WEAPON_BY_ID[State.weapon[player] or "pistol"] or WEAPON_BY_ID.pistol
+			local loadout = State.loadout[player] or {}
+			local maxSlots = State.maxSlots[player] or 2
+			local activeSlot = 1
+			for index, carriedId in ipairs(loadout) do
+				if carriedId == weapon.id then
+					activeSlot = index
+					break
+				end
+			end
 			if weapon.kind == "throw" then
 				local ammo = (State.getThrowAmmo and State.getThrowAmmo(player, weapon.id)) or 0
-				hud.weapon.Text = string.format("%s  x%d", weapon.name, ammo)
+				hud.weapon.Text = string.format("[%d] %s  x%d", activeSlot, weapon.name, ammo)
 			else
-				hud.weapon.Text = weapon.name
+				hud.weapon.Text = string.format("[%d] %s", activeSlot, weapon.name)
 			end
 
 			local skin = SKIN_BY_ID[State.skin[player]]
 			hud.skin.Text = "SKIN: " .. (skin and skin.name or "NONE")
 			hud.skin.TextColor3 = skin and (skin.labelColor or skin.color) or Color3.fromRGB(170, 176, 190)
 
-			local loadout = State.loadout[player] or {}
-			local maxSlots = State.maxSlots[player] or 2
-			local otherNames = {}
-			for _, carriedId in ipairs(loadout) do
-				if carriedId ~= State.weapon[player] then
-					local weapon = WEAPON_BY_ID[carriedId]
-					if weapon then
-						table.insert(otherNames, weapon.name)
+			-- Numbered loadout strip; the weapon in your hands is in brackets.
+			local slotParts = {}
+			for index, carriedId in ipairs(loadout) do
+				local def = WEAPON_BY_ID[carriedId]
+				if def then
+					if carriedId == weapon.id then
+						table.insert(slotParts, string.format("[%d %s]", index, def.name))
+					else
+						table.insert(slotParts, string.format("%d %s", index, def.name))
 					end
 				end
 			end
-			local stowedText = "-"
-			if #otherNames > 0 then
-				stowedText = otherNames[1]
-				if #otherNames > 1 then
-					stowedText = stowedText .. " +" .. (#otherNames - 1)
-				end
+			local stowedText = string.format("LOADOUT %d/%d", #loadout, maxSlots)
+			if #slotParts > 0 then
+				stowedText = stowedText .. "  -  " .. table.concat(slotParts, "  ")
 			end
-			hud.stowed.Text = string.format("GUNS %d/%d  -  %s", #loadout, maxSlots, stowedText)
+			hud.stowed.Text = stowedText
 
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -6962,6 +6969,9 @@ local function dropWeaponPickup(weaponId, player)
 	end)
 end
 
+-- Picking a weapon up never changes the weapon in your hands: new pickups go
+-- into your loadout slots and you keep holding whatever you had. Switch with
+-- Q / SWAP (cycle), 1-9 (pick a slot) or drop the held weapon with G / DROP.
 acquireWeapon = function(player, weaponId)
 	local weapon = WEAPON_BY_ID[weaponId]
 	if not weapon then
@@ -6973,19 +6983,22 @@ acquireWeapon = function(player, weaponId)
 
 	if loadoutHas(loadout, weaponId) then
 		if weapon.kind == "throw" then
-			-- Re-taking a throwable refills it to a full bundle.
+			-- Re-taking a carried throwable refills its bundle; you keep
+			-- holding whatever is in your hands.
 			State.throwAmmo[player] = State.throwAmmo[player] or {}
 			State.throwAmmo[player][weaponId] = weapon.ammo or 1
-			State.weapon[player] = weaponId
-			equipWeapon(player, weaponId)
 			notify(player, "REFILLED " .. weapon.name .. "  x" .. (weapon.ammo or 1))
 			SFX.atPlayer(player, "coin", 0.45)
 			return
 		end
-		State.weapon[player] = weaponId
-		equipWeapon(player, weaponId)
-		notify(player, weapon.name .. " EQUIPPED")
-		SFX.atPlayer(player, "coin", 0.45)
+		local slot = 1
+		for index, id in ipairs(loadout) do
+			if id == weaponId then
+				slot = index
+				break
+			end
+		end
+		notify(player, "ALREADY CARRY " .. weapon.name .. " (SLOT " .. slot .. ") - PRESS Q OR " .. slot .. " TO SWITCH")
 		return
 	end
 
@@ -7002,20 +7015,35 @@ acquireWeapon = function(player, weaponId)
 
 		if weaponRank(weaponId) <= worstRank then
 			dropWeaponPickup(weaponId, player)
-			local best = bestCarried(loadout)
-			State.weapon[player] = best
-			equipWeapon(player, best)
-			notify(player, "DROPPED " .. weapon.name .. " - IT'S WORSE THAN YOUR GUNS")
+			notify(player, "SLOTS FULL - LEFT " .. weapon.name .. " (WEAKER THAN YOUR LOADOUT - PRESS G TO DROP ONE FIRST)")
 			return
 		end
 
+		-- Replace the lowest-rank carried weapon with the new one, but keep the
+		-- weapon that was in your hands (unless it was the one replaced).
+		local held = State.weapon[player] or loadout[1]
 		local droppedId = loadout[worstIndex]
 		table.remove(loadout, worstIndex)
 		if State.clearThrowAmmo then
 			State.clearThrowAmmo(player, droppedId)
 		end
 		dropWeaponPickup(droppedId, player)
-		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name)
+		table.insert(loadout, weaponId)
+		if weapon.kind == "throw" then
+			State.throwAmmo[player] = State.throwAmmo[player] or {}
+			State.throwAmmo[player][weaponId] = weapon.ammo or 1
+		end
+		local newSlot = #loadout
+		if not loadoutHas(loadout, held) then
+			-- Your held weapon was the one that got replaced: take whatever
+			-- slid into its slot instead of jumping to the "best" weapon.
+			held = loadout[math.min(worstIndex, newSlot)]
+		end
+		State.weapon[player] = held
+		equipWeapon(player, held)
+		notify(player, "DROPPED " .. WEAPON_BY_ID[droppedId].name .. " - ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. " (Q OR " .. newSlot .. " TO SWITCH)")
+		SFX.atPlayer(player, "coin", 0.55)
+		return
 	end
 
 	table.insert(loadout, weaponId)
@@ -7023,10 +7051,13 @@ acquireWeapon = function(player, weaponId)
 		State.throwAmmo[player] = State.throwAmmo[player] or {}
 		State.throwAmmo[player][weaponId] = weapon.ammo or 1
 	end
-	local best = bestCarried(loadout)
-	State.weapon[player] = best
-	equipWeapon(player, best)
-	notify(player, "NOW CARRYING " .. WEAPON_BY_ID[best].name)
+	local newSlot = #loadout
+	local held = State.weapon[player]
+	if not (held and loadoutHas(loadout, held)) then
+		State.weapon[player] = loadout[1]
+		equipWeapon(player, State.weapon[player])
+	end
+	notify(player, "ADDED " .. weapon.name .. " IN SLOT " .. newSlot .. " (Q OR " .. newSlot .. " TO SWITCH)")
 	SFX.atPlayer(player, "coin", 0.55)
 end
 
@@ -9314,10 +9345,11 @@ local function cycleWeapon(player)
 			index = position
 		end
 	end
-	local nextId = loadout[(index % #loadout) + 1]
+	local nextIndex = (index % #loadout) + 1
+	local nextId = loadout[nextIndex]
 	State.weapon[player] = nextId
 	equipWeapon(player, nextId)
-	notify(player, "EQUIPPED " .. WEAPON_BY_ID[nextId].name)
+	notify(player, "EQUIPPED " .. WEAPON_BY_ID[nextId].name .. " (" .. nextIndex .. "/" .. #loadout .. ")")
 end
 
 local function buyTurret(player)
@@ -16622,14 +16654,14 @@ State.removeEmptyThrowable = function(player, weaponId)
 	if not loadout then
 		return
 	end
-	local removed = false
+	local removedIndex = nil
 	for index = #loadout, 1, -1 do
 		if loadout[index] == weaponId then
+			removedIndex = index
 			table.remove(loadout, index)
-			removed = true
 		end
 	end
-	if not removed then
+	if not removedIndex then
 		return
 	end
 	State.clearThrowAmmo(player, weaponId)
@@ -16637,10 +16669,68 @@ State.removeEmptyThrowable = function(player, weaponId)
 		table.insert(loadout, "pistol")
 	end
 	if State.weapon[player] == weaponId then
-		local nextId = bestCarried(loadout)
+		-- Fall back to the neighbouring slot, never jump to the "best" weapon.
+		local nextId = loadout[math.min(removedIndex, #loadout)]
 		State.weapon[player] = nextId
 		equipWeapon(player, nextId)
 	end
+end
+
+-- Hold the weapon in loadout slot 1-9 (number keys; the client sends the slot).
+State.equipSlot = function(player, slotIndex)
+	local loadout = State.loadout[player]
+	if not loadout or #loadout == 0 then
+		return
+	end
+	local index = math.floor(tonumber(slotIndex) or 0)
+	if index < 1 or index > #loadout then
+		notify(player, "NO WEAPON IN SLOT " .. math.max(1, index) .. " - YOU CARRY " .. #loadout)
+		return
+	end
+	local weaponId = loadout[index]
+	if State.weapon[player] == weaponId then
+		return
+	end
+	State.weapon[player] = weaponId
+	equipWeapon(player, weaponId)
+	local weapon = WEAPON_BY_ID[weaponId]
+	notify(player, "EQUIPPED " .. (weapon and weapon.name or weaponId) .. " (" .. index .. "/" .. #loadout .. ")")
+end
+
+-- Drop the weapon in your hands onto the ground (G / mobile DROP). Never lets
+-- you drop your only weapon, so you always have something to fight with.
+State.dropEquippedWeapon = function(player)
+	local loadout = State.loadout[player]
+	if not loadout then
+		return
+	end
+	local weaponId = State.weapon[player] or loadout[1]
+	local index = nil
+	for position, id in ipairs(loadout) do
+		if id == weaponId then
+			index = position
+			break
+		end
+	end
+	if not index then
+		return
+	end
+	if #loadout <= 1 then
+		notify(player, "CAN'T DROP YOUR ONLY WEAPON")
+		return
+	end
+	if State.clearThrowAmmo then
+		State.clearThrowAmmo(player, weaponId)
+	end
+	table.remove(loadout, index)
+	dropWeaponPickup(weaponId, player)
+	local nextId = loadout[math.min(index, #loadout)]
+	State.weapon[player] = nextId
+	equipWeapon(player, nextId)
+	local droppedDef = WEAPON_BY_ID[weaponId]
+	local nextDef = WEAPON_BY_ID[nextId]
+	notify(player, "DROPPED " .. (droppedDef and droppedDef.name or weaponId) .. " - NOW HOLDING " .. (nextDef and nextDef.name or nextId))
+	SFX.atPlayer(player, "coin", 0.4)
 end
 
 -- One melee swing: everything inside a cone (weapon.arcDeg half-angle) and
@@ -17068,7 +17158,21 @@ shootEvent.OnServerEvent:Connect(shoot)
 local swapEvent = Instance.new("RemoteEvent")
 swapEvent.Name = "SwapGun"
 swapEvent.Parent = ReplicatedStorage
-swapEvent.OnServerEvent:Connect(cycleWeapon)
+-- No argument / anything else = cycle to the next carried weapon (Q / SWAP).
+-- A number 1-9 = hold that loadout slot. "drop" = drop the held weapon (G).
+swapEvent.OnServerEvent:Connect(function(player, arg)
+	if type(arg) == "number" then
+		if State.equipSlot then
+			State.equipSlot(player, arg)
+		end
+	elseif arg == "drop" then
+		if State.dropEquippedWeapon then
+			State.dropEquippedWeapon(player)
+		end
+	else
+		cycleWeapon(player)
+	end
+end)
 
 -- Sprint remote: the client asks the server to speed up / slow down while
 -- Shift or the mobile RUN button is held. Run inside task.spawn so setting it

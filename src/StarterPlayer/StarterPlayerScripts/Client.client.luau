@@ -146,6 +146,19 @@ player:GetAttributeChangedSignal("EquippedWeapon"):Connect(function()
 	throwConsumed = false
 end)
 
+-- 1-9 jump straight to a loadout slot; G drops the weapon in your hands.
+local SLOT_KEYS = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+	[Enum.KeyCode.Four] = 4,
+	[Enum.KeyCode.Five] = 5,
+	[Enum.KeyCode.Six] = 6,
+	[Enum.KeyCode.Seven] = 7,
+	[Enum.KeyCode.Eight] = 8,
+	[Enum.KeyCode.Nine] = 9,
+}
+
 local function tryFire()
 	if buildMode then
 		return
@@ -268,6 +281,15 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.KeyCode == Enum.KeyCode.Q then
 		swapEvent:FireServer()
+		return
+	end
+	local slotNumber = SLOT_KEYS[input.KeyCode]
+	if slotNumber then
+		swapEvent:FireServer(slotNumber)
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.G then
+		swapEvent:FireServer("drop")
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -442,6 +464,17 @@ if isTouchDevice then
 			ghost.Transparency = 1
 		end
 	end)
+	local dropButton = makeRoundButton(
+		gui,
+		"DropButton",
+		"DROP",
+		UDim2.fromOffset(76, 76),
+		UDim2.new(1, -392, 1, -164),
+		Color3.fromRGB(130, 92, 92)
+	)
+	dropButton.Activated:Connect(function()
+		swapEvent:FireServer("drop")
+	end)
 
 	local function releaseFire()
 		holding = false
@@ -514,7 +547,7 @@ if isTouchDevice then
 
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE - TAP SWAP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES) - TAP MODS TO OPEN"
+		hint.Text = "HOLD FIRE - TAP SWAP (CYCLE WEAPONS) - TAP DROP - HOLD RUN - HOLD AIM - TAP BUILD (FIRE PLACES, SWAP ROTATES) - TAP MODS"
 	end
 end
 
