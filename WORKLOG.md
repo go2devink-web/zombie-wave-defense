@@ -3324,3 +3324,127 @@ Owner asked for only a little nerf (an initial bigger trim of 6 dmg / 0.07s,
   Armored Juggernaut (55% taken): 233 DPS.
 - README: Flamethrower row in "The 21 guns" now shows 0.066s and 424 max DPS.
   Server + client compile clean; place rebuilt (~848 KB).
+
+
+### 2026-12-19 - v55: Low-HP warning + hit-direction arrows, and Weather That Matters
+
+Owner picked two additions from the "what else do we add" menu: **low hp warning**
+and **weather that matters**. Both are in, tested, and pushed.
+
+**1. Low-HP warning + hit-direction arrows**
+- Server: `State.hurtPlayer(player, amount, sourcePos)` now records a landed hit as
+  `hurt = before - humanoid.Health`; when `hurt > 0` it sets `HurtFromX` /
+  `HurtFromZ` (source rounded to 0.1, or nil when no source), `HurtAmt`, and bumps
+  `HurtSeq` last so the client never reads a half-updated set. Lethal hits that
+  trigger `State.downPlayer` still count (downed at 1 HP) before returning as
+  before; ForceField-blocked hits record nothing; a later sourceless hit clears the
+  old coordinates so no stale arrow appears. All 7 `hurtPlayer` call sites now pass
+  a source: zombie/dog/boss melee (zombie position), `performBossSlam` (slam
+  centre), Mech stomp (`pending.position`), boss charge lane
+  (`Vector3.new(newX, 0, newZ)`), `bloaterBurst` (burst point), poison pools
+  (`pool.position`) and crow dives (crow position).
+- Client `LowHealthWarning` ScreenGui (DisplayOrder 25): 4 edge frames with
+  UIGradient fade to transparent, pulsed by a double-beat Gaussian heartbeat
+  (peaks at phase 0.08 and 0.27; rate 1.0 Hz -> 1.7 Hz as HP falls). Starts below
+  **35% HP** and turns deeper crimson below **15%**. Warning text sits below the
+  crosshair, 44 px outside the arrow ring: `LOW HEALTH` /
+  "EAT FOOD OR GRAB A MEDKIT TO HEAL", or `CRITICAL HEALTH` /
+  "FIND A MEDKIT NOW - ONE MORE HIT MAY DOWN YOU". Every landed hit also
+  flashes the edges (0.45 alpha decaying over ~0.3s). Hidden while downed, dead,
+  in the lobby (`LobbyThirdPerson`) or with no living humanoid.
+- Client `IncomingDamageArrows` ScreenGui (DisplayOrder 28): 4 pooled red chevrons
+  (two 5x21 bars rotated +-42 degrees) on a ring of radius
+  `clamp(min(viewport) * 0.155, 52, 112)` around the crosshair. Each hit stores the
+  source world X/Z; every frame the arrow points along
+  `atan2(rightDot, forwardDot)` using the camera's flattened RightVector /
+  LookVector, so it keeps tracking the attacker as you turn. 0.95s life: punches
+  in, drifts outward (0.82x -> 1.08x ring), fades; bigger for heavier hits. Up to 4
+  at once, refreshed round-robin.
+- `updateHUD` HP line now turns red below **35%** (was 30%) to match.
+- No new player HUD text / audio; no extra network remotes (player attributes only).
+  `HurtSeq` / `HurtFromX` / `HurtFromZ` / `HurtAmt` join the existing player
+  attributes (13 total, under the 32 attribute limit).
+
+**2. Weather that matters**
+- Server `State.WEATHER_EFFECTS` (right after `State.WEATHER_WEIGHTS`):
+  clear 1.00/1.00, overcast **0.65**/1.00, rain **0.80**/**0.65**, thunderstorm
+  **0.75**/**0.65**, ashfall 1.00/1.00 (`sightMul` / `fireLifeMul`).
+  `State.STORM_CHARGE = { seconds = 10, energyMul = 1.35, weapons = { tesla,
+  railgun, plasma, frostcannon } }`. Helpers: `State.weatherSightMul()`,
+  `State.weatherFireLifeMul()`, `State.weatherEnergyCharged(now)`,
+  `State.weatherDamageMul(weaponId, now)`. All are plain `State.*` assignments
+  (no new top-level locals on the server main chunk).
+- **Sight range:** the zombie heartbeat multiplies `aggroRange` by
+  `State.weatherSightMul()` only when `zombie.kind == "ambient"` and
+  `not zombie.isBoss` (infected dogs included). Base 32 studs -> overcast
+  **20.8** (35% closer), rain **25.6** (20% closer), thunderstorm **24.0** (25%
+  closer); clear / ash fall 32. Bosses stay 200, interior zombies 30, B7 zombies
+  60, crows 96. Bunker / building rules unchanged.
+- **Wet Molotovs:** `State.spawnMolotovFire` computes `poolLife = poolSeconds (5)`
+  and, only when the pool lands above y -10 (outdoors), multiplies by
+  `State.weatherFireLifeMul()`: 5s -> **3.25s** in rain / thunderstorm (10 ticks ->
+  6 ticks at 0.5s); clear / fog / ash fall and underground pools stay 5s.
+- **STORM CHARGE:** `State.strikeLightning(now)` (still no damage) sets
+  `stormChargeUntil = now + 10`, bumps `StormChargeSeq` (workspace attribute) and
+  announces `LIGHTNING STRIKE - STORM CHARGE: ENERGY WEAPONS +35%` once per storm.
+  Every strike refreshes to a full 10s. `State.setWeather` clears
+  `stormChargeUntil`, the announcement flag and the `StormCharge` attribute when
+  leaving a thunderstorm. The lightning timer loop now ticks every 0.5s and mirrors
+  the remaining charge to the workspace `StormCharge` attribute in 0.5s steps.
+  `shoot()` multiplies `damageMultiplier` by `State.weatherDamageMul(baseWeapon.id,
+  now)` before the melee/throw branch: only tesla / railgun / plasma / frostcannon
+  get 1.35x while charged. Charged max DPS: Tesla 228.6 -> **308.6**, Railgun
+  211.1 -> **285.0**, Plasma 409.1 -> **552.3**, Frost Cannon 454.5 -> **613.6**;
+  rockets, other guns, melee and throwables unchanged. Temporary + storm-only,
+  refreshable.
+- **Ash fall compass blackout (client):** compass block reads the `Weather`
+  workspace attribute; in ashfall all 3 landmark labels hide, the strip stroke
+  turns ashen and shows `ASH FALL  -  COMPASS LANDMARKS LOST` centered on the
+  strip. A finale objective waypoint still shows (label suppressed if it would
+  collide); everything restores automatically when ash fall ends.
+- **Client weather badge** (`WeatherInfoGui`, DisplayOrder 17, badge under the
+  MODS line at (0.015, 0.388), 31% width / 36% on touch, 62 px tall or 84 px in
+  storms): shows weather title + effect (fog "ZOMBIES SPOT YOU AT 35% CLOSER
+  RANGE"; rain "ZOMBIES SPOT YOU AT 20% CLOSER RANGE / FIRES BURN OUT 35% FASTER";
+  ash "COMPASS LANDMARKS ARE HIDDEN / NO FORT / HOSPITAL / FOREST MARKERS";
+  thunderstorm "LIGHTNING CHARGES ENERGY WEAPONS +35%"). In storms a charge line
+  + 5px bar shows `STORM CHARGE  Ns  -  ENERGY WEAPONS +35%` (smooth local
+  countdown between server 0.5s updates, `WAITING FOR A LIGHTNING STRIKE...` when
+  uncharged), the outline flashes cyan on each `StormChargeSeq` bump and keeps an
+  electric tint while charged. Hidden in clear weather, lobby, downed and below
+  y -20 (same rules as compass).
+- **Charged hit marker:** `HitFeedback` turns hits electric cyan
+  (132, 238, 255), slightly larger, when the equipped gun is an ENERGY gun and
+  `StormCharge > 0`; kill markers stay red.
+- **Announcements updated:** "FOG ROLLS IN - ZOMBIES SPOT YOU 35% CLOSER", "RAIN
+  MOVES IN - STEALTH UP, MOLOTOVS BURN OUT FASTER", "THUNDERSTORM ROLLS IN -
+  LIGHTNING CHARGES ENERGY WEAPONS", "ASH DRIFTS DOWN - COMPASS LANDMARKS LOST",
+  "THE WEATHER CLEARS" (starting clear spell silent), plus the first-strike
+  STORM CHARGE message above.
+
+**Tests / verification**
+- `luau-compile` clean for `Game.server.luau` and `Client.client.luau`.
+  `luau-analyze` (no definitions file) reports only standard Roblox globals as
+  unknown; no new top-level `local` lines in the server diff.
+- `test_weather_hp.luau`: **72 checks pass** (sight range values / boss / interior
+  / bunker exemptions, STORM CHARGE timing / refresh / clear / expiry, half-second
+  countdown rounding, charged DPS for 4 energy guns, Molotov pool life + tick
+  counts 10 vs 6, hurt-attribute rules (rounding, no-loss ignored, stale source
+  cleared, knockdown hit counted), low-HP thresholds / intensity / heartbeat
+  double beat / rate increase, arrow direction math for ahead / behind / left /
+  right).
+- `check_weather_hp.py`: all source checks pass (effect tables, announcements,
+  setWeather reset, strikeLightning charge order, timer mirror, shoot multiplier
+  order, Molotov gate + poolLife, ambient-only sight multiplier, hurtPlayer
+  attributes + ordering + all 7 call sites with sources, HUD 0.35 threshold, all
+  client tokens for low-HP UI, arrows, weather badge, compass ashfall and cyan hit
+  marker).
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (~875 KB).
+- README: v55 status blockquote, intro, controls bullets (compass ash fall, cyan
+  charged hit marker, low-HP + hit direction, weather badge), rewritten Dynamic
+  weather section with gameplay-effect table and exact scope, tips 47-48, tuning
+  bullets for weather effects + low-HP block, project layout, roadmap, known
+  limits. Also fixed a stale old tip that still called the Doomsday Launcher a
+  22-stud / 320-damage blast (now 16-stud / 200).
+- Not playtested in Studio (no Roblox Studio here) - visual tuning of the
+  vignette opacity, heartbeat speed and badge text fit needs a quick human look.

@@ -1300,6 +1300,9 @@ local State = {
 	weatherEndsAt = 0,
 	weatherSeq = 0,
 	lightningSeq = 0,
+	stormChargeUntil = 0,
+	stormChargeSeq = 0,
+	stormChargeAnnouncedWeather = 0,
 	supplyDrop = nil,
 	nextSupplyAt = nil,
 	mech = nil,
@@ -3004,7 +3007,7 @@ local function updateHUD()
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
 				hud.hp.Text = string.format("HP %d / %d", math.max(0, math.ceil(humanoid.Health)), math.ceil(humanoid.MaxHealth))
-				if humanoid.Health < humanoid.MaxHealth * 0.3 then
+				if humanoid.Health < humanoid.MaxHealth * 0.35 then
 					hud.hp.TextColor3 = RED
 				else
 					hud.hp.TextColor3 = WHITE
@@ -5898,7 +5901,7 @@ local function performBossSlam(zombie, radius, damage)
 			local dx = root.Position.X - position.X
 			local dz = root.Position.Z - position.Z
 			if sameFloor and math.sqrt(dx * dx + dz * dz) <= radius + 1 then
-				State.hurtPlayer(player, damage)
+				State.hurtPlayer(player, damage, position)
 			end
 		end
 	end
@@ -6505,7 +6508,7 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 							local dz = root.Position.Z - pending.position.Z
 							if math.abs(root.Position.Y - (floorY + 3)) < 8
 								and math.sqrt(dx * dx + dz * dz) <= MECH_STOMP.radius + 0.5 then
-								State.hurtPlayer(player, MECH_STOMP.damage)
+								State.hurtPlayer(player, MECH_STOMP.damage, pending.position)
 							end
 						end
 					end
@@ -6590,7 +6593,7 @@ updateBossSpecial = function(zombie, now, delta, targetPlayer, targetDistance)
 							if math.abs(root.Position.Y - groundRef) < 7.5
 								and math.sqrt(dx * dx + dz * dz) <= special.radius then
 								special.hit[player] = true
-								State.hurtPlayer(player, special.damage)
+								State.hurtPlayer(player, special.damage, Vector3.new(newX, 0, newZ))
 							end
 						end
 					end
@@ -6737,7 +6740,7 @@ bloaterBurst = function(position)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if humanoid and humanoid.Health > 0 and root
 			and (root.Position - position).Magnitude <= radius then
-			State.hurtPlayer(other, CONFIG.bloaterBurstDamage)
+			State.hurtPlayer(other, CONFIG.bloaterBurstDamage, position)
 		end
 	end
 
@@ -7719,6 +7722,11 @@ local function shoot(player, aimPoint)
 	local damageMultiplier = 1
 		+ CONFIG.damagePerLevel * (State.damageLevel[player] or 0)
 		+ (State.permDamage[player] or 0) * CONFIG.permDamagePerLevel
+	-- Thunderstorm STORM CHARGE: ENERGY weapons (Tesla, Railgun, Plasma, Frost
+	-- Cannon) deal +35% damage for 10s after a lightning strike.
+	if State.weatherDamageMul then
+		damageMultiplier *= State.weatherDamageMul(baseWeapon.id, now)
+	end
 
 	-- Melee swings and throwables branch off here; their logic lives in the
 	-- "MELEE + THROWABLES" block just before BOOT.
@@ -12862,7 +12870,7 @@ local function startSurvival()
 								root.Position.Z - pool.position.Z
 							)
 							if flat.Magnitude < pool.radius and math.abs(root.Position.Y - pool.position.Y) < 5 then
-								State.hurtPlayer(player, CONFIG.poisonDamage)
+								State.hurtPlayer(player, CONFIG.poisonDamage, pool.position)
 							end
 						end
 					end
@@ -14119,6 +14127,44 @@ State.WEATHER_DEFS = {
 State.WEATHER_ORDER = { "overcast", "rain", "thunderstorm", "ashfall" }
 State.WEATHER_WEIGHTS = { overcast = 0.30, rain = 0.36, thunderstorm = 0.18, ashfall = 0.16 }
 
+-- Weather that matters: every non-clear weather also changes gameplay for as
+-- long as it lasts. Fog / rain / storms shorten how far ordinary outdoor
+-- zombies (and infected dogs) notice you; rain and thunderstorms make Molotov
+-- fire pools burn out sooner; a landed thunderstorm lightning strike gives a
+-- 10-second STORM CHARGE (+35% damage for ENERGY weapons: Tesla, Railgun,
+-- Plasma, Frost Cannon) that refreshes on every strike; ash fall hides the
+-- compass landmarks on the client. Bosses, bunker zombies and indoor zombies
+-- keep their normal sight range; clear weather changes nothing.
+State.WEATHER_EFFECTS = {
+	clear = { sightMul = 1.0, fireLifeMul = 1.0 },
+	overcast = { sightMul = 0.65, fireLifeMul = 1.0 },
+	rain = { sightMul = 0.80, fireLifeMul = 0.65 },
+	thunderstorm = { sightMul = 0.75, fireLifeMul = 0.65 },
+	ashfall = { sightMul = 1.0, fireLifeMul = 1.0 },
+}
+State.STORM_CHARGE = {
+	seconds = 10,
+	energyMul = 1.35,
+	weapons = { tesla = true, railgun = true, plasma = true, frostcannon = true },
+}
+State.weatherSightMul = function()
+	local effect = State.WEATHER_EFFECTS[State.weather or "clear"]
+	return (effect and effect.sightMul) or 1
+end
+State.weatherFireLifeMul = function()
+	local effect = State.WEATHER_EFFECTS[State.weather or "clear"]
+	return (effect and effect.fireLifeMul) or 1
+end
+State.weatherEnergyCharged = function(now)
+	return (now or os.clock()) < (State.stormChargeUntil or 0)
+end
+State.weatherDamageMul = function(weaponId, now)
+	if State.STORM_CHARGE.weapons[weaponId] and State.weatherEnergyCharged(now) then
+		return State.STORM_CHARGE.energyMul
+	end
+	return 1
+end
+
 local function tweenLighting(settings, isNight, isBlood, mechFog, duration)
 	local info = TweenInfo.new(duration or 8, Enum.EasingStyle.Sine)
 	for property, value in pairs(settings) do
@@ -14277,19 +14323,27 @@ State.setWeather = function(kind, duration, silent)
 	State.weather = kind
 	State.weatherSeq += 1
 	State.weatherEndsAt = os.clock() + (duration or 0)
+	-- STORM CHARGE only exists inside a thunderstorm: leaving one drops it.
+	if kind ~= "thunderstorm" then
+		State.stormChargeUntil = 0
+		State.stormChargeAnnouncedWeather = 0
+		if (tonumber(workspace:GetAttribute("StormCharge")) or 0) ~= 0 then
+			workspace:SetAttribute("StormCharge", 0)
+		end
+	end
 	workspace:SetAttribute("Weather", kind)
 	applyCurrentSky(6)
 	if not silent then
 		if kind == "clear" then
 			announce("THE WEATHER CLEARS")
 		elseif kind == "overcast" then
-			announce("FOG ROLLS IN OVER TOWN")
+			announce("FOG ROLLS IN - ZOMBIES SPOT YOU 35% CLOSER")
 		elseif kind == "rain" then
-			announce("RAIN MOVES IN")
+			announce("RAIN MOVES IN - STEALTH UP, MOLOTOVS BURN OUT FASTER")
 		elseif kind == "thunderstorm" then
-			announce("A THUNDERSTORM ROLLS IN - WATCH THE SKIES")
+			announce("THUNDERSTORM ROLLS IN - LIGHTNING CHARGES ENERGY WEAPONS")
 		elseif kind == "ashfall" then
-			announce("ASH DRIFTS DOWN OVER TOWN")
+			announce("ASH DRIFTS DOWN - COMPASS LANDMARKS LOST")
 		end
 	end
 	return def
@@ -14317,10 +14371,13 @@ State.pickNextWeather = function(current)
 	return "overcast"
 end
 
--- Purely visual lightning bolt at a random open spot near a player, shared by
--- everyone (no damage, no gameplay effect). Bumps LightningSeq so clients
--- flash and rumble at the same moment.
+-- A glowing lightning bolt at a random open spot near a player, shared by
+-- everyone. It still hurts nobody, but now every landed strike also gives a
+-- 10-second STORM CHARGE (ENERGY weapons +35% damage) that refreshes on each
+-- strike and is announced once per thunderstorm. Bumps LightningSeq so clients
+-- flash and rumble at the same moment, and StormChargeSeq for the HUD badge.
 State.strikeLightning = function(now)
+	now = now or os.clock()
 	local list = {}
 	for _, player in ipairs(Players:GetPlayers()) do
 		local ch = player.Character
@@ -14403,6 +14460,15 @@ State.strikeLightning = function(now)
 			boltModel:Destroy()
 		end)
 	end
+	-- The bolt landed: supercharge ENERGY weapons for 10 seconds (refreshing on
+	-- every strike) and tell the HUD badge. Announced once per thunderstorm.
+	State.stormChargeUntil = now + State.STORM_CHARGE.seconds
+	State.stormChargeSeq = (State.stormChargeSeq or 0) + 1
+	workspace:SetAttribute("StormChargeSeq", State.stormChargeSeq)
+	if State.stormChargeAnnouncedWeather ~= State.weatherSeq then
+		State.stormChargeAnnouncedWeather = State.weatherSeq
+		announce("LIGHTNING STRIKE - STORM CHARGE: ENERGY WEAPONS +35%")
+	end
 	State.lightningSeq += 1
 	workspace:SetAttribute("LightningSeq", State.lightningSeq)
 	return true
@@ -14429,11 +14495,18 @@ end)
 
 task.spawn(function()
 	-- Thunderstorm lightning timer (strikes only while a storm is active).
+	-- Also mirrors the remaining STORM CHARGE seconds to clients through the
+	-- workspace "StormCharge" attribute (updated in half-second steps).
 	task.wait(14)
 	local nextStrikeAt = os.clock() + 6
 	while true do
-		task.wait(1.0)
+		task.wait(0.5)
 		local now = os.clock()
+		local chargeLeft = math.max(0, (State.stormChargeUntil or 0) - now)
+		local shownCharge = math.floor(chargeLeft * 2 + 0.5) / 2
+		if math.abs((tonumber(workspace:GetAttribute("StormCharge")) or 0) - shownCharge) > 0.001 then
+			workspace:SetAttribute("StormCharge", shownCharge)
+		end
 		if State.weather == "thunderstorm" then
 			if now >= nextStrikeAt then
 				if State.strikeLightning(now) then
@@ -17775,10 +17848,17 @@ State.spawnMolotovFire = function(position, owner, weapon, dmgMult)
 	model.Parent = workspace
 	SFX.explosion(Vector3.new(position.X, gy + 0.5, position.Z), 4)
 
+	-- Rain and thunderstorms douse outdoor Molotov pools: their lifetime is cut
+	-- to 65% (5s -> 3.25s). Clear, fog and ash fall leave fires alone, and pools
+	-- lit underground (B7 bunker, hidden cave) are out of the rain.
+	local poolLife = weapon.poolSeconds or 5
+	if gy > -10 then
+		poolLife *= (State.weatherFireLifeMul and State.weatherFireLifeMul()) or 1
+	end
 	table.insert(State.molotovFires, {
 		position = Vector3.new(position.X, gy, position.Z),
 		radius = radius,
-		untilTime = now + (weapon.poolSeconds or 5),
+		untilTime = now + poolLife,
 		nextTick = now + 0.25,
 		owner = owner,
 		dps = (weapon.poolDps or 16) * dmgMult,
@@ -17943,7 +18023,7 @@ task.spawn(function()
 						zombie.diveHit = true
 						zombie.attackAt = now
 						if State.hurtPlayer and tPlayer then
-							State.hurtPlayer(tPlayer, zombie.damage)
+							State.hurtPlayer(tPlayer, zombie.damage, pos)
 						end
 					end
 					zombie.crowPhase = "climb"
@@ -18344,8 +18424,12 @@ task.spawn(function()
 		reviveDowned(player, entry, true)
 	end
 
-	-- Central damage entry point for everything that hurts a player.
-	State.hurtPlayer = function(player, amount)
+	-- Central damage entry point for everything that hurts a player. The
+	-- optional sourcePos (where the hit came from) is mirrored to the victim's
+	-- client as HurtFromX / HurtFromZ + HurtAmt, then HurtSeq is bumped last,
+	-- so the client's low-HP warning can flash the screen edges and draw a
+	-- hit-direction arrow pointing at the attacker.
+	State.hurtPlayer = function(player, amount, sourcePos)
 		if not player or not player.Parent or type(amount) ~= "number" or amount <= 0 then
 			return
 		end
@@ -18357,13 +18441,27 @@ task.spawn(function()
 			-- Downed players cannot be hurt again: they only bleed out on the timer.
 			return
 		end
+		local before = humanoid.Health
 		local protected = character:FindFirstChildOfClass("ForceField") ~= nil
+		local knockedDown = false
 		if not protected and humanoid.Health - amount <= 0 then
-			if State.downPlayer(player) then
-				return
-			end
+			knockedDown = State.downPlayer(player) and true or false
 		end
-		humanoid:TakeDamage(amount)
+		if not knockedDown then
+			humanoid:TakeDamage(amount)
+		end
+		local lost = before - humanoid.Health
+		if lost > 0 then
+			if typeof(sourcePos) == "Vector3" then
+				player:SetAttribute("HurtFromX", math.floor(sourcePos.X * 10 + 0.5) / 10)
+				player:SetAttribute("HurtFromZ", math.floor(sourcePos.Z * 10 + 0.5) / 10)
+			else
+				player:SetAttribute("HurtFromX", nil)
+				player:SetAttribute("HurtFromZ", nil)
+			end
+			player:SetAttribute("HurtAmt", math.floor(lost * 10 + 0.5) / 10)
+			player:SetAttribute("HurtSeq", (player:GetAttribute("HurtSeq") or 0) + 1)
+		end
 	end
 
 	task.spawn(function()
@@ -21840,6 +21938,12 @@ RunService.Heartbeat:Connect(function(delta)
 		local inBunker = zombie.kind == "bunker"
 		local aggroRange = zombie.isBoss and (inBunker and 90 or 200)
 			or (zombie.kind == "interior" and 30 or (inBunker and 60 or CONFIG.zombieAggroRange))
+		-- Weather that matters: fog / rain / storms make ordinary outdoor
+		-- zombies (and infected dogs) notice you later. Bosses, bunker and
+		-- indoor zombies keep their normal sight range.
+		if zombie.kind == "ambient" and not zombie.isBoss and State.weatherSightMul then
+			aggroRange *= State.weatherSightMul()
+		end
 		for _, player in ipairs(Players:GetPlayers()) do
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -22112,7 +22216,7 @@ RunService.Heartbeat:Connect(function(delta)
 					-- Central damage entry point: handles the downed / revive
 					-- system (see the "DOWNED + REVIVE" block before BOOT).
 					if State.hurtPlayer then
-						State.hurtPlayer(targetPlayer, zombie.damage)
+						State.hurtPlayer(targetPlayer, zombie.damage, position)
 					else
 						targetHumanoid:TakeDamage(zombie.damage)
 					end

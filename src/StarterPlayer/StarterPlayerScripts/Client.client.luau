@@ -1244,6 +1244,211 @@ RunService.RenderStepped:Connect(function(delta)
 	rainSound.PlaybackSpeed = storm and 1.06 or 1.0
 end)
 
+-- WEATHER THAT MATTERS (client): a compact badge under the left HUD column
+-- (below the MODS line) showing the current weather and what it does, plus
+-- the STORM CHARGE countdown and bar during thunderstorms. Hidden in clear
+-- weather, in the lobby, while downed and underground - indoor zombies are
+-- not affected by weather, same as the compass strip.
+----------------------------------------------------------------
+do
+	local WEATHER_INFO = {
+		overcast = {
+			title = "OVERCAST FOG",
+			effect = "ZOMBIES SPOT YOU AT 35% CLOSER RANGE",
+			color = Color3.fromRGB(188, 202, 218),
+		},
+		rain = {
+			title = "RAIN",
+			effect = "ZOMBIES SPOT YOU AT 20% CLOSER RANGE\nFIRES BURN OUT 35% FASTER",
+			color = Color3.fromRGB(124, 184, 246),
+		},
+		thunderstorm = {
+			title = "THUNDERSTORM",
+			effect = "LIGHTNING CHARGES ENERGY WEAPONS +35%",
+			color = Color3.fromRGB(255, 224, 122),
+		},
+		ashfall = {
+			title = "ASH FALL",
+			effect = "COMPASS LANDMARKS ARE HIDDEN\nNO FORT / HOSPITAL / FOREST MARKERS",
+			color = Color3.fromRGB(240, 184, 132),
+		},
+	}
+	local STORM_CHARGE_SECONDS = 10
+	local STORM_CHARGE_COLOR = Color3.fromRGB(140, 236, 255)
+
+	local infoGui = Instance.new("ScreenGui")
+	infoGui.Name = "WeatherInfoGui"
+	infoGui.ResetOnSpawn = false
+	infoGui.IgnoreGuiInset = true
+	infoGui.DisplayOrder = 17
+	infoGui.Parent = playerGui
+
+	local badge = Instance.new("Frame")
+	badge.Name = "WeatherBadge"
+	badge.Position = UDim2.new(0.015, 0, 0.388, 0)
+	badge.Size = UDim2.new(isTouchDevice and 0.36 or 0.31, 0, 0, 62)
+	badge.BackgroundColor3 = Color3.fromRGB(10, 13, 18)
+	badge.BackgroundTransparency = 0.28
+	badge.BorderSizePixel = 0
+	badge.Active = false
+	badge.Visible = false
+	badge.Parent = infoGui
+
+	local badgeCorner = Instance.new("UICorner")
+	badgeCorner.CornerRadius = UDim.new(0, 8)
+	badgeCorner.Parent = badge
+
+	local badgeStroke = Instance.new("UIStroke")
+	badgeStroke.Color = Color3.fromRGB(120, 145, 155)
+	badgeStroke.Thickness = 1.2
+	badgeStroke.Transparency = 0.28
+	badgeStroke.Parent = badge
+
+	local accent = Instance.new("Frame")
+	accent.Name = "Accent"
+	accent.Position = UDim2.new(0, 0, 0, 5)
+	accent.Size = UDim2.new(0, 4, 1, -10)
+	accent.BackgroundColor3 = Color3.fromRGB(188, 202, 218)
+	accent.BorderSizePixel = 0
+	accent.Parent = badge
+	local accentCorner = Instance.new("UICorner")
+	accentCorner.CornerRadius = UDim.new(1, 0)
+	accentCorner.Parent = accent
+
+	local function badgeLabel(name, y, height, font, maxSize, minSize)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.Position = UDim2.new(0, 12, 0, y)
+		label.Size = UDim2.new(1, -22, 0, height)
+		label.BackgroundTransparency = 1
+		label.Font = font
+		label.TextScaled = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.Text = ""
+		label.Parent = badge
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = maxSize
+		limit.MinTextSize = minSize
+		limit.Parent = label
+		return label
+	end
+	local badgeTitle = badgeLabel("Title", 4, 18, Enum.Font.GothamBlack, 15, 9)
+	local badgeEffect = badgeLabel("Effect", 23, 34, Enum.Font.GothamBold, 12, 8)
+	badgeEffect.TextColor3 = Color3.fromRGB(224, 230, 238)
+	local chargeLabel = badgeLabel("StormCharge", 56, 14, Enum.Font.GothamBold, 11, 8)
+	chargeLabel.TextColor3 = STORM_CHARGE_COLOR
+	chargeLabel.Visible = false
+
+	local chargeBarBack = Instance.new("Frame")
+	chargeBarBack.Name = "StormChargeBar"
+	chargeBarBack.Position = UDim2.new(0, 12, 0, 73)
+	chargeBarBack.Size = UDim2.new(1, -22, 0, 5)
+	chargeBarBack.BackgroundColor3 = Color3.fromRGB(30, 38, 48)
+	chargeBarBack.BorderSizePixel = 0
+	chargeBarBack.Visible = false
+	chargeBarBack.Parent = badge
+	local chargeBarCorner = Instance.new("UICorner")
+	chargeBarCorner.CornerRadius = UDim.new(1, 0)
+	chargeBarCorner.Parent = chargeBarBack
+	local chargeBarFill = Instance.new("Frame")
+	chargeBarFill.Name = "Fill"
+	chargeBarFill.Size = UDim2.fromScale(0, 1)
+	chargeBarFill.BackgroundColor3 = STORM_CHARGE_COLOR
+	chargeBarFill.BorderSizePixel = 0
+	chargeBarFill.Parent = chargeBarBack
+	local chargeFillCorner = Instance.new("UICorner")
+	chargeFillCorner.CornerRadius = UDim.new(1, 0)
+	chargeFillCorner.Parent = chargeBarFill
+
+	local shownKind = nil
+	local badgeColor = Color3.fromRGB(120, 145, 155)
+	local chargeAttr = tonumber(workspace:GetAttribute("StormCharge")) or 0
+	local chargeSyncAt = os.clock()
+	local chargeFlash = 0
+
+	workspace:GetAttributeChangedSignal("StormCharge"):Connect(function()
+		chargeAttr = tonumber(workspace:GetAttribute("StormCharge")) or 0
+		chargeSyncAt = os.clock()
+	end)
+	workspace:GetAttributeChangedSignal("StormChargeSeq"):Connect(function()
+		chargeFlash = 1
+	end)
+
+	local function applyWeather(kind)
+		shownKind = kind
+		local info = WEATHER_INFO[kind]
+		if not info then
+			badge.Visible = false
+			return
+		end
+		local storm = kind == "thunderstorm"
+		badgeColor = info.color
+		badgeTitle.Text = "WEATHER  -  " .. info.title
+		badgeTitle.TextColor3 = info.color
+		badgeEffect.Text = info.effect
+		badgeEffect.Size = UDim2.new(1, -22, 0, storm and 18 or 34)
+		accent.BackgroundColor3 = info.color
+		badge.Size = UDim2.new(isTouchDevice and 0.36 or 0.31, 0, 0, storm and 84 or 62)
+		chargeLabel.Visible = storm
+		chargeBarBack.Visible = storm
+		chargeBarFill.Visible = storm
+		badgeStroke.Color = info.color
+		badgeStroke.Thickness = 1.2
+		badgeStroke.Transparency = 0.28
+	end
+
+	RunService.RenderStepped:Connect(function(dt)
+		local now = os.clock()
+		chargeFlash = math.max(0, chargeFlash - dt * 1.8)
+		local kind = workspace:GetAttribute("Weather") or "clear"
+		if kind ~= shownKind then
+			applyWeather(kind)
+		end
+		local info = WEATHER_INFO[kind]
+		if not info then
+			if badge.Visible then
+				badge.Visible = false
+			end
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local visible = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
+			and not thirdPersonActive() and root.Position.Y > -20
+		if badge.Visible ~= visible then
+			badge.Visible = visible
+		end
+		if not visible then
+			return
+		end
+
+		local storm = kind == "thunderstorm"
+		-- Smooth countdown between the server's half-second StormCharge updates.
+		local charge = math.max(0, chargeAttr - math.max(0, now - chargeSyncAt))
+		local chargedOn = storm and charge > 0.05
+		if chargedOn then
+			local pct = math.clamp(charge / STORM_CHARGE_SECONDS, 0, 1)
+			chargeLabel.Text = string.format("STORM CHARGE  %ds  -  ENERGY WEAPONS +35%%", math.ceil(charge - 0.05))
+			chargeLabel.TextColor3 = STORM_CHARGE_COLOR
+			chargeBarFill.Size = UDim2.fromScale(pct, 1)
+			chargeBarFill.BackgroundColor3 = STORM_CHARGE_COLOR
+		else
+			chargeLabel.Text = "WAITING FOR A LIGHTNING STRIKE..."
+			chargeLabel.TextColor3 = Color3.fromRGB(168, 178, 192)
+			chargeBarFill.Size = UDim2.fromScale(0, 1)
+		end
+		-- A fresh strike flashes the badge outline cyan; while charged it keeps
+		-- a steady electric tint so you know your energy gun is supercharged.
+		local flashMix = math.clamp(chargeFlash, 0, 1)
+		local lit = math.max(flashMix, chargedOn and 0.45 or 0)
+		badgeStroke.Color = badgeColor:Lerp(STORM_CHARGE_COLOR, lit)
+		badgeStroke.Thickness = 1.2 + 2.0 * flashMix
+		badgeStroke.Transparency = 0.28 - 0.2 * flashMix
+	end)
+end
+
 -- CURE PULSE (client): when the infection is ended the server bumps workspace
 -- attribute "CurePulseSeq" (with CurePulseX / CurePulseZ at the beacon). Draw
 -- two expanding cyan-green domes sweeping over the whole town plus a soft
@@ -1339,13 +1544,20 @@ do
 		table.insert(bars, { frame = bar, ox = corner[1] * 10, oy = corner[2] * 10 })
 	end
 
+	local ENERGY_GUNS = { tesla = true, railgun = true, plasma = true, frostcannon = true }
 	local hitStart = 0
 	local hitIsKill = false
+	local hitCharged = false
 
 	local function triggerHit(isKill)
 		local now = os.clock()
+		-- STORM CHARGE (thunderstorm): hits from ENERGY weapons flash electric cyan.
+		local equipped = player:GetAttribute("EquippedWeapon") or ""
+		local charged = ENERGY_GUNS[equipped] == true
+			and (tonumber(workspace:GetAttribute("StormCharge")) or 0) > 0
 		if isKill then
 			hitIsKill = true
+			hitCharged = charged
 			hitStart = now
 		else
 			-- A kill bump arrives right after its hit bump; do not downgrade it
@@ -1354,6 +1566,7 @@ do
 				return
 			end
 			hitIsKill = false
+			hitCharged = charged
 			hitStart = now
 		end
 	end
@@ -1379,10 +1592,18 @@ do
 		local t = elapsed / duration
 		local alpha = math.clamp((1 - t) * 1.2, 0, 1)
 		local punch = math.min(1, t * 6)
-		local scale = hitIsKill and (1.45 - 0.4 * punch) or (1.25 - 0.25 * punch)
-		local color = hitIsKill and Color3.fromRGB(255, 110, 84) or Color3.fromRGB(255, 255, 255)
-		local length = (hitIsKill and 13 or 10) * scale
-		local thickness = hitIsKill and 3.5 or 3
+		local chargedHit = hitCharged and not hitIsKill
+		local scale = hitIsKill and (1.45 - 0.4 * punch) or ((chargedHit and 1.38 or 1.25) - 0.25 * punch)
+		local color
+		if hitIsKill then
+			color = Color3.fromRGB(255, 110, 84)
+		elseif chargedHit then
+			color = Color3.fromRGB(132, 238, 255)
+		else
+			color = Color3.fromRGB(255, 255, 255)
+		end
+		local length = (hitIsKill and 13 or (chargedHit and 11.5 or 10)) * scale
+		local thickness = hitIsKill and 3.5 or (chargedHit and 3.4 or 3)
 		marker.Visible = true
 		for _, entry in ipairs(bars) do
 			entry.frame.Size = UDim2.fromOffset(thickness, length)
@@ -1521,6 +1742,8 @@ do
 		landmarkLabels[index] = makeLabel("Landmark" .. index, info.color, 2, 12)
 	end
 	local waypointLabel = makeLabel("Waypoint", Color3.fromRGB(130, 255, 225), 3, 12)
+	local ashLabel = makeLabel("AshfallNote", Color3.fromRGB(238, 184, 128), 4, 12)
+	ashLabel.TextXAlignment = Enum.TextXAlignment.Center
 
 	local function placeOnStrip(label, bearing, heading, text, baseColor, dist)
 		local rel = wrap180(bearing - heading)
@@ -1584,17 +1807,45 @@ do
 			end
 		end
 
-		for index, info in ipairs(LANDMARKS) do
-			local dx, dz = info.x - px, info.z - pz
-			local dist = math.sqrt(dx * dx + dz * dz)
-			local bearing = math.deg(math.atan2(dx, dz))
-			placeOnStrip(landmarkLabels[index], bearing, heading, info.text, info.color, dist)
-		end
-
+		-- ASH FALL hides the fixed FORT / HOSPITAL / FOREST landmarks and turns
+		-- the strip ashen; the finale waypoint (if any) still works. The weather
+		-- badge under the left HUD column explains why the landmarks vanished.
+		local ashfall = workspace:GetAttribute("Weather") == "ashfall"
 		local wlabel = player:GetAttribute("ObjectiveLabel")
 		local wx = tonumber(player:GetAttribute("ObjectiveX"))
 		local wz = tonumber(player:GetAttribute("ObjectiveZ"))
-		if wlabel and wx and wz then
+		local hasWaypoint = wlabel ~= nil and wx ~= nil and wz ~= nil
+
+		if ashfall then
+			for index = 1, #LANDMARKS do
+				landmarkLabels[index].Visible = false
+			end
+			stripStroke.Color = Color3.fromRGB(214, 160, 118)
+			stripStroke.Transparency = 0.3
+			if hasWaypoint then
+				ashLabel.Visible = false
+			else
+				local ashText = "ASH FALL  -  COMPASS LANDMARKS LOST"
+				local aw = textWidth(ashText, 12)
+				ashLabel.Text = ashText
+				ashLabel.Size = UDim2.fromOffset(aw + 6, 18)
+				ashLabel.Position = UDim2.fromOffset(math.floor((STRIP_W - aw) * 0.5), 19)
+				ashLabel.TextColor3 = Color3.fromRGB(238, 184, 128)
+				ashLabel.Visible = true
+			end
+		else
+			ashLabel.Visible = false
+			stripStroke.Color = Color3.fromRGB(120, 145, 155)
+			stripStroke.Transparency = 0.62
+			for index, info in ipairs(LANDMARKS) do
+				local dx, dz = info.x - px, info.z - pz
+				local dist = math.sqrt(dx * dx + dz * dz)
+				local bearing = math.deg(math.atan2(dx, dz))
+				placeOnStrip(landmarkLabels[index], bearing, heading, info.text, info.color, dist)
+			end
+		end
+
+		if hasWaypoint then
 			local dx, dz = wx - px, wz - pz
 			local dist = math.sqrt(dx * dx + dz * dz)
 			local bearing = math.deg(math.atan2(dx, dz))
@@ -1678,6 +1929,321 @@ do
 			end
 			if wasDowned then
 				wasDowned = false
+			end
+		end
+	end)
+end
+
+----------------------------------------------------------------
+-- LOW-HP WARNING + HIT DIRECTION (client)
+-- Below 35% HP the screen edges pulse red like a heartbeat (faster and
+-- deeper below 15% - "CRITICAL HEALTH") and a warning appears under the
+-- crosshair. While downed the Downed overlay takes over. Every landed hit
+-- also flashes the edges; when the server included HurtFromX / HurtFromZ
+-- (bumped with HurtSeq), a red chevron around the crosshair points toward the
+-- attacker for about a second - up to 4 at once, refreshed on every hit, and
+-- it keeps tracking the source as you turn the camera.
+----------------------------------------------------------------
+do
+	local WARN_FRACTION = 0.35
+	local CRITICAL_FRACTION = 0.15
+	local ARROW_LIFE = 0.95
+	local ARROW_SLOTS = 4
+
+	local lowGui = Instance.new("ScreenGui")
+	lowGui.Name = "LowHealthWarning"
+	lowGui.ResetOnSpawn = false
+	lowGui.IgnoreGuiInset = true
+	lowGui.DisplayOrder = 25
+	lowGui.Parent = playerGui
+
+	-- 1) Red screen-edge vignette: 4 edge frames with UIGradient fading toward
+	-- the middle of the screen, so it reads as a soft vignette, not 4 bars.
+	local function makeEdge(name, size, position, anchor, rotation)
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.Size = size
+		frame.Position = position
+		frame.AnchorPoint = anchor
+		frame.BackgroundColor3 = Color3.fromRGB(255, 60, 44)
+		frame.BackgroundTransparency = 1
+		frame.BorderSizePixel = 0
+		frame.Active = false
+		frame.Parent = lowGui
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = rotation
+		gradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.45, 0.35),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		gradient.Parent = frame
+		return frame
+	end
+	local edgeTop = makeEdge("Top", UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), Vector2.new(0, 0), 90)
+	local edgeBottom = makeEdge("Bottom", UDim2.fromScale(1, 0.32), UDim2.fromScale(0, 1), Vector2.new(0, 1), 270)
+	local edgeLeft = makeEdge("Left", UDim2.fromScale(0.24, 1), UDim2.fromScale(0, 0), Vector2.new(0, 0), 0)
+	local edgeRight = makeEdge("Right", UDim2.fromScale(0.24, 1), UDim2.fromScale(1, 0), Vector2.new(1, 0), 180)
+	local edges = { edgeTop, edgeBottom, edgeLeft, edgeRight }
+
+	-- 2) Warning text: sits below the crosshair, outside the arrow ring.
+	local warnTitle = Instance.new("TextLabel")
+	warnTitle.Name = "WarningTitle"
+	warnTitle.AnchorPoint = Vector2.new(0.5, 0.5)
+	warnTitle.Position = UDim2.new(0.5, 0, 0.5, 150)
+	warnTitle.Size = UDim2.new(1, -60, 0, 32)
+	warnTitle.BackgroundTransparency = 1
+	warnTitle.Font = Enum.Font.GothamBlack
+	warnTitle.TextScaled = true
+	warnTitle.TextColor3 = Color3.fromRGB(255, 96, 78)
+	warnTitle.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	warnTitle.TextStrokeTransparency = 1
+	warnTitle.TextTransparency = 1
+	warnTitle.Text = "LOW HEALTH"
+	warnTitle.Visible = false
+	warnTitle.Parent = lowGui
+	local warnTitleLimit = Instance.new("UITextSizeConstraint")
+	warnTitleLimit.MaxTextSize = 26
+	warnTitleLimit.MinTextSize = 14
+	warnTitleLimit.Parent = warnTitle
+
+	local warnSub = Instance.new("TextLabel")
+	warnSub.Name = "WarningSub"
+	warnSub.AnchorPoint = Vector2.new(0.5, 0.5)
+	warnSub.Position = UDim2.new(0.5, 0, 0.5, 178)
+	warnSub.Size = UDim2.new(1, -30, 0, 22)
+	warnSub.BackgroundTransparency = 1
+	warnSub.Font = Enum.Font.GothamBold
+	warnSub.TextScaled = true
+	warnSub.TextColor3 = Color3.fromRGB(255, 226, 206)
+	warnSub.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	warnSub.TextStrokeTransparency = 1
+	warnSub.TextTransparency = 1
+	warnSub.Text = ""
+	warnSub.Visible = false
+	warnSub.Parent = lowGui
+	local warnSubLimit = Instance.new("UITextSizeConstraint")
+	warnSubLimit.MaxTextSize = 14
+	warnSubLimit.MinTextSize = 9
+	warnSubLimit.Parent = warnSub
+
+	-- 3) Hit-direction arrows: a red chevron per recent hit, drawn on a ring
+	-- around the crosshair pointing outward toward the damage source.
+	local arrowGui = Instance.new("ScreenGui")
+	arrowGui.Name = "IncomingDamageArrows"
+	arrowGui.ResetOnSpawn = false
+	arrowGui.IgnoreGuiInset = true
+	arrowGui.DisplayOrder = 28
+	arrowGui.Parent = playerGui
+
+	local function makeArrow(index)
+		local holder = Instance.new("Frame")
+		holder.Name = "HitArrow" .. index
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = UDim2.fromScale(0.5, 0.5)
+		holder.Size = UDim2.fromOffset(34, 34)
+		holder.BackgroundTransparency = 1
+		holder.BorderSizePixel = 0
+		holder.Visible = false
+		holder.Parent = arrowGui
+		local function makeBar(name, offsetX, rotation)
+			local bar = Instance.new("Frame")
+			bar.Name = name
+			bar.AnchorPoint = Vector2.new(0.5, 0.5)
+			bar.Position = UDim2.new(0.5, offsetX, 0.5, 0)
+			bar.Size = UDim2.fromOffset(5, 21)
+			bar.BackgroundColor3 = Color3.fromRGB(255, 92, 70)
+			bar.BorderSizePixel = 0
+			bar.Rotation = rotation
+			bar.Parent = holder
+			return bar
+		end
+		-- Left bar leans right (+42) and right bar leans left (-42): they meet
+		-- at the top like a "^" chevron, so holder.Rotation = 0 points ahead.
+		local barL = makeBar("BarL", -7, 42)
+		local barR = makeBar("BarR", 7, -42)
+		return {
+			holder = holder,
+			barL = barL,
+			barR = barR,
+			start = 0,
+			fromX = 0,
+			fromZ = 0,
+			dmg = 0,
+			active = false,
+		}
+	end
+
+	local arrowSlots = {}
+	for index = 1, ARROW_SLOTS do
+		arrowSlots[index] = makeArrow(index)
+	end
+	local nextArrow = 1
+	local lastHurtSeq = tonumber(player:GetAttribute("HurtSeq")) or 0
+	local hitFlash = 0
+	local smoothed = 0
+	local textShown = 0
+	local warnState = 0
+
+	RunService.RenderStepped:Connect(function(dt)
+		local now = os.clock()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local downed = player:GetAttribute("Downed") == true
+		local inLobby = player:GetAttribute("LobbyThirdPerson") == true
+		local alive = humanoid ~= nil and humanoid.Health > 0 and not downed and not inLobby
+
+		-- A landed hit: flash the edges and, if the server sent a source
+		-- position, start an arrow toward it.
+		hitFlash = math.max(0, hitFlash - dt * 3.2)
+		local hurtSeq = tonumber(player:GetAttribute("HurtSeq")) or 0
+		if hurtSeq ~= lastHurtSeq then
+			lastHurtSeq = hurtSeq
+			hitFlash = 1
+			local fx = tonumber(player:GetAttribute("HurtFromX"))
+			local fz = tonumber(player:GetAttribute("HurtFromZ"))
+			if fx and fz then
+				local slot = arrowSlots[nextArrow]
+				nextArrow = nextArrow % ARROW_SLOTS + 1
+				slot.fromX = fx
+				slot.fromZ = fz
+				slot.dmg = tonumber(player:GetAttribute("HurtAmt")) or 0
+				slot.start = now
+				slot.active = true
+			end
+		end
+
+		-- Low-HP state: 0 at full health, 0.35 just below 35%, 1 at 1 HP.
+		local frac = 1
+		if alive and humanoid.MaxHealth > 0 then
+			frac = humanoid.Health / humanoid.MaxHealth
+		end
+		local target = 0
+		if alive and frac < WARN_FRACTION then
+			target = 0.35 + 0.65 * math.clamp(1 - frac / WARN_FRACTION, 0, 1)
+		end
+		if alive then
+			smoothed += (target - smoothed) * math.min(1, dt * 5.5)
+		else
+			smoothed = 0
+		end
+		local textTarget = (alive and frac < WARN_FRACTION) and 1 or 0
+		textShown += (textTarget - textShown) * math.min(1, dt * 8)
+		if not alive then
+			textShown = 0
+		end
+
+		-- Double-beat "lub-dub" pulse; faster as health drops.
+		local rate = 1.0 + 0.7 * smoothed
+		local phase = (now * rate) % 1
+		local beat = math.exp(-((phase - 0.08) / 0.06) ^ 2) + 0.62 * math.exp(-((phase - 0.27) / 0.08) ^ 2)
+		beat = math.min(1, beat)
+
+		local criticalMix = alive and math.clamp(1 - frac / CRITICAL_FRACTION, 0, 1) or 0
+		local critical = alive and frac <= CRITICAL_FRACTION and frac < WARN_FRACTION
+		local edgeColor = Color3.fromRGB(
+			255,
+			math.floor(74 - 36 * criticalMix),
+			math.floor(58 - 30 * criticalMix)
+		)
+		local lowAlpha = smoothed * (0.40 + 0.55 * beat)
+		local flashAlpha = hitFlash * 0.45
+		local alpha = 0
+		if alive then
+			alpha = math.clamp(math.max(lowAlpha, flashAlpha), 0, 0.92)
+		end
+		for _, edge in ipairs(edges) do
+			edge.BackgroundColor3 = edgeColor
+			edge.BackgroundTransparency = 1 - alpha
+		end
+
+		-- Warning text + placement relative to the arrow ring.
+		local camera = workspace.CurrentCamera
+		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		local arrowRadius = math.clamp(math.min(viewport.X, viewport.Y) * 0.155, 52, 112)
+		local titleOffset = arrowRadius + 44
+		warnTitle.Position = UDim2.new(0.5, 0, 0.5, titleOffset)
+		warnSub.Position = UDim2.new(0.5, 0, 0.5, titleOffset + 28)
+		local wantState = 0
+		if alive and frac < WARN_FRACTION and textShown > 0.02 then
+			wantState = critical and 2 or 1
+		end
+		if wantState ~= warnState then
+			warnState = wantState
+			if wantState == 2 then
+				warnTitle.Text = "CRITICAL HEALTH"
+				warnSub.Text = "FIND A MEDKIT NOW - ONE MORE HIT MAY DOWN YOU"
+			elseif wantState == 1 then
+				warnTitle.Text = "LOW HEALTH"
+				warnSub.Text = "EAT FOOD OR GRAB A MEDKIT TO HEAL"
+			end
+		end
+		local textAlpha = math.clamp(textShown * (0.72 + 0.28 * beat), 0, 1)
+		local showText = textShown > 0.02
+		warnTitle.Visible = showText
+		warnSub.Visible = showText
+		if showText then
+			warnTitle.TextColor3 = Color3.fromRGB(
+				255,
+				math.floor(96 - 34 * criticalMix),
+				math.floor(78 - 28 * criticalMix)
+			)
+			warnTitle.TextTransparency = 1 - textAlpha
+			warnTitle.TextStrokeTransparency = 1 - textAlpha * 0.8
+			warnSub.TextTransparency = 1 - textAlpha * 0.95
+			warnSub.TextStrokeTransparency = 1 - textAlpha * 0.75
+		end
+
+		-- Hit-direction arrows (skipped when downed / dead / in the lobby).
+		local canArrows = alive and camera ~= nil and root ~= nil
+		for _, slot in ipairs(arrowSlots) do
+			if slot.active then
+				local elapsed = now - slot.start
+				if elapsed >= ARROW_LIFE or not canArrows then
+					slot.active = false
+					slot.holder.Visible = false
+				else
+					local t = elapsed / ARROW_LIFE
+					local dx = slot.fromX - root.Position.X
+					local dz = slot.fromZ - root.Position.Z
+					local mag = math.sqrt(dx * dx + dz * dz)
+					local nx, nz = 0, 1
+					if mag > 0.001 then
+						nx, nz = dx / mag, dz / mag
+					end
+					local look = camera.CFrame.LookVector
+					local flatLook = Vector3.new(look.X, 0, look.Z)
+					if flatLook.Magnitude < 0.001 then
+						flatLook = Vector3.new(0, 0, 1)
+					end
+					flatLook = flatLook.Unit
+					local right = camera.CFrame.RightVector
+					local flatRight = Vector3.new(right.X, 0, right.Z)
+					if flatRight.Magnitude < 0.001 then
+						flatRight = Vector3.new(1, 0, 0)
+					end
+					flatRight = flatRight.Unit
+					local forwardDot = nx * flatLook.X + nz * flatLook.Z
+					local rightDot = nx * flatRight.X + nz * flatRight.Z
+					local rel = math.atan2(rightDot, forwardDot) -- 0 ahead, +pi/2 right
+					local grow = 0.82 + 0.26 * math.min(1, t * 2.2)
+					local px = math.sin(rel) * arrowRadius * grow
+					local py = -math.cos(rel) * arrowRadius * grow
+					local fade = math.clamp((1 - t) * 1.6, 0, 1)
+					local punch = 1
+						+ 0.35 * math.clamp(1 - t * 5, 0, 1)
+						+ 0.22 * math.clamp(slot.dmg / 40, 0, 1)
+					slot.holder.Position = UDim2.new(0.5, px, 0.5, py)
+					slot.holder.Rotation = math.deg(rel)
+					slot.holder.Visible = true
+					slot.barL.Size = UDim2.fromOffset(5 * punch, 21 * punch)
+					slot.barR.Size = UDim2.fromOffset(5 * punch, 21 * punch)
+					slot.barL.Position = UDim2.new(0.5, -7 * punch, 0.5, 0)
+					slot.barR.Position = UDim2.new(0.5, 7 * punch, 0.5, 0)
+					slot.barL.BackgroundTransparency = 1 - fade
+					slot.barR.BackgroundTransparency = 1 - fade
+				end
 			end
 		end
 	end)
