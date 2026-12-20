@@ -245,6 +245,11 @@ local CONFIG = {
 	-- current run; a taken gun rack restocks after gunRackRespawn seconds.
 	gunRackRespawn = 150,
 
+	-- House closets + bandages (v59): one lootable closet per residential
+	-- house; 60% gun / 25% medkit / 15% bandage, restocks after 150s.
+	closetRespawn = 150,
+	bandageHeal = 25,
+
 	-- Crafting, traps and roadkill (v56). Materials (scrap metal, copper,
 	-- silver) come from world pickups and zombie drops; the crafting bench
 	-- (C) turns them plus wood / fuel cans into placeable traps.
@@ -1387,6 +1392,8 @@ local State = {
 	-- Food & water pouch (v58): two carried consumable slots per player.
 	foodSlots = {},
 	foodUseAt = {},
+	-- House closets (v59): server-wide list of live wardrobe closets.
+	closets = {},
 	barricades = {},
 	barricadeGrid = {},
 	barricadeCount = {},
@@ -7303,7 +7310,7 @@ local function dropWeaponPickup(weaponId, player)
 	billboard.StudsOffset = Vector3.new(0, 2, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 40
-	billboard.Parent = body
+	-- v59: no text on items - label stays detached from the world
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.6, 0)
@@ -7597,7 +7604,7 @@ do
 		billboard.StudsOffset = Vector3.new(0, 3.8, 0)
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 500
-		billboard.Parent = body
+		-- v59: no text on items - label stays detached from the world
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 0.55)
 		label.BackgroundTransparency = 1
@@ -8028,9 +8035,11 @@ local function makeLamp(position, brightness, range)
 	light.Parent = bulb
 end
 
--- Physical wooden sign board. Building name labels are no longer drawn above
--- the town (they floated through walls and buried the view); only the handful
--- of info boards pass withText = true to show lettering on the board.
+-- Physical wooden sign board. v59: building names are shown again, but small
+-- (150-220 x 36, max 19px, down from the old 300x70 / 34px labels) and only
+-- within 150 studs. Info boards (withText = true) wrap longer text inside a
+-- compact 280-wide card (46 tall for short labels, 100 tall for multi-line or
+-- long text) with an 18px cap, down from 34px.
 local function makeSign(text, position, width, withText)
 	local board = newPart({
 		Name = "Sign",
@@ -8042,14 +8051,14 @@ local function makeSign(text, position, width, withText)
 		CanQuery = false,
 	}, workspace)
 
-	if withText ~= true then
-		return
-	end
-
+	local infoBoard = withText == true
+	local multiline = string.find(text, "\n") ~= nil
+	local tallInfo = multiline or #text > 40
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(300, 70)
+	billboard.Size = infoBoard and UDim2.fromOffset(280, tallInfo and 100 or 46)
+		or UDim2.fromOffset(math.clamp((width or 10) * 9 + 40, 150, 220), multiline and 50 or 36)
 	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 320
+	billboard.MaxDistance = 150
 	billboard.Parent = board
 
 	local label = Instance.new("TextLabel")
@@ -8057,13 +8066,14 @@ local function makeSign(text, position, width, withText)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
+	label.TextWrapped = infoBoard or multiline
 	label.TextColor3 = Color3.fromRGB(255, 226, 160)
 	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 	label.TextStrokeTransparency = 0.2
 	label.Text = text
 	label.Parent = billboard
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 34
+	limit.MaxTextSize = infoBoard and 18 or 19
 	limit.Parent = label
 end
 
@@ -8824,7 +8834,7 @@ local function makeFood(position, kind)
 	billboard.StudsOffset = Vector3.new(0, 1.5, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 35
-	billboard.Parent = parts[1]
+	-- v59: no text on items - label stays detached from the world
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.55, 0)
@@ -8988,7 +8998,7 @@ local function makeFlashlightPickup(position)
 	billboard.StudsOffset = Vector3.new(0, 1.4, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 40
-	billboard.Parent = body
+	-- v59: no text on items - label stays detached from the world
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -9037,7 +9047,7 @@ local function makeCashStash(position, amount, id)
 	billboard.StudsOffset = Vector3.new(0, 1.4, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 40
-	billboard.Parent = top
+	-- v59: no text on items - label stays detached from the world
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.6, 0)
@@ -9119,7 +9129,7 @@ local function makeGunRack(weaponId, position)
 	billboard.StudsOffset = Vector3.new(0, 4.1, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 50
-	billboard.Parent = stand
+	-- v59: no text on items - label stays detached from the world
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.6, 0)
@@ -9423,24 +9433,30 @@ local function addRubble(cx, cz)
 	end
 end
 
+-- v59: residential houses hold at most 3 loose pickups - up to two food/water
+-- items on the table plus the cash stash when the house has one. Flashlights,
+-- wood piles and upstairs snack stashes were removed; the house closet is the
+-- real loot now (see HOUSE CLOSETS + BANDAGES before BOOT).
 local function furnishHouse(cx, cz, w, d, foods, flashlight, cashAmount, cashId)
 	makeTable(cx, cz + 3, 8, 3.5, 2.3)
-	for index, kind in ipairs(foods) do
-		local x = cx + (index - (#foods + 1) * 0.5) * 3.6
+	local picks = {}
+	for _, kind in ipairs(foods or {}) do
+		if #picks < 2 then
+			table.insert(picks, kind)
+		end
+	end
+	for _, fallback in ipairs({ "water", "beans" }) do
+		if #picks >= 2 then
+			break
+		end
+		table.insert(picks, fallback)
+	end
+	for index, kind in ipairs(picks) do
+		local x = cx + (index - (#picks + 1) * 0.5) * 3.2
 		makeFoodOnTable(kind, x, cz + 3, 2.3)
 	end
-	makeFoodOnTable("water", cx + 3.3, cz + 3, 2.3)
-
-	if flashlight then
-		makeTable(cx - w * 0.27, cz - 2, 4.5, 3, 1.8)
-		makeFlashlightPickup(Vector3.new(cx - w * 0.27, 1.825, cz - 2))
-	end
-
 	if cashAmount and cashAmount > 0 then
 		makeCashStash(Vector3.new(cx + w * 0.3, 0, cz + d * 0.22), cashAmount, cashId)
-	end
-	if State.makeWoodPickup then
-		State.makeWoodPickup(cx - w * 0.3, cz - d * 0.26, 0.3)
 	end
 end
 
@@ -9494,10 +9510,9 @@ local function addUpstairs(cx, cz, w, d, cashAmount, cashId)
 	truss.Material = Enum.Material.SmoothPlastic
 	truss.Parent = workspace
 
-	makeFoodOnTop("medkit", cx - 4, cz + 4, platformY + 0.15)
-	makeFoodOnTop("soda", cx - 4, cz - 2, platformY + 0.15)
-	makeCashStash(Vector3.new(cx + 5, platformY - 0.07, cz - 3), cashAmount, cashId)
-	makeFlashlightPickup(Vector3.new(cx + 3, platformY + 0.05, cz + 1))
+	-- v59: no loose pickups upstairs - the landing is decor only so a house
+	-- never exceeds its 3-item budget (the cashAmount / cashId params remain
+	-- for the existing placeTwoStory call).
 end
 
 ----------------------------------------------------------------
@@ -10456,7 +10471,7 @@ end
 	local function bunkerSign(text, position, width, color)
 		local board = part("BunkerSignBoard", Vector3.new(width, 1.6, 0.3), CFrame.new(position), Color3.fromRGB(16, 26, 30), Enum.Material.Metal)
 		local billboard = Instance.new("BillboardGui")
-		billboard.Size = UDim2.fromOffset(width * 34, 62)
+		billboard.Size = UDim2.fromOffset(math.clamp(width * 22, 90, 230), 42)
 		billboard.AlwaysOnTop = false
 		billboard.MaxDistance = 95
 		billboard.Parent = board
@@ -10471,7 +10486,7 @@ end
 		label.Text = text
 		label.Parent = billboard
 		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 28
+		limit.MaxTextSize = 17
 		limit.Parent = label
 	end
 
@@ -11009,7 +11024,7 @@ local function buildWorld()
 	coolerGui.StudsOffset = Vector3.new(0, 3.3, 0)
 	coolerGui.AlwaysOnTop = true
 	coolerGui.MaxDistance = 34
-	coolerGui.Parent = cooler
+	-- v59: no text on items - label stays detached from the world
 	local coolerTitle = Instance.new("TextLabel")
 	coolerTitle.Size = UDim2.new(1, 0, 0.52, 0)
 	coolerTitle.BackgroundTransparency = 1
@@ -11342,7 +11357,14 @@ local function buildWorld()
 		local seat = Instance.new("VehicleSeat")
 		seat.Name = "DriverSeat"
 		seat.Size = Vector3.new(1.4, 0.35, 1.4)
-		seat.CFrame = base * (isJeep and CFrame.new(0.45, 2.45, 0.45) or CFrame.new(0.15, 2.35, 0.55))
+		-- v59: a Seat's sitter faces its LookVector (-Z local), so rotate the
+		-- seat -90 degrees on Y to face the car's nose (+X local). Seated lower
+		-- so the driver sits in the cabin instead of perching on top, and the
+		-- old sideways orientation (which made the avatar look standing and
+		-- scrambled W/S/A/D) is fixed.
+		seat.CFrame = base
+			* (isJeep and CFrame.new(-0.15, 2.15, 0.45) or CFrame.new(-0.15, 1.95, 0.50))
+			* CFrame.Angles(0, -math.rad(90), 0)
 		seat.Color = Color3.fromRGB(44, 46, 54)
 		seat.Material = Enum.Material.SmoothPlastic
 		seat.TopSurface = Enum.SurfaceType.Smooth
@@ -11380,7 +11402,7 @@ local function buildWorld()
 		billboard.StudsOffset = Vector3.new(0, isJeep and 4.2 or 3.5, 0)
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 34
-		billboard.Parent = body
+		-- v59: no text on items - label stays detached from the world
 		local title = Instance.new("TextLabel")
 		title.Size = UDim2.new(1, 0, isJeep and 0.34 or 0.48, 0)
 		title.BackgroundTransparency = 1
@@ -11450,10 +11472,16 @@ local function buildWorld()
 				return
 			end
 			if vehicle.seat:Sit(hum) then
+				-- Make sure the seated pose sticks (v59: the avatar could stay
+				-- standing on the car when the seat pointed sideways).
+				hum.Sit = true
 				if vehicle.fuel <= 0 then
 					notify(player, "OUT OF FUEL - REFUEL AT THE FUEL TANK WITH A FUEL CAN")
 				else
-					notify(player, "DRIVING - W/S GO + REVERSE, A/D STEER, SPACE TO HOP OUT")
+					notify(player, string.format(
+						"DRIVING - TANK %d%% - W/S GO + REVERSE, A/D STEER, SPACE TO HOP OUT",
+						math.floor(vehicle.fuel + 0.5)
+					))
 				end
 			end
 		end)
@@ -11649,7 +11677,7 @@ local function buildWorld()
 		billboard.StudsOffset = Vector3.new(0, isWood and 1.9 or 2.3, 0)
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 30
-		billboard.Parent = main
+		-- v59: no text on items - label stays detached from the world
 		local title = Instance.new("TextLabel")
 		title.Size = UDim2.new(1, 0, 0.52, 0)
 		title.BackgroundTransparency = 1
@@ -11753,8 +11781,8 @@ local function buildWorld()
 	State.makeFuelPickup(-179, 18.5, 0.3)
 	State.makeFuelPickup(-36, -62, 0.08)
 	State.makeFuelPickup(30, -22, 0.03)
-	State.makeFuelPickup(-55.2, 3, 0.3)
-	State.makeFuelPickup(226.5, 2.5, 0.3)
+	State.makeFuelPickup(-64, 27.5, 0.12)   -- front of House A (v59, was inside)
+	State.makeFuelPickup(236, 27.5, 0.12)  -- front of House B (v59, was inside)
 	State.makeWoodPickup(100, 118, 0.03)
 	State.makeWoodPickup(112, 118, 0.03)
 	State.makeWoodPickup(-132, 111, 0.1)
@@ -11778,8 +11806,8 @@ local function buildWorld()
 	State.makeMaterialPickup("metal", 24, -8, 0.3)       -- school
 	State.makeMaterialPickup("metal", 146, -186, 0.3)    -- Rotten Roost Farm
 	State.makeMaterialPickup("metal", -140, -152, 0.3)   -- K9 Kennel
-	State.makeMaterialPickup("metal", 200, 18, 0.3)      -- House B
-	State.makeMaterialPickup("metal", -50, 3, 0.3)       -- House A
+	State.makeMaterialPickup("metal", 206, 27.5, 0.12)   -- yard of House B (v59, was inside)
+	State.makeMaterialPickup("metal", -35, 27.5, 0.12)   -- sidewalk in front of House A, clear of the (-40,27) streetlight (v59, was inside)
 	State.makeMaterialPickup("copper", 4, 58, 0.16)      -- Fort Rd north
 	State.makeMaterialPickup("copper", -130, 44, 0.16)   -- Main St west
 	State.makeMaterialPickup("copper", 200, 44, 0.16)    -- Main St east
@@ -11792,7 +11820,7 @@ local function buildWorld()
 	State.makeMaterialPickup("copper", 128, -188, 0.3)   -- Rotten Roost Farm
 	State.makeMaterialPickup("copper", -176, -134, 0.3)  -- K9 Kennel
 	State.makeMaterialPickup("copper", -180, 12, 0.3)    -- warehouse
-	State.makeMaterialPickup("copper", -126, 78, 0.3)    -- House C
+	State.makeMaterialPickup("copper", -126, 52, 0.12)   -- front of House C, off the porch (v59, was inside)
 	State.makeMaterialPickup("copper", -74, 18, 0.3)     -- diner
 	State.makeMaterialPickup("silver", -141, -34, 0.03)  -- graveyard
 	State.makeMaterialPickup("silver", -130, -210, 0.03) -- lake shore
@@ -11808,9 +11836,9 @@ local function buildWorld()
 	State.makeMaterialPickup("silver", -178, -12, 0.3)   -- warehouse
 	State.makeMaterialPickup("silver", 174, -188, 0.3)   -- Rotten Roost Farm
 	State.makeMaterialPickup("silver", -106, 18, 0.3)    -- diner
-	State.makeMaterialPickup("silver", -30, 3, 0.3)      -- House A
-	State.makeMaterialPickup("silver", 226, 2, 0.3)      -- House B
-	State.makeMaterialPickup("silver", -104, 63, 0.3)    -- House C
+	State.makeMaterialPickup("silver", -32, 27.5, 0.12)  -- yard of House A (v59, was inside)
+	State.makeMaterialPickup("silver", 228, 27.5, 0.12)  -- yard of House B (v59, was inside)
+	State.makeMaterialPickup("silver", -104, 52, 0.12)   -- front of House C, off the porch (v59, was inside)
 
 	-- Weapon mod cases: fort starter + shops, civic buildings and houses.
 	State.addModPickup("reddot", 11, -68, 0.08)       -- fort yard (starter)
@@ -11826,9 +11854,9 @@ local function buildWorld()
 	State.addModPickup("incendiary", -206, 12, 0.3)   -- warehouse
 	State.addModPickup("muzzlebrake", -174, 109, 0.1) -- military checkpoint
 	State.addModPickup("laser", -106, 1, 0.3)         -- diner
-	State.addModPickup("hollow", -47.5, 18, 0.3)      -- house A
-	State.addModPickup("foregrip", 219.5, -3, 0.3)    -- house B
-	State.addModPickup("compensator", -121, 80, 0.3)  -- house C
+	State.addModPickup("hollow", -47.5, 27.5, 0.12)  -- front of House A (v59: houses capped at 3 loose items)
+	State.addModPickup("foregrip", 219.5, 27.5, 0.12) -- front of House B (v59)
+	State.addModPickup("compensator", -121, 52, 0.12) -- front of House C, off the porch (v59)
 	State.addModPickup("holo", 180.5, 1.5, 0.3)       -- gas station
 
 	-- Ammo boxes: six shared pools (light / rifle / shell / heavy / energy /
@@ -15663,7 +15691,7 @@ State.addModPickup = function(modId, x, z, topY)
 	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 40
-	billboard.Parent = main
+	-- v59: no text on items - label stays detached from the world
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.55, 0)
 	title.BackgroundTransparency = 1
@@ -15878,7 +15906,7 @@ State.addNote = function(noteId, x, y, z, yaw, parent)
 	billboard.StudsOffset = Vector3.new(0, 1.35, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 22
-	billboard.Parent = paper
+	-- v59: no text on items - label stays detached from the world
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.56, 0)
 	title.BackgroundTransparency = 1
@@ -19166,7 +19194,7 @@ task.spawn(function()
 		billboard.StudsOffset = Vector3.new(0, 2.2, 0)
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 38
-		billboard.Parent = body
+		-- v59: no text on items - label stays detached from the world
 		local title = Instance.new("TextLabel")
 		title.Size = UDim2.new(1, 0, 0.56, 0)
 		title.BackgroundTransparency = 1
@@ -22773,7 +22801,7 @@ task.spawn(function()
 		billboard.StudsOffset = Vector3.new(0, kind == "copper" and 1.7 or 1.55, 0)
 		billboard.AlwaysOnTop = true
 		billboard.MaxDistance = 30
-		billboard.Parent = main
+		-- v59: no text on items - label stays detached from the world
 		local title = Instance.new("TextLabel")
 		title.Size = UDim2.new(1, 0, 0.52, 0)
 		title.BackgroundTransparency = 1
@@ -23272,9 +23300,392 @@ task.spawn(function(foodEvent)
 end, Instance.new("RemoteEvent"))
 
 ----------------------------------------------------------------
+-- HOUSE CLOSETS + BANDAGES (v59)
+----------------------------------------------------------------
+-- Every residential house (State.buildings entries with house == true: the 5
+-- random houses plus fixed Houses A / B / C) gets one wardrobe closet against
+-- the inside of its door wall, left of the doorway. Clicking a ready closet
+-- swings the doors open and reveals one
+-- random item: 60% a gun (picked from the tiers the opener has unlocked in the
+-- current run, same rule as supply drops), 25% a medkit or 15% a bandage.
+-- Click the open closet again to take it:
+--   * gun     -> acquireWeapon(player, id, true) (normal messages; stays on
+--                the shelf if your slots are full and it is weaker)
+--   * medkit  -> heals +60 HP if hurt, otherwise it stays for later
+--   * bandage -> heals CONFIG.bandageHeal (+25 HP) if hurt, else stays
+-- After a successful take the doors close and the closet is empty for
+-- CONFIG.closetRespawn (150s); clicking while empty shows the countdown.
+-- No floating labels on closets - only the doors/visual loot and click
+-- messages. Wrapped in task.spawn so no new top-level locals are added.
+task.spawn(function()
+	local CLOSET_GUNS = {
+		"smg", "magnum", "shotgun", "rifle", "viper", "autoshotgun",
+		"sniper", "carbine", "crossbow", "lmg",
+		"flamethrower", "minigun", "frostcannon", "grenadelauncher", "tesla",
+		"railgun", "rpg", "plasma", "rocketpod", "doomsday",
+	}
+	local WOOD_DARK = Color3.fromRGB(86, 64, 46)
+	local WOOD_MID = Color3.fromRGB(128, 98, 68)
+	local WOOD_DOOR = Color3.fromRGB(142, 110, 76)
+	local BRASS = Color3.fromRGB(214, 180, 104)
+	local OPEN_ANGLE = 1.95
+
+	-- Picks a random unlocked non-pistol gun. When `exclude` is given (reroll
+	-- after finding a gun the player already carries), returns nil if every
+	-- unlocked gun is excluded so the caller can fall back to a medkit.
+	local function pickGunForTier(player, exclude)
+		local tier = 1
+		if State.currentWeaponTier then
+			tier = State.currentWeaponTier(player)
+		end
+		local pool = {}
+		for _, id in ipairs(CLOSET_GUNS) do
+			local required = (State.weaponTierOf and State.weaponTierOf(id)) or 1
+			if required <= tier and not (exclude and exclude[id]) then
+				table.insert(pool, id)
+			end
+		end
+		if #pool == 0 then
+			if exclude then
+				return nil
+			end
+			pool = { "smg", "magnum", "shotgun" }
+		end
+		return pool[math.random(#pool)]
+	end
+
+	local function lootName(loot)
+		if loot.kind == "gun" then
+			local weapon = WEAPON_BY_ID[loot.id]
+			return weapon and weapon.name or "GUN"
+		elseif loot.kind == "medkit" then
+			return "MEDKIT"
+		end
+		return "BANDAGE"
+	end
+
+	local function clearLootVisual(closet)
+		for _, obj in ipairs(closet.lootParts or {}) do
+			if obj and obj.Parent then
+				obj:Destroy()
+			end
+		end
+		closet.lootParts = {}
+	end
+
+	local function makeLootVisual(closet, loot)
+		local frame = closet.frame
+		local parts = {}
+		local function pp(name, size, relCF, color, material, shape)
+			local part = newPart({
+				Name = name,
+				Size = size,
+				CFrame = frame * relCF,
+				Color = color,
+				Material = material or Enum.Material.SmoothPlastic,
+				Shape = shape or Enum.PartType.Block,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			}, workspace)
+			table.insert(parts, part)
+			return part
+		end
+		if loot.kind == "gun" then
+			local weapon = WEAPON_BY_ID[loot.id]
+			-- v59: gun models are built along local Z (muzzle at -Z), which is
+			-- the closet's 5-stud shelf width, so NO 90-degree turn here. Scale
+			-- to 0.5 so the longest rifle (6.3 studs) and the widest crossbow
+			-- (3.3 studs) both stay inside the 5.0 x 1.7 shelf cubby.
+			local model = buildGunDisplay(
+				weapon,
+				nil,
+				frame * CFrame.new(1.05, 5.0, 0),
+				workspace
+			)
+			model.Name = "ClosetGunLoot"
+			model:ScaleTo(0.5)
+			for _, part in ipairs(model:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+					part.CanQuery = false
+				end
+			end
+			table.insert(parts, model)
+		elseif loot.kind == "medkit" then
+			pp("ClosetMedkitBox", Vector3.new(1.2, 0.78, 0.95), CFrame.new(1.05, 4.63, 0), Color3.fromRGB(238, 240, 242))
+			pp("ClosetMedkitCrossA", Vector3.new(0.08, 0.2, 0.58), CFrame.new(1.68, 4.63, 0), Color3.fromRGB(214, 58, 52))
+			pp("ClosetMedkitCrossB", Vector3.new(0.08, 0.58, 0.2), CFrame.new(1.68, 4.63, 0), Color3.fromRGB(214, 58, 52))
+		else
+			pp(
+				"ClosetBandageRoll",
+				Vector3.new(0.52, 0.68, 0.68),
+				CFrame.new(1.05, 4.6, 0),
+				Color3.fromRGB(238, 228, 208)
+			)
+			pp("ClosetBandageMark", Vector3.new(0.06, 0.28, 0.28), CFrame.new(1.32, 4.6, 0), Color3.fromRGB(206, 84, 72))
+			pp("ClosetBandageTail", Vector3.new(0.62, 0.08, 0.32), CFrame.new(1.38, 4.34, 0.12), Color3.fromRGB(244, 236, 218))
+		end
+		closet.lootParts = parts
+	end
+
+	local function setDoorAngle(closet, angle)
+		closet.doorAngle = angle
+		local frame = closet.frame
+		local leftHinge = frame * CFrame.new(2.02, 3.56, -2.63)
+		local rightHinge = frame * CFrame.new(2.02, 3.56, 2.63)
+		closet.leftDoor.CFrame = leftHinge * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, 1.31)
+		closet.leftHandle.CFrame = leftHinge * CFrame.Angles(0, angle, 0) * CFrame.new(0.14, 0.02, 2.35)
+		closet.rightDoor.CFrame = rightHinge * CFrame.Angles(0, -angle, 0) * CFrame.new(0, 0, -1.31)
+		closet.rightHandle.CFrame = rightHinge * CFrame.Angles(0, -angle, 0) * CFrame.new(0.14, 0.02, -2.35)
+	end
+
+	local swingDoors = nil
+	swingDoors = function(closet, target)
+		if closet.swinging then
+			closet.pendingAngle = target
+			return
+		end
+		closet.swinging = true
+		task.spawn(function()
+			local from = closet.doorAngle or 0
+			for step = 1, 8 do
+				task.wait(0.025)
+				setDoorAngle(closet, from + (target - from) * (step / 8))
+			end
+			closet.doorAngle = target
+			closet.swinging = false
+			if closet.pendingAngle then
+				local nextAngle = closet.pendingAngle
+				closet.pendingAngle = nil
+				swingDoors(closet, nextAngle)
+			end
+		end)
+	end
+
+	State.makeCloset = function(frame)
+		local model = Instance.new("Model")
+		model.Name = "Closet"
+		local parts = {}
+		local function cp(name, size, relCF, color, material, collide)
+			local part = newPart({
+				Name = name,
+				Size = size,
+				CFrame = frame * relCF,
+				Color = color,
+				Material = material or Enum.Material.Wood,
+				CanCollide = collide == true,
+				CanQuery = collide == true,
+			}, model)
+			table.insert(parts, part)
+			return part
+		end
+		local plinth = cp("ClosetPlinth", Vector3.new(2.0, 0.35, 5.6), CFrame.new(1.05, 0.18, 0), WOOD_DARK, Enum.Material.Wood, true)
+		cp("ClosetTop", Vector3.new(2.05, 0.28, 5.62), CFrame.new(1.05, 6.95, 0), WOOD_DARK, Enum.Material.Wood, true)
+		cp("ClosetCornice", Vector3.new(2.2, 0.2, 5.82), CFrame.new(1.1, 7.14, 0), WOOD_MID, Enum.Material.Wood, false)
+		local backPanel = cp("ClosetBack", Vector3.new(0.22, 6.55, 5.4), CFrame.new(0.12, 3.55, 0), WOOD_DARK, Enum.Material.Wood, true)
+		cp("ClosetSideL", Vector3.new(1.86, 6.55, 0.22), CFrame.new(1.05, 3.55, -2.6), WOOD_MID, Enum.Material.Wood, true)
+		cp("ClosetSideR", Vector3.new(1.86, 6.55, 0.22), CFrame.new(1.05, 3.55, 2.6), WOOD_MID, Enum.Material.Wood, true)
+		local shelf = cp("ClosetShelf", Vector3.new(1.66, 0.16, 5.1), CFrame.new(1.05, 4.15, 0), WOOD_MID, Enum.Material.Wood, true)
+		cp("ClosetRod", Vector3.new(0.14, 0.14, 5.0), CFrame.new(0.65, 6.35, 0), Color3.fromRGB(170, 152, 112), Enum.Material.Metal, false)
+		local leftDoor = cp("ClosetDoorL", Vector3.new(0.18, 6.35, 2.62), CFrame.new(0, 0, 0), WOOD_DOOR, Enum.Material.Wood, true)
+		local rightDoor = cp("ClosetDoorR", Vector3.new(0.18, 6.35, 2.62), CFrame.new(0, 0, 0), WOOD_DOOR, Enum.Material.Wood, true)
+		local leftHandle = cp("ClosetHandleL", Vector3.new(0.14, 0.6, 0.14), CFrame.new(0, 0, 0), BRASS, Enum.Material.Metal, false)
+		local rightHandle = cp("ClosetHandleR", Vector3.new(0.14, 0.6, 0.14), CFrame.new(0, 0, 0), BRASS, Enum.Material.Metal, false)
+		model.PrimaryPart = plinth
+		model.Parent = workspace
+
+		local closet = {
+			frame = frame,
+			model = model,
+			leftDoor = leftDoor,
+			rightDoor = rightDoor,
+			leftHandle = leftHandle,
+			rightHandle = rightHandle,
+			state = "ready",
+			loot = nil,
+			lootParts = {},
+			restockAt = 0,
+			doorAngle = 0,
+			swinging = false,
+			pendingAngle = nil,
+		}
+		setDoorAngle(closet, 0)
+
+		local function attachClick(part)
+			local detector = Instance.new("ClickDetector")
+			detector.MaxActivationDistance = 9
+			detector.MouseClick:Connect(function(player)
+				State.closetClick(player, closet)
+			end)
+			detector.Parent = part
+		end
+		attachClick(leftDoor)
+		attachClick(rightDoor)
+		attachClick(plinth)
+		attachClick(backPanel)
+		attachClick(shelf)
+
+		table.insert(State.closets, closet)
+		return closet
+	end
+
+	State.closetClick = function(player, closet)
+		if not player or not player.Parent or not closet then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		if State.downed and State.downed[player] then
+			return
+		end
+		local now = os.clock()
+		if closet.state == "empty" and now >= closet.restockAt then
+			closet.state = "ready"
+		end
+		if closet.state == "empty" then
+			notify(
+				player,
+				"CLOSET EMPTY - RESTOCKS IN "
+					.. formatDuration(math.max(0, math.ceil(closet.restockAt - now)))
+			)
+			return
+		end
+		if closet.state == "ready" then
+			local roll = math.random()
+			if roll < 0.60 then
+				closet.loot = { kind = "gun", id = pickGunForTier(player) }
+			elseif roll < 0.85 then
+				closet.loot = { kind = "medkit" }
+			else
+				closet.loot = { kind = "bandage" }
+			end
+			clearLootVisual(closet)
+			makeLootVisual(closet, closet.loot)
+			closet.state = "open"
+			swingDoors(closet, OPEN_ANGLE)
+			local label = lootName(closet.loot)
+			notify(player, "CLOSET OPENED - FOUND A " .. label .. "! CLICK AGAIN TO TAKE IT")
+			floatingText(closet.frame.Position + Vector3.new(1.4, 7.9, 0), "FOUND: " .. label, GOLD)
+			return
+		end
+
+		-- Open: try to take the revealed item.
+		local loot = closet.loot
+		if not loot then
+			closet.state = "ready"
+			return
+		end
+		local success = false
+		if loot.kind == "gun" then
+			-- v59: never leave a duplicate gun stuck in the closet. If the
+			-- opener already carries it, swap the shelf loot for another
+			-- unlocked gun they do not carry (or a medkit when every unlocked
+			-- gun is already carried) and ask for one more click.
+			local carried = State.loadout and State.loadout[player]
+			local duplicate = false
+			if carried then
+				for _, id in ipairs(carried) do
+					if id == loot.id then
+						duplicate = true
+						break
+					end
+				end
+			end
+			if duplicate then
+				local exclude = { [loot.id] = true }
+				for _, id in ipairs(carried) do
+					exclude[id] = true
+				end
+				local oldName = (WEAPON_BY_ID[loot.id] and WEAPON_BY_ID[loot.id].name) or loot.id
+				local altId = pickGunForTier(player, exclude)
+				if altId then
+					closet.loot = { kind = "gun", id = altId }
+					local altName = (WEAPON_BY_ID[altId] and WEAPON_BY_ID[altId].name) or altId
+					clearLootVisual(closet)
+					makeLootVisual(closet, closet.loot)
+					notify(player, "ALREADY CARRY " .. oldName .. " - CLOSET NOW HOLDS " .. altName .. "! CLICK AGAIN TO TAKE IT")
+				else
+					closet.loot = { kind = "medkit" }
+					clearLootVisual(closet)
+					makeLootVisual(closet, closet.loot)
+					notify(player, "ALREADY CARRY " .. oldName .. " - FOUND A MEDKIT INSTEAD! CLICK AGAIN TO TAKE IT")
+				end
+				return
+			end
+			success = acquireWeapon(player, loot.id, true) and true or false
+		elseif loot.kind == "medkit" then
+			if humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 60)
+				notify(player, "USED MEDKIT FROM THE CLOSET  +60 HP")
+				floatingText(closet.frame.Position + Vector3.new(1.6, 5.2, 0), "+60 HP", GREEN)
+				success = true
+			else
+				notify(player, "YOU'RE NOT HURT - THE MEDKIT STAYS IN THE CLOSET")
+			end
+		else
+			if humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + CONFIG.bandageHeal)
+				notify(player, "WRAPPED A BANDAGE FROM THE CLOSET  +" .. CONFIG.bandageHeal .. " HP")
+				floatingText(
+					closet.frame.Position + Vector3.new(1.6, 5.2, 0),
+					"+" .. CONFIG.bandageHeal .. " HP",
+					GREEN
+				)
+				success = true
+			else
+				notify(player, "YOU'RE NOT HURT - THE BANDAGE STAYS IN THE CLOSET")
+			end
+		end
+		if success then
+			clearLootVisual(closet)
+			closet.loot = nil
+			closet.state = "empty"
+			closet.restockAt = now + CONFIG.closetRespawn
+			swingDoors(closet, 0)
+			SFX.atPlayer(player, "coin", 0.4)
+		end
+	end
+
+	-- One closet per residential house, standing against the inside of the
+	-- door wall (the door wall has no windows, so the UNKNOWN's window peeks
+	-- stay clear), in the corner to the left of the 8-stud doorway. Wall faces
+	-- sit 1.1 studs outside building.innerMinX / innerMaxX. Called from BOOT
+	-- right after buildWorld().
+	State.buildClosets = function()
+		for _, box in ipairs(State.buildings) do
+			if box.house and box.innerMinX and box.innerMaxX and box.innerMinZ and box.innerMaxZ and box.doorZ then
+				local centerX = (box.innerMinX + box.innerMaxX) * 0.5
+				local centerZ = (box.innerMinZ + box.innerMaxZ) * 0.5
+				local westFace = box.innerMinX - 1.1
+				-- Centre the 5.4-stud-wide closet between the west wall and
+				-- the left edge of the 8-stud doorway (centerX - 4).
+				local xCenter = (westFace + (centerX - 4.0)) * 0.5
+				if box.doorZ > centerZ then
+					-- Door on the north (+Z) wall: closet faces -Z (into the room).
+					local wallFace = box.doorZ - 0.3
+					State.makeCloset(CFrame.new(xCenter, 0.30, wallFace - 0.02) * CFrame.Angles(0, math.rad(90), 0))
+				else
+					-- Door on the south (-Z) wall: closet faces +Z.
+					local wallFace = box.doorZ + 0.3
+					State.makeCloset(CFrame.new(xCenter, 0.30, wallFace + 0.02) * CFrame.Angles(0, -math.rad(90), 0))
+				end
+			end
+		end
+	end
+end)
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
+-- v59: one lootable wardrobe closet in every residential house.
+if State.buildClosets then
+	State.buildClosets()
+end
 buildLobby()
 buildBunker()
 if State.finaleBuildWorld then
@@ -23734,7 +24145,10 @@ RunService.Heartbeat:Connect(function(delta)
 		local yawChanged = false
 		if math.abs(vehicle.speed) > 0.3 and steer ~= 0 then
 			local beforeYaw = vehicle.yaw
-			vehicle.yaw -= steer * vehicle.turnRate * delta
+			-- v59: VehicleSeat.Steer is +1 for A (left) / -1 for D (right).
+			-- Positive yaw turns the nose left in Roblox, so steering adds
+			-- (+steer) now instead of subtracting (which made A turn right).
+			vehicle.yaw += steer * vehicle.turnRate * delta
 				* math.min(1, math.abs(vehicle.speed) / 12)
 				* (vehicle.speed >= 0 and 1 or -1)
 			yawChanged = beforeYaw ~= vehicle.yaw
@@ -23775,6 +24189,11 @@ RunService.Heartbeat:Connect(function(delta)
 					or math.abs(vehicle.fuel - (vehicle.labelFuel or -1)) >= 1 then
 					vehicle.labelFuel = vehicle.fuel
 					State.refreshVehicleLabel(vehicle)
+					-- v59: the floating fuel label is gone, so tell the driver the
+					-- moment the tank runs dry while they are driving.
+					if beforeFuel > 0 and vehicle.fuel <= 0 and driver then
+						notify(driver, "OUT OF FUEL - REFUEL AT THE FUEL TANK WITH A FUEL CAN")
+					end
 				end
 			end
 		end

@@ -3867,3 +3867,69 @@ pickup (slots should fill with `[Z] BURGER - EAT` / `[X] WATER - DRINK` and
 the pickups hide/respawn in 45s), press Z/X while hurt or hungry (item used,
 gain floats above head), press Z at full bars (item stays), and confirm the
 left HUD column + weather badge still line up without overlap on phone/desktop.
+
+### 2026-12-20 - v59: Car seat + steering fix, quieter world text with smaller building signs, house loot cap + lootable closets (guns / medkits / bandages)
+
+**From playtest feedback**
+- The avatar looked like it was standing on the car instead of sitting, and driving controls felt reversed (S forward, A acting like D, W like S).
+- Remove floating text from items (everything that is not a building) and make the building text smaller.
+- Reduce loose loot to roughly 3 items per house.
+- Add closets to houses that mostly contain guns, or medkits / bandages.
+
+**Car seat + steering fix**
+- Root cause: a Roblox `Seat` / `VehicleSeat` sitter faces its local **-Z** (`LookVector`), while the car model's nose is local **+X** (front bumper, headlights and windshield at +X, cargo box and spare tyre at -X). The old seat was square with the car, so the driver sat sideways across the cabin (reading as standing) and every driving input felt turned 90 degrees. Steering also subtracted `steer`, while `VehicleSeat.Steer` is +1 for A (left) and -1 for D (right) and positive yaw turns the nose left.
+- `makeVehicle` seat CFrame is now rotated `CFrame.Angles(0, -math.rad(90), 0)` so the sitter faces the car nose (+X), and lowered into the cabin: jeep `CFrame.new(-0.15, 2.15, 0.45)` (was `(0.45, 2.45, 0.45)`), car `CFrame.new(-0.15, 1.95, 0.50)` (was `(0.15, 2.35, 0.55)`). Everything else about the vehicle body / wheels / seat size is unchanged.
+- `driveClick` re-applies `hum.Sit = true` right after `vehicle.seat:Sit(hum)` so the seated pose sticks. Entering now shows the tank: `DRIVING - TANK 42% - W/S GO + REVERSE, A/D STEER, SPACE TO HOP OUT`; out-of-fuel enter message unchanged.
+- Vehicle heartbeat in the main loop: steering is now `vehicle.yaw += steer * vehicle.turnRate * delta * math.min(1, math.abs(vehicle.speed) / 12) * (vehicle.speed >= 0 and 1 or -1)`. Confirmed `forward = (cos yaw, 0, -sin yaw)` is +X at yaw 0 and +yaw turns it toward -Z (left); reversing flips the steering factor like a real car. W/S throttle logic was already correct (+1 forward, -1 reverse at half speed) and is untouched - it only felt wrong because the driver faced sideways.
+- Because the floating fuel label is gone, the heartbeat now tells the driver `OUT OF FUEL - REFUEL AT THE FUEL TANK WITH A FUEL CAN` when the tank crosses to 0 while driving.
+
+**Quieter world text (items unlabelled, smaller building text)**
+- `makeSign` (all town building boards + info boards):
+  - Building names are shown again, small: billboard `150-220 x 36` (width = `clamp(width * 9 + 40, 150, 220)`), `MaxTextSize = 19`, `MaxDistance = 150` (old labels were `300 x 70`, max 34 px, 320 studs; building names had been hidden entirely since the earlier clutter pass).
+  - The four info boards (`withText = true`: FORT ZOMBIE, HOW TO PLAY, NEIGHBOURHOOD MAP, lobby "YOU DIED" sign) now wrap text in a compact `280`-wide card, `46` tall for a short single line or `100` tall for multi-line / long text (`#text > 40`), `TextWrapped = true`, `MaxTextSize = 18` (down from 34 px).
+- Bunker wall signs (`bunkerSign` in `buildBunker`) shrunk from `width * 34 x 62`, max 28 px to `clamp(width * 22, 90, 230) x 42`, max 17 px.
+- Detached 13 item / loot / station / vehicle `BillboardGui`s by removing their `Parent = ...` line (the GUI + labels are still built and populated, so existing `sub.Text` / `Enabled` updates in rack restock and ammo respawn timers do not break - they are simply never parented, so nothing renders):
+  1. dropped guns (`dropWeaponPickup`), 2. supply drop (`spawnSupplyDrop`), 3. food / water / medkit pickups (`makeFood`), 4. flashlights (`makeFlashlightPickup`), 5. cash stashes (`makeCashStash`), 6. gun racks (`makeGunRack`), 7. fort water cooler (in `buildWorld`), 8. vehicle fuel / cargo label (`makeVehicle`), 9. wood / fuel pickups (`State.makePickup`), 10. mod cases (`State.addModPickup`), 11. mystery notes (`State.addNote`), 12. ammo boxes (`State.addAmmoBox`), 13. Scrap Metal / Copper / Silver pickups (`State.makeMaterialPickup`).
+- Still lettered / visible: building signs + 4 info boards, lobby shop pads, bunker wall signs, the physical leaderboard, health bars (doors, planks, bosses, machines, downed, revive), player titles, finale world signs, and short floating pop-ups (`floatingText` / `popEffect`).
+- Click feedback kept as messages: `acquireWeapon` (already carry / slots full), locked rack reason, rack restocking countdown, ammo +N / full, cash, pop-up gains, etc. No click handlers were removed.
+
+**House loot cap (roughly max 3 loose items per house)**
+- `furnishHouse` now places at most **2 food / water items** on the table (original `foods` first, falling back to `water` then `beans` until 2 picks, spaced 3.2 studs apart) plus the cash stash when `cashAmount > 0` = **2-3 loose pickups per house**. Removed: the extra water duplicate, the flashlight side table + pickup, and the wood pickup that used to spawn in every house.
+- `addUpstairs` no longer spawns the medkit, soda, cash stash or flashlight on the Two-Story House landing (decor only; signature kept for the existing call).
+- Moved 11 extra pickups that sat inside Houses A / B / C just outside their front yards / fronts (all still within normal reach; House A/B items sit at z 27.5, 1.5 studs past their north porch edge at 26; House C items sit at z 52, 2 studs south of its porch front at 54 so they are NOT buried under the porch deck):
+  - Mod cases: Hollow Point `(-47.5, 27.5)`, Foregrip `(219.5, 27.5)`, Compensator `(-121, 52)`.
+  - Fuel cans: `(-64, 27.5)`, `(236, 27.5)`.
+  - Materials: metal `(206, 27.5)` and `(-35, 27.5)` (clear of the streetlight at `(-40, 27)`), copper `(-126, 52)`, silver `(-32, 27.5)`, `(228, 27.5)`, `(-104, 52)`.
+- Counts unchanged: 47 material pickups, 17 mod cases, 10 fuel cans, 7 fixed / Hardware Store wood pickups, 45 ammo boxes. Houses now hold at most 3 loose pickups each (8 houses: Cabin 3, Two-Story 2, Trailer 3, Farmhouse 3, Mansion 3, House A 3, House B 3, House C 3).
+
+**House closets + bandages**
+- `CONFIG.closetRespawn = 150` (2:30), `CONFIG.bandageHeal = 25`; `State.closets = {}` holds every closet.
+- New `task.spawn(function() ... end)` block "HOUSE CLOSETS + BANDAGES (v59)" just before BOOT (no new top-level locals): `State.makeCloset`, `State.closetClick`, `State.buildClosets`, plus local helpers `pickGunForTier`, `lootName`, `clearLootVisual`, `makeLootVisual`, `setDoorAngle`, `swingDoors`.
+- **Model:** anchored dark-wood wardrobe (`ClosetPlinth`, `ClosetBack`, `ClosetSideL/R`, `ClosetShelf` at y 4.15, `ClosetRod`, `ClosetTop`, `ClosetCornice`), two hinged doors with brass handles, 5 `ClickDetector`s (distance 9) on doors, plinth, back panel and shelf. No BillboardGui / label. 5.8 studs wide, ~7.2 tall, 2.1 deep.
+- **Placement:** `State.buildClosets()` runs in BOOT right after `buildWorld()`, loops `State.buildings` with `house == true` (8 per server: 5 random house types + Houses A / B / C). Stands against the inside of the door wall (no side windows there), in the corner to the left of the 8-stud doorway: x centred between the west wall inner face (`box.innerMinX - 1.1`) and `centreX - 4`; z 0.02 off the inner face of `box.doorZ`; rotated +90 degrees on Y for a north door (House A / B) so it faces into the room, -90 for south doors. Clear of the table (3 studs behind centre), doorway, cash stash and the UNKNOWN's window peeks.
+- **Reveal (click 1):** doors swing open 1.95 rad over 8 steps of 0.025s and one loot appears on the shelf + gold `FOUND: ...` popup + notify:
+  - **60% gun** - `pickGunForTier(player)` picks from `CLOSET_GUNS` (the 20 non-pistol guns) filtered by `State.weaponTierOf(id) <= State.currentWeaponTier(player)` (pool 3 / 6 / 10 / 15 / 20 at tiers 1-5). Gun display is `buildGunDisplay` at local `(1.05, 5.0, 0)` with **no** 90-degree turn (guns are modelled along local Z, which is the 5-stud shelf width) and `model:ScaleTo(0.5)` so even the 6.27-stud sniper and 3.3-stud-wide crossbow fit inside the 1.7-deep cubby without poking through the doors.
+  - **25% medkit** - box + red cross model. Click 2 heals +60 HP (capped at max).
+  - **15% bandage** - rolled bandage model. Click 2 heals `CONFIG.bandageHeal` (+25 HP, capped at max).
+- **Taking (click 2):**
+  - Medkit / bandage stay in the closet when the player is at full health (`YOU'RE NOT HURT - ... STAYS IN THE CLOSET`); downed players cannot click.
+  - Gun -> `acquireWeapon(player, loot.id, true)` (no ground drop for a weaker refused gun): added, replaces weakest when full, or stays in the closet when refused. If the opener already carries the revealed gun, it never soft-locks: `pickGunForTier(player, exclude)` rerolls from unlocked guns not carried (message `ALREADY CARRY X - CLOSET NOW HOLDS Y! CLICK AGAIN TO TAKE IT`) or swaps to a medkit when every unlocked gun is carried.
+  - On success: loot visual cleared, state `empty`, `restockAt = now + CONFIG.closetRespawn`, doors swing shut, coin SFX. Empty clicks report `CLOSET EMPTY - RESTOCKS IN m:ss` via `formatDuration`.
+- Session-only: no save fields added; restock uses `os.clock()` and resolves lazily on click.
+- `bandage` is not an inventory item: it is a closet heal (+25 HP) represented by the bandage shelf model and message.
+
+**Tests / verification**
+- `luau-compile` clean for server + client.
+- `luau-analyze`: server + client only the standard Roblox globals (`CFrame`, `Vector3`, `Color3`, `Enum`, `Instance`, `UDim2`, `workspace`, etc.) plus the existing "code too complex / inference failed" downstream type noise from untyped Roblox globals; no new unknown globals.
+- Zero new top-level `local` lines on the server (closet logic + constants inside `task.spawn(function() ... end)`; CONFIG / State fields only; `makeSign`, `furnishHouse`, `addUpstairs`, `makeVehicle`, `bunkerSign`, pickups and the Heartbeat vehicle block edited in place).
+- `test_v59.luau`: **451 checks pass** - seat LookVector matches nose at yaw 0 and arbitrary yaw (old seat 90 degrees off), A=-Z(left) / D=+Z(right) with new `+=` steering (old `-=` turned A right), reverse steering flip, W forward / S reverse half speed; 8-house loot budget (2-3 loose items, exact picks); closet distribution 60 / 25 / 15 over 200k rolls (60.07 / 25.04 / 14.89), gun pool sizes 3 / 6 / 10 / 15 / 20 with tier ceilings, state machine (open -> take / keep -> empty -> restock at 150s, countdown text), medkit +60 cap, bandage +25 cap, full-HP keeps, doors swing; sign boxes (building 150-220 x 36 / 19 px, short info 280 x 46, multi-line / long 280 x 100 / 18 px, bunker 230 x 42 / 17 px); closet fit math for every house width; gun cubby fit at 0.5 scale; duplicate reroll exclusions and medkit fallback.
+- `check_v59.py`: all source checks pass - seat/steering/messages, makeSign sizes + only 4 visible billboard parent sites (floatingText, makeSign, makePad, bunkerSign), 13 detached item labels with expected owners, 8 residential houses, 124 material / mod / fuel / wood / ammo calls none inside Houses A / B / C, moved pickup coordinates + old lines gone, closet block tokens + no billboard, no 90-degree gun rotation + single `ScaleTo(0.5)`, duplicate reroll, BOOT hook.
+- Older suites still pass: `test_food_pouch` 44, `test_weapon_tiers` 325, `test_v56` 95, `test_weather_hp` 72; `check_food_pouch.py`, `check_weapon_tiers.py`, `check_v56.py`, `check_weather_hp.py` all pass unchanged.
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (**988.9 KB / 1,012,617 bytes**); the .rbxlx source contains the closet block, `ScaleTo(0.5)`, `vehicle.yaw += steer`, duplicate reroll and detached label code.
+- README: v59 status + intro, controls table, highlight bullets, weapon-tier / rack wording, landmark + random house tables, new **House closets, quieter world text & the v59 car fix** section, water / jeep / vehicle / fuel / wood / flashlight / rack / mod-case / melee / ammo sections, saved-progress session-only note, 4 new tips (54-56), tuning (CONFIG, buildBuilding makeSign, vehicles, full v59 block), roadmap + 3 known-limits bullets.
+
+**Not playtested in Studio** - quick human checks:
+1. Click a car and a jeep: the avatar should sit inside facing forward through the windshield. W drives forward, S reverses, A turns left, D turns right; entering shows `DRIVING - TANK n% ...`.
+2. Glance around town: no text over food, ammo crates, mod cases, materials, cash, fuel, racks, vehicles, supply drops or notes; building signs above doors show small names (and FORT ZOMBIE / HOW TO PLAY / NEIGHBOURHOOD MAP stay readable).
+3. Enter Houses A / B / C and one random house: only the table foods (+ cash) remain, and a wardrobe stands against the door wall left of the doorway. Click it twice: doors open, loot appears (gun model on the shelf / medkit / bandage), second click takes it and the doors close; click again to see the restock countdown.
+4. Check the closet does not overlap the doorway path, table, cash or house windows, and that the gun model sits neatly on the shelf (not sticking through the doors).
