@@ -1491,6 +1491,13 @@ end
 ----------------------------------------------------------------
 local SFX = {}
 do
+	-- v60: overall audio trim. Every positional sound effect (guns, explosions,
+	-- growls, roars, pickups, level-ups, turrets, slams) and the Mech boss
+	-- music are scaled by this one gain so the whole game sits about 25%
+	-- quieter. Raise (1 = old level) or lower it here to re-tune.
+	local MASTER_GAIN = 0.75
+	SFX.masterGain = MASTER_GAIN
+
 	local IDS = {
 		pistol = "rbxassetid://1583819337",
 		revolver = "rbxassetid://846233576",
@@ -1534,7 +1541,7 @@ do
 		local sound = Instance.new("Sound")
 		sound.Name = "SFX"
 		sound.SoundId = id
-		sound.Volume = volume or 0.7
+		sound.Volume = (volume or 0.7) * MASTER_GAIN
 		sound.PlaybackSpeed = speed or 1
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = 10
@@ -5371,7 +5378,7 @@ do
 		music.Name = "ZombieMechBossMusic"
 		music.SoundId = MECH_MUSIC_ID
 		music.Looped = true
-		music.Volume = 0.9
+		music.Volume = 0.9 * SFX.masterGain
 		music.Parent = workspace
 		music:Play()
 		mech.music = music

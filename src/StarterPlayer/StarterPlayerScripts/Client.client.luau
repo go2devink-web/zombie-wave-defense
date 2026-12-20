@@ -912,12 +912,16 @@ workspace.ChildRemoved:Connect(function(child)
 	end
 end)
 
+-- v60: client-side audio trim. Wind, rain and thunder share this 0.75 gain
+-- (about 25% quieter) to match the server's SFX.masterGain = 0.75.
+local MASTER_AUDIO_GAIN = 0.75
+
 -- Quiet looping wind (public domain Roblox audio, played locally only).
 local windSound = Instance.new("Sound")
 windSound.Name = "UnknownAmbientWind"
 windSound.SoundId = "rbxassetid://687874741"
 windSound.Looped = true
-windSound.Volume = 0.22
+windSound.Volume = 0.22 * MASTER_AUDIO_GAIN
 windSound.PlaybackSpeed = 0.9
 windSound.Parent = SoundService
 windSound:Play()
@@ -1055,7 +1059,7 @@ RunService.RenderStepped:Connect(function(delta)
 		moodEffect.TintColor = Color3.new(mood.r, mood.g, mood.b)
 	end
 	-- wind is a bit muffled and quieter inside the cave
-	local targetWind = inCave and 0.11 or 0.22
+	local targetWind = (inCave and 0.11 or 0.22) * MASTER_AUDIO_GAIN
 	windSound.Volume += (targetWind - windSound.Volume) * math.min(1, step * 2.2)
 end)
 
@@ -1144,7 +1148,7 @@ local thunderSound = Instance.new("Sound")
 thunderSound.Name = "WeatherThunder"
 thunderSound.SoundId = "rbxassetid://167060276"
 thunderSound.Looped = false
-thunderSound.Volume = 0.4
+thunderSound.Volume = 0.4 * MASTER_AUDIO_GAIN
 thunderSound.Parent = SoundService
 
 -- Lightning flash overlay (screen-space white pulse; never blocks input).
@@ -1200,7 +1204,7 @@ local function triggerLightning()
 	-- Thunder arrives a little after the flash, quieter when sheltering indoors.
 	task.delay(0.25 + math.random() * 1.0, function()
 		thunderSound.PlaybackSpeed = 0.72 + math.random() * 0.3
-		thunderSound.Volume = (0.32 + math.random() * 0.16) * (weatherSheltered and 0.55 or 1)
+		thunderSound.Volume = (0.32 + math.random() * 0.16) * (weatherSheltered and 0.55 or 1) * MASTER_AUDIO_GAIN
 		thunderSound.TimePosition = 0
 		thunderSound:Play()
 	end)
@@ -1345,7 +1349,7 @@ RunService.RenderStepped:Connect(function(delta)
 	-- Smooth rain volume: louder in a storm, muffled under a roof / in the cave.
 	local rainTarget = 0
 	if isRain then
-		rainTarget = (storm and 0.40 or 0.30) * (weatherSheltered and 0.4 or 1)
+		rainTarget = (storm and 0.40 or 0.30) * (weatherSheltered and 0.4 or 1) * MASTER_AUDIO_GAIN
 	end
 	rainSound.Volume += (rainTarget - rainSound.Volume) * math.min(1, delta * 2.2)
 	rainSound.PlaybackSpeed = storm and 1.06 or 1.0

@@ -3933,3 +3933,28 @@ left HUD column + weather badge still line up without overlap on phone/desktop.
 2. Glance around town: no text over food, ammo crates, mod cases, materials, cash, fuel, racks, vehicles, supply drops or notes; building signs above doors show small names (and FORT ZOMBIE / HOW TO PLAY / NEIGHBOURHOOD MAP stay readable).
 3. Enter Houses A / B / C and one random house: only the table foods (+ cash) remain, and a wardrobe stands against the door wall left of the doorway. Click it twice: doors open, loot appears (gun model on the shelf / medkit / bandage), second click takes it and the doors close; click again to see the restock countdown.
 4. Check the closet does not overlap the doorway path, table, cash or house windows, and that the gun model sits neatly on the shelf (not sticking through the doors).
+
+### 2026-12-20 - v60: Overall audio trim (0.75x master gain - about 25% quieter)
+
+**From playtest feedback**
+- "Make the volume abit lower." No specific sound named, so the whole mix was lowered evenly with one master gain per script - relative balance between gunshots, explosions, growls, music, wind, rain and thunder is unchanged.
+
+**What changed**
+- **Server SFX + boss music (0.75x):** `local MASTER_GAIN = 0.75` added at the top of the `SFX` `do` block and exported as `SFX.masterGain = MASTER_GAIN`. `playAt` now sets `sound.Volume = (volume or 0.7) * MASTER_GAIN`, so every positional sound effect - all 27 gun/melee/throw sounds, explosions (big/mid/grenade), slams, boss and big roars, zombie growls, dog snarls, crow screeches, coins, level-up jingle, turret fire, poison fire - is scaled once at playback. `spawnMechBoss` sets `music.Volume = 0.9 * SFX.masterGain` = **0.675** (was 0.9).
+- **Client ambience + weather (0.75x):** `local MASTER_AUDIO_GAIN = 0.75` added just before `windSound` in `Client.client.luau`:
+  - Wind: `0.22 * gain` = **0.165** (cave target `0.11 * gain` = **0.0825**).
+  - Rain: `(storm and 0.40 or 0.30) * shelter * gain` = **0.225** in rain / **0.30** in a storm, still 40% under a roof or in the cave.
+  - Thunder: initial `0.4 * gain` = **0.30**; per-strike `(0.32 + math.random() * 0.16) * shelter * gain` = **0.24-0.36**, still 55% when sheltered.
+- **Effective levels:** loudest SFX (sniper, doomsday, big explosion, big slam/roar at source 1.0) now peak at **0.75** instead of 1.0; default `playAt` fallback 0.7 -> **0.525**; ratio new/old = 0.75 for everything. `20 * log10(0.75)` = **-2.50 dB**, a modest, clearly audible drop rather than a drastic cut.
+- **No new systems:** no volume slider, no SoundGroup routing, no client input changes and no save shape changes. Tuning is two constants: `SFX` `MASTER_GAIN` (server) and `MASTER_AUDIO_GAIN` (client); setting both to `1` restores v59 levels.
+
+**Tests / verification**
+- `luau-compile` clean for server + client.
+- `luau-analyze`: server + client only the standard Roblox globals plus the existing generic type-inference noise (no new unknown globals). Server diff adds zero new top-level `local` lines (`MASTER_GAIN` lives inside the existing `SFX` `do ... end` block and is exposed as `SFX.masterGain`); client adds one top-level `MASTER_AUDIO_GAIN` constant.
+- `test_audio.luau`: **94 checks pass** - every gun volume scaled to 0.75x, fallback 0.7 -> 0.525, loudest capped at 0.75, ratio preserved for all SFX source volumes, music 0.9 -> 0.675, wind 0.22 -> 0.165 / cave 0.11 -> 0.0825 (still half), rain 0.225 / 0.30 with 40% shelter, thunder 0.24-0.36 with 55% shelter, initial thunder 0.30, gain 1.0 restores old levels, 0.75x = -2.50 dB.
+- `check_audio.py`: verifies both source files, every scaling usage, old unscaled lines are gone, exactly two Sound creations on the server (`playAt` + boss music) and three on the client (wind / rain / thunder) all covered, docs updated.
+- Older suites still pass: `test_food_pouch` 44, `test_weapon_tiers` 325, `test_v56` 95, `test_weather_hp` 72, `test_v59` 451; source checks `check_food_pouch.py`, `check_weapon_tiers.py`, `check_v56.py`, `check_weather_hp.py`, `check_v59.py` all pass.
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (**989.5 KB / 1,013,282 bytes**); place source contains both gain constants and all scaled volume lines.
+- README: status + intro (v60), highlight bullet "Audio trimmed (v60)", Mech boss music volume 0.675, weather rain/thunder volumes, wind volume, `SFX` tuning note + new "Audio trim (v60)" tuning bullet, roadmap checked item, known-limits audio bullet; playtest range updated to v48-v60.
+
+**Not playtested in Studio** - quick human check: gunshots, explosions, growls, pickups and the Mech music should all feel about a quarter quieter but still clear; rain/thunder/wind should be softer without disappearing. If it is still too loud (or now too quiet), tell me the direction and I'll nudge `MASTER_GAIN` / `MASTER_AUDIO_GAIN` (for example 0.65 for quieter, 0.85 to go back toward the old level).
