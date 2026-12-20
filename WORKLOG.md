@@ -3958,3 +3958,60 @@ left HUD column + weather badge still line up without overlap on phone/desktop.
 - README: status + intro (v60), highlight bullet "Audio trimmed (v60)", Mech boss music volume 0.675, weather rain/thunder volumes, wind volume, `SFX` tuning note + new "Audio trim (v60)" tuning bullet, roadmap checked item, known-limits audio bullet; playtest range updated to v48-v60.
 
 **Not playtested in Studio** - quick human check: gunshots, explosions, growls, pickups and the Mech music should all feel about a quarter quieter but still clear; rain/thunder/wind should be softer without disappearing. If it is still too loud (or now too quiet), tell me the direction and I'll nudge `MASTER_GAIN` / `MASTER_AUDIO_GAIN` (for example 0.65 for quieter, 0.85 to go back toward the old level).
+
+### 2026-12-20 - v61: Graphics pass (textured world + Bloom, old-growth forest, detailed zombies, hooded/cloaked UNKNOWN)
+
+**From playtest feedback**
+- "Can make the graphics for everything like zombies the woods and unknown with better graphics please." No uploaded textures, meshes or audio were added; the upgrade uses Roblox's built-in textured materials (`Grass`, `Asphalt`, `Concrete`, `Glass`, `Wood`, `Ground`, `LeafyGrass`, `Granite`, `Sand`, `Fabric`, `Leather`, `Slate`, `Marble`) plus more shape/detail parts and a gentle Bloom. Gameplay numbers, hitboxes, collision footprints, loot and spawn rules are unchanged.
+
+**World surfaces + lighting**
+- In `buildWorld`: Ground is now `Grass` (68, 96, 62); the three roads (MainStreet, SecondStreet, FortRoad) are `Asphalt` (70, 72, 78); Sidewalk strips, BaseFloor and Barriers are `Concrete` (sidewalk colour lightened to 172, 174, 176); the lake is reflective `Glass` (Reflectance 0.22, Transparency 0.1, raised to y 0.17) over a 55 x 0.06 x 35 dark `Slate` `LakeBed` at y 0.01 so no green ground shows through.
+- Added `WastelandBloom` (`BloomEffect`, Intensity 0.28, Size 22, Threshold 0.92, stored as `State.bloom`) next to the existing `BloodMoonTint` ColorCorrection - neon eyes, glowing pustules, muzzle flashes, fire, lightning and signs get a soft glow without changing the grey wasteland palette.
+
+**Town nature + North Forest**
+- `makeTree`: round `Wood` cylinder trunk (`TreeTrunk`, Shape Cylinder) + four `LeafyGrass` Ball canopy lobes (`TreeCrown` casting shadow, `TreeCrownSideL`, `TreeCrownSideR`, `TreeCrownTop` with colour variation). 5 parts vs the old 2.
+- `makeBush`: three overlapping `LeafyGrass` Ball lobes (`Bush`, `BushSideL`, `BushSideR`). `makeRock`: tilted `Granite` boulder (`Rock`, still collides) plus a smaller companion `RockChip` 75% of the time.
+- `State.makeForestTree` (North Forest): lower collider trunk `ForestTrunk` is a `Wood` Cylinder (height 0.74 * trunkH, diameter trunkW * 1.04, centre y lowH/2 - 0.3, rooted 0.3 below ground), `ForestTrunkUpper` is a narrower `Wood` Cylinder reaching `trunkH`, and the old two crown boxes became three `LeafyGrass` Ball lobes (`ForestCrown` casting shadows, `ForestCrownSide`, `ForestCrownTop`, random sidelong/top growth, wider layered silhouette). 5 parts vs 3 (+2 per tree). `entry.half = trunkW * 0.5`, `entry.height = trunkH`, model name `ForestTree` and `ForestTrunk` primary part are unchanged, so UNKNOWN trunk-peeking, cave tree clearing and slot avoidance keep working.
+- `State.buildNorthernForest`: trail is now `Ground` material (dirt, 88, 72, 54); added flattened `Slate` trail-edge stones (~16), 10 `Wood` Cylinder `FallenLog`s with `LeafyGrass` moss caps, and 12 mushroom clusters (2-3 SmoothPlastic stems + Ball caps, 35% red-capped, the rest tan) in gaps away from the trail. Underbrush raised from 30 to 38 bushes and rocks from 14 to 18.
+
+**Zombies (classic palette kept, textured + detailed)**
+- Inside `buildZombieModel`, after the variant branches, a material pass skips boss1/boss2/boss3/doctor/mech/dog/crow and remaps classic parts by colour: `Z_SKIN*` / `Y_SKIN*` / `R_SKIN*` -> `Sand` (grainy organic skin), `ZB_SKIN*` -> `Slate`, `Z_SHIRT` / `ZB_CLOTH` / `Z_PANTS` -> `Fabric`, `Z_SHOE` / `ZB_DETAIL` shoes -> `Leather`, `Eye` and `Mouth` -> `SmoothPlastic`. Existing palette tokens/colours are unchanged.
+- New in-function helpers `tilted`, `addEyeGlints` and `dressClassicHumanoid`; new detail palette locals `Z_BLOOD`, `Z_BLOOD_DARK`, `Z_HAIR`, `Z_BELT`, `Z_BRASS`, `Z_COLLAR`, `Z_EYE_GLINT`, `Z_BOIL`, `Z_BOIL_DARK` (all inside `buildZombieModel`, no top-level locals).
+- Extras per classic variant (all `detail`-style, CanCollide false, CanQuery false, CastShadow false, registered in `parts`/`colors` so hit-flash still restores their colours):
+  - **Normal + Sprinter** share `dressClassicHumanoid`: collar, belt, brass buckle, `HairTop`, `HairBack`, `BrowL/R`, `BloodMouth` smear, `BloodChest` smear, two ribs showing through the front tear, two tiny Neon eye glints (13 parts).
+  - **Brute** (12): collar, belt, buckle, hair x2, brows x2, blood smear, two ribs, eye glints.
+  - **Runner** (9): collar, belt, buckle, hair x2, brows x2, blood smear, one rib, eye glints.
+  - **Crawler** (12): three bone spine ridges, collar rag, blood smear, brows x2, eye glints, four bone claws.
+  - **Spitter** (12): collar, belt, buckle, hair x2, brows x2, blood smear, glowing green `AcidDrool`, two ribs, eye glints.
+  - **Bloater** (12): four `Boil` balls (Sand), three dark veins, collar, hair, brows x2, blood smear, eye glints.
+  - **Stalker** (8): dark Fabric collar/belt + metal buckle, hair x2, two Slate ribs, dim red eye pinpricks (120, 28, 24).
+  - **Juggernaut** (15): collar, belt, buckle, hair x2, brows x2, blood smear, three ribs, two bone knuckle plates, eye glints.
+  - **Hive Mother** (10): three glowing translucent `BroodGlow` pustules (Neon), collar, brows x2, blood smear, glowing `BroodDrool`, two ribs, eye glints.
+  - Total 116 detail definitions across the 10 classic variants (including the shared helper once).
+- **Dog**: fur is now `Fabric` (warm browns), nose/collar/paws `Leather`, teeth/fangs/ribs `Marble`; added 2 neck ruffs + 3 back fur tufts and pale eye glints to the existing Neon red eyes. Legs/paws/tail names and geometry used by `State.animateDog` are unchanged.
+- **Crow**: feathers are `Fabric` (22-34 blue-black), added `Mantle` + `BreastFeather` layers, a hooked `BeakTip`, Marble talons and eye glints. `Body` / `WingL` / `WingR` / `Tail` names used by `State.updateCrow` are unchanged.
+- Bosses (Abomination, Sprint Reaper, Mutant Colossus), The Doctor and the Zombie Mech are untouched apart from picking up Bloom on their neon parts.
+
+**UNKNOWN figure**
+- `State.buildUnknownFigure` rebuilt visually while preserving `Root`, `Head` (1.2 x 1.7 x 1.1 Ball), `EyeL/EyeR` (0.34 x 0.15 x 0.1 at the old CFrames), `Smile1-5` (same 5 specs, 2.22-stud crescent), `PrimaryPart = root` and `WorldPivot = baseCF`. Default material is now `Slate` (textured dark shadow) with `Fabric` cloth layers in `clothBlack` (10, 10, 14) and `edgeBlack` (20, 20, 26) details.
+- Both poses: `Hood` ball wrapped around the back/top of the head (head face still protrudes 0.165 studs in front), `EyeHaloL/R` (translucent red Neon behind the eye front), `EyeCoreL/R` (pale hot centre in front), and a thin non-colliding `Slate` `ShadowPad` on the ground.
+- Stand pose: 8 long fingers hanging from the hands to just above knee level, `CloakBack` + `CloakShredL/R`, `MantleL/R`, four `Spine1-4` ridges on the back, `ShroudL/C/R` strips across the chest.
+- Peek pose: 8 splayed fingers pressed forward on the ground, `Shroud1-3` strips hanging under the bowed torso, `ShoulderTuftL/R`, three `BackRidge` plates along the hunched back.
+- Existing red PointLights (Brightness 2.4, Range 15) stay on both eyes; the halos/cores and Bloom make them read as two burning red points with brighter centres.
+- `State.setUnknownSmile`, the client look check (`FindFirstChild("Head")`), spawn/teleport/peek logic and footprint/cave builders are untouched. `check_variant_colors.py` still matches all palette tokens.
+
+**Tests / verification**
+- `luau-compile` clean for server + client.
+- `luau-analyze`: server + client only the standard Roblox globals (`CFrame`, `Vector3`, `Color3`, `Enum`, `Instance`, `workspace`, etc.; non-standard unknown globals = 0) plus the usual downstream type-inference noise. Zero new top-level `local` lines on the server (all helpers live inside existing `buildWorld`, `makeTree`/`makeBush`/`makeRock`, `State.makeForestTree`, `State.buildNorthernForest`, `buildZombieModel` and `State.buildUnknownFigure`).
+- `test_graphics_v61.luau`: **352 checks pass** - world materials + Bloom range + lake/bed layering, town tree/bush canopy overlap and trunk span, forest trunk overlap / canopy knit / collision radius / shortest-tree canopy clearing UNKNOWN's peeking head (canopy lobes sit at trunkH + 3.3 / 5.25 / 7.1), UNKNOWN hood-vs-face protrusion, halo/core depths, unchanged 2.22-stud smile, stand/peek finger contact, shadow pad, classic material mapping, eye-glint placement on eye faces, blood smear depth ordering, collar/belt fit (including every variant's collar protruding past its torso/head so it is visible), per-variant added part counts, dog collar/tuft checks, crow glint placement, Spitter acid drool touching the mouth, and Hive Mother brood pustules sitting on the outer sac surface rather than buried inside.
+- `check_graphics_v61.py`: all source checks pass (materials, Bloom, nature/forest builders, UNKNOWN parts + preserved smile/eye/head specs, zombie helper/material pass/variant details/dog+crow, only valid Roblox material names, docs).
+- Older suites still pass unchanged: `test_audio` 94, `test_food_pouch` 44, `test_weapon_tiers` 325, `test_v56` 95, `test_weather_hp` 72, `test_v59` 451, plus `test_index`, `test_challenges`, `test_finale`, `test_behind_you`, `test_ammo`, `test_unknown_logic`, `check_food_pouch.py`, `check_weapon_tiers.py`, `check_v56.py`, `check_weather_hp.py`, `check_v59.py`, `check_challenges.py`, `check_index.py`, `check_ammo_boxes.py`, `check_explosives.py` (status-line tokens in `check_audio.py` and `check_v59.py` were bumped from v60 to v61).
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (**1020.2 KB / 1,044,729 bytes**); the .rbxlx source contains Grass/Asphalt/Concrete/Glass/Granite/Wood/LeafyGrass materials, `WastelandBloom`, the three-lobe forest canopy, zombie detail helpers + material pass, and the hood/cloak UNKNOWN parts.
+- README: status + intro (v61), highlight bullet, North Forest + Surfaces + Zombies + Nature props bullets, UNKNOWN figure description, new "Graphics pass (v61)" tuning bullet, roadmap checked item, known-limits graphics bullet; playtest range v48-v61.
+
+**Not playtested in Studio** - quick human checks:
+1. Day, night and Blood Moon: grass/asphalt/concrete look textured (not noisy), lake reflects softly, and Bloom makes eyes/neon glow without washing out the HUD view.
+2. North Forest: canopy looks dense with layered leaves, trunks read as bark; walk the trail past fallen logs and mushrooms; confirm UNKNOWN still peeks cleanly around trunks (collider footprint is the same).
+3. Zombies: skin/shirt/trousers/shoes look textured; hair, brows, belts, blood, ribs and eye glints sit on the models (no floating/detached bits); dog/crow still animate properly.
+4. UNKNOWN standing, peeking around a tree, at a house window and behind you: hood frames the face, eyes glow red with bright cores, smile appears as before, and it still vanishes when looked straight at.
+5. Laptop frame rate: if Bloom or the extra parts feel heavy, say so - Bloom can be lowered/removed in `buildWorld`, and detail counts per variant are easy to trim.
