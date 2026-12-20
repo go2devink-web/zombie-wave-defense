@@ -3775,3 +3775,95 @@ locals)**
 readable at distance, `TIER 4 - SURVIVE 10:00 IN ONE RUN` lock message on a real
 click, restock countdown + display reappearing after 2:30, tier unlock message
 timing at 3:00, and supply drop rolls before/after 3:00.
+
+
+### 2026-12-20 - v58: 2-slot Food & Water Pouch (Z / X or click the slots)
+
+Owner asked for "an extra 2 slots for food and water". Before this, clicking
+any food/water pickup consumed it on the spot (or stashed it on a jeep when
+full). Now there is a **2-slot provisions pouch** under the hunger/thirst bars.
+
+**What it does**
+- **Slots:** two HUD buttons `FoodSlot1` / `FoodSlot2` at the top-left, at
+  y 0.274 (x 0.015 and 0.18, 0.155 x 0.032), labelled `[Z] EMPTY` / `[X] EMPTY`
+  when empty; filled slots show `[Z] BURGER - EAT`, `[X] WATER - DRINK`, etc.
+  (gold text/stroke for food, blue for drinks/soda, grey empty).
+- **Storing:** clicking a **burger, canned food, soda or water bottle** in the
+  world now puts it in the first empty pouch slot (no longer eats immediately)
+  with message `STORED WATER IN FOOD SLOT 2 - PRESS X OR CLICK THE SLOT TO
+  DRINK` + a floating "STORED - SLOT 2" tag. Medkits are **not** pouch items -
+  they keep the old instant-heal / jeep behavior.
+- **Using:** press **Z** (slot 1) or **X** (slot 2), or click / tap the two
+  slot buttons; `FoodAction` RemoteEvent -> `State.useFoodSlot(player, 1|2)`.
+  Eating/drinking applies the item's normal heal/hunger/thirst, clears that
+  slot, floats the gain above the head (`+30 HP  +30 FOOD`) and notifies.
+- **Never wasted:** `State.applyFoodItem` checks usefulness first (hurt,
+  hungry or thirsty for what the item provides). If full, the item stays in
+  the slot (`YOU'RE FULL - KEEPING BURGER IN FOOD SLOT 1`). A refused attempt
+  still starts the 0.25s `State.foodUseAt` guard; empty slots answer `FOOD SLOT
+  1 IS EMPTY - CLICK FOOD OR WATER IN THE WORLD TO STORE IT`; downed players
+  get `YOU ARE DOWN - WAIT FOR A REVIVE` and can't consume.
+- **When both slots are full:** clicking a world food/water pickup you need
+  right now still eats/drinks it immediately (old behavior); if you don't need
+  it, it tries the nearby jeep stash (24 studs, 10 item cap) as before; with no
+  jeep you get `FOOD POUCH IS FULL - PRESS Z / X OR CLICK A SLOT TO EAT OR
+  DRINK FIRST` (medkits still say `YOU'RE FULL - NO JEEP NEARBY TO STORE IT`).
+- **Jeep cargo is unchanged:** clicking a jeep while hurt/hungry/thirsty still
+  feeds you the most useful stored item; storing extra world food on the jeep
+  now happens once the pouch is full and you don't need the item.
+- **Saving:** `foodSlots = { id or "", id or "" }` added to `savePlayer` /
+  `loadPlayer` (only burger / soda / beans / water accepted; old saves without
+  the field start empty). The pouch survives death like materials/traps; only
+  the run's guns/ammo reset.
+
+**Code layout**
+- Server block "FOOD & WATER POUCH (v58)" just before BOOT: wrapped in
+  `task.spawn(function(foodEvent) ... end, Instance.new("RemoteEvent"))` so
+  there are no new top-level locals. `State.FOOD_SLOT_ITEMS = { burger, soda,
+  beans, water }`, `State.FOOD_SLOT_COUNT = 2`; `State.foodSlotTable`,
+  `State.storeFoodSlot`, `State.applyFoodItem`, `State.useFoodSlot`,
+  `State.foodHandleAction`; RemoteEvent `FoodAction` ("use", 1|2). State gains
+  `foodSlots = {}` and `foodUseAt = {}` (cleaned in PlayerRemoving; tables
+  created in setupPlayer).
+- `makeFood` click handler: calls `State.storeFoodSlot` first; when it returns
+  nil, runs the old eat/drink path plus the pouch-full message.
+- `makeHUD`: two slot TextButtons; left column shifted down to make room -
+  Materials y 0.296 -> **0.316**, ModsLine 0.338 -> **0.356**, CraftLine
+  0.372 -> **0.390**; client `WeatherInfoGui` badge 0.414 -> **0.428**; bottom
+  HUD hint adds `Z / X EAT & DRINK`; `State.hud[player].foodSlots` stores the
+  two slot UI records and `updateHUD` redraws labels/colors from
+  `State.foodSlots[player]` every 0.2s.
+- Client: `foodEvent` upvalue; HUD wiring block waits for `FoodAction`, wires
+  `FoodSlot1` / `FoodSlot2` Activated to `use` 1 / 2; `InputBegan` handles
+  `Enum.KeyCode.Z` -> `use 1` and `Enum.KeyCode.X` -> `use 2`; mobile hint
+  updated to mention `TAP FOOD SLOTS = EAT / DRINK`.
+
+**Tests / verification**
+- `luau-compile` clean for server + client; `luau-analyze` only the usual
+  standard Roblox globals; zero new top-level `local` lines in the server diff.
+- `test_food_pouch.luau`: **44 checks pass** (2-slot capacity, first-empty
+  order, medkit/non-food rejected, full pouch keeps contents; effects for
+  burger/soda/beans/water incl. heal caps, hunger/thirst clamps, full refusal,
+  water refused when only hunger is low, dead players blocked; `useFoodSlot`
+  clears only on useful use, keeps item when full, 0.25s cooldown incl. after
+  refused attempt, empty-slot handling; save/load clamps for both slots, old
+  saves empty, medkit/junk/extra slots rejected).
+- `check_food_pouch.py`: all source checks pass (State fields + cleanup,
+  save/load/setup, food handler order + pouch messages, HUD button names /
+  positions / shifted column / no old y values, updateHUD labels, pouch block
+  tokens including 0.25s cooldown and excluded medkit, client `foodEvent`, Z/X
+  key handlers, FoodSlot1/2 wiring, mobile hint, badge y 0.428). Updated
+  `check_v56.py` badge-y assertion to 0.428. All older sims (v48-v57 +
+  weather/explosives) and source checks still pass.
+- `python build\build_rbxlx.py` rebuilt `ZombieWaveDefense.rbxlx` (**~972 KB**).
+- README: v58 status/intro/controls table + bullet, rewritten **Food and
+  water** section with pouch column + rules, Hunger section note, saved
+  progress (`foodSlots`), tip 5 + new tip 53, tuning bullet, roadmap, project
+  layout, known limits (2 slots, 4 allowed items, downed block, full-pouch
+  behavior).
+
+**Not playtested in Studio** - quick human checks: click a burger and water
+pickup (slots should fill with `[Z] BURGER - EAT` / `[X] WATER - DRINK` and
+the pickups hide/respawn in 45s), press Z/X while hurt or hungry (item used,
+gain floats above head), press Z at full bars (item stays), and confirm the
+left HUD column + weather badge still line up without overlap on phone/desktop.

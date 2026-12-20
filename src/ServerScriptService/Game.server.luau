@@ -1364,6 +1364,9 @@ local State = {
 	-- Weapon tiers + rack restock state (v57).
 	gunRacks = {},
 	weaponTierNotified = {},
+	-- Food & water pouch (v58): two carried consumable slots per player.
+	foodSlots = {},
+	foodUseAt = {},
 	barricades = {},
 	barricadeGrid = {},
 	barricadeCount = {},
@@ -2184,9 +2187,45 @@ local function makeHUD(player)
 	local hungerBar = makeStatBar("HUNGER", 0.195, Color3.fromRGB(236, 160, 70))
 	local thirstBar = makeStatBar("THIRST", 0.242, Color3.fromRGB(96, 172, 236))
 
+	-- Food & water pouch (v58): two carried consumable slots (Z / X or click
+	-- a slot to eat/drink). Filled by clicking food/water pickups in the world.
+	local foodSlots = {}
+	for index = 1, 2 do
+		local key = index == 1 and "Z" or "X"
+		local button = Instance.new("TextButton")
+		button.Name = "FoodSlot" .. index
+		button.Position = UDim2.fromScale(index == 1 and 0.015 or 0.18, 0.274)
+		button.Size = UDim2.new(0.155, 0, 0.032, 0)
+		button.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+		button.BackgroundTransparency = 0.28
+		button.BorderSizePixel = 0
+		button.AutoButtonColor = false
+		button.Font = Enum.Font.GothamBold
+		button.TextScaled = true
+		button.TextXAlignment = Enum.TextXAlignment.Center
+		button.TextColor3 = Color3.fromRGB(150, 158, 172)
+		button.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		button.TextStrokeTransparency = 0.45
+		button.Text = "[" .. key .. "] EMPTY"
+		button.Active = true
+		button.Parent = gui
+		local foodCorner = Instance.new("UICorner")
+		foodCorner.CornerRadius = UDim.new(0, 8)
+		foodCorner.Parent = button
+		local foodStroke = Instance.new("UIStroke")
+		foodStroke.Color = Color3.fromRGB(90, 98, 112)
+		foodStroke.Thickness = 1
+		foodStroke.Transparency = 0.55
+		foodStroke.Parent = button
+		local foodLimit = Instance.new("UITextSizeConstraint")
+		foodLimit.MaxTextSize = 12
+		foodLimit.Parent = button
+		foodSlots[index] = { button = button, stroke = foodStroke }
+	end
+
 	local materials = makeHUDLabel(
 		gui, "Materials",
-		UDim2.fromScale(0.015, 0.296), UDim2.new(0.34, 0, 0.036, 0),
+		UDim2.fromScale(0.015, 0.316), UDim2.new(0.34, 0, 0.036, 0),
 		15, Enum.TextXAlignment.Left
 	)
 	materials.BackgroundTransparency = 1
@@ -2197,7 +2236,7 @@ local function makeHUD(player)
 	-- pressing M) opens the mod panel built further down.
 	local modsLine = Instance.new("TextButton")
 	modsLine.Name = "ModsLine"
-	modsLine.Position = UDim2.fromScale(0.015, 0.338)
+	modsLine.Position = UDim2.fromScale(0.015, 0.356)
 	modsLine.Size = UDim2.new(0.34, 0, 0.032, 0)
 	modsLine.BackgroundTransparency = 1
 	modsLine.AutoButtonColor = false
@@ -2219,7 +2258,7 @@ local function makeHUD(player)
 	-- the Materials line above.
 	local craftLine = Instance.new("TextButton")
 	craftLine.Name = "CraftLine"
-	craftLine.Position = UDim2.fromScale(0.015, 0.372)
+	craftLine.Position = UDim2.fromScale(0.015, 0.390)
 	craftLine.Size = UDim2.new(0.34, 0, 0.028, 0)
 	craftLine.BackgroundTransparency = 1
 	craftLine.AutoButtonColor = false
@@ -2306,7 +2345,7 @@ local function makeHUD(player)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  M MODS  -  C CRAFT  -  N MAP  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  Z / X EAT & DRINK  -  M MODS  -  C CRAFT  -  N MAP  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
 
 	local teamPanel = Instance.new("Frame")
 	teamPanel.Name = "TeamPanel"
@@ -2791,6 +2830,7 @@ local function makeHUD(player)
 		hungerBar = hungerBar,
 		thirstBar = thirstBar,
 		materials = materials,
+		foodSlots = foodSlots,
 		modsLine = modsLine,
 		craftLine = craftLine,
 		modPanel = modPanel,
@@ -3099,6 +3139,28 @@ local function updateHUD()
 					mats and mats.copper or 0,
 					mats and mats.silver or 0
 				)
+			end
+			if hud.foodSlots and State.foodSlots[player] then
+				for index, slotUi in ipairs(hud.foodSlots) do
+					local itemKind = State.foodSlots[player][index]
+					local itemDef = type(itemKind) == "string" and FOOD_DEFS[itemKind] or nil
+					local key = index == 1 and "Z" or "X"
+					if itemDef then
+						local isDrink = itemKind == "water" or itemKind == "soda"
+						local tint = isDrink and Color3.fromRGB(126, 194, 246) or Color3.fromRGB(255, 204, 118)
+						slotUi.button.Text = "[" .. key .. "] " .. itemDef.name .. " - " .. (isDrink and "DRINK" or "EAT")
+						slotUi.button.TextColor3 = tint
+						slotUi.button.BackgroundColor3 = Color3.fromRGB(28, 34, 44)
+						slotUi.stroke.Color = tint
+						slotUi.stroke.Transparency = 0.3
+					else
+						slotUi.button.Text = "[" .. key .. "] EMPTY"
+						slotUi.button.TextColor3 = Color3.fromRGB(150, 158, 172)
+						slotUi.button.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+						slotUi.stroke.Color = Color3.fromRGB(90, 98, 112)
+						slotUi.stroke.Transparency = 0.55
+					end
+				end
 			end
 		end
 	end
@@ -8801,48 +8863,64 @@ local function makeFood(position, kind)
 		if not humanoid or humanoid.Health <= 0 then
 			return
 		end
-		local hunger = State.hunger[player] or 100
-		local thirst = State.thirst[player] or 100
-		local needHealth = humanoid.Health < humanoid.MaxHealth
-		local needHunger = (def.hunger or 0) > 0 and hunger < 99.5
-		local needThirst = (def.thirst or 0) > 0 and thirst < 99.5
-		if not (needHealth or needHunger or needThirst) then
-			-- Nothing needed right now: stash it on a nearby jeep instead of wasting it.
-			local jeep = State.nearestJeep and State.nearestJeep(position, 24) or nil
-			if jeep and #jeep.cargo.foods < CONFIG.jeepFoodCap then
-				table.insert(jeep.cargo.foods, kind)
-				State.refreshJeepCargo(jeep)
-				notify(player, def.name .. " STORED ON THE JEEP")
-			elseif jeep then
-				notify(player, "JEEP STORAGE IS FULL")
-				return
-			else
-				notify(player, "YOU'RE FULL - NO JEEP NEARBY TO STORE IT")
-				return
-			end
+		-- v58: pocket food & water into the 2-slot pouch first when there is
+		-- room (medkits are not pouch items - they are used on the spot).
+		local pouchSlot = State.storeFoodSlot and State.storeFoodSlot(player, kind) or nil
+		if pouchSlot then
+			local verb = kind == "water" and "DRINK" or "EAT"
+			notify(
+				player,
+				"STORED " .. def.name .. " IN FOOD SLOT " .. pouchSlot
+					.. " - PRESS " .. (pouchSlot == 1 and "Z" or "X") .. " OR CLICK THE SLOT TO " .. verb
+			)
+			floatingText(position + Vector3.new(0, 1.2, 0), "STORED - SLOT " .. pouchSlot, Color3.fromRGB(255, 226, 150))
 		else
-			local bits = {}
-			if needHealth and def.heal > 0 then
-				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
-				table.insert(bits, "+" .. def.heal .. " HP")
-			end
-			if (def.hunger or 0) > 0 then
-				State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
-				if State.hunger[player] >= 35 then
-					State.hungerWarned[player] = nil
+			local hunger = State.hunger[player] or 100
+			local thirst = State.thirst[player] or 100
+			local needHealth = humanoid.Health < humanoid.MaxHealth
+			local needHunger = (def.hunger or 0) > 0 and hunger < 99.5
+			local needThirst = (def.thirst or 0) > 0 and thirst < 99.5
+			if not (needHealth or needHunger or needThirst) then
+				-- Pouch full (or a medkit): stash it on a nearby jeep, or say why not.
+				local jeep = State.nearestJeep and State.nearestJeep(position, 24) or nil
+				if jeep and #jeep.cargo.foods < CONFIG.jeepFoodCap then
+					table.insert(jeep.cargo.foods, kind)
+					State.refreshJeepCargo(jeep)
+					notify(player, def.name .. " STORED ON THE JEEP")
+				elseif jeep then
+					notify(player, "JEEP STORAGE IS FULL")
+					return
+				elseif State.FOOD_SLOT_ITEMS and State.FOOD_SLOT_ITEMS[kind] then
+					notify(player, "FOOD POUCH IS FULL - PRESS Z / X OR CLICK A SLOT TO EAT OR DRINK FIRST")
+					return
+				else
+					notify(player, "YOU'RE FULL - NO JEEP NEARBY TO STORE IT")
+					return
 				end
-				table.insert(bits, "+" .. def.hunger .. " FOOD")
-			end
-			if (def.thirst or 0) > 0 then
-				State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
-				if State.thirst[player] >= 35 then
-					State.thirstWarned[player] = nil
+			else
+				local bits = {}
+				if needHealth and def.heal > 0 then
+					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
+					table.insert(bits, "+" .. def.heal .. " HP")
 				end
-				table.insert(bits, "+" .. def.thirst .. " THIRST")
+				if (def.hunger or 0) > 0 then
+					State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
+					if State.hunger[player] >= 35 then
+						State.hungerWarned[player] = nil
+					end
+					table.insert(bits, "+" .. def.hunger .. " FOOD")
+				end
+				if (def.thirst or 0) > 0 then
+					State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
+					if State.thirst[player] >= 35 then
+						State.thirstWarned[player] = nil
+					end
+					table.insert(bits, "+" .. def.thirst .. " THIRST")
+				end
+				local summary = table.concat(bits, "  ")
+				notify(player, (kind == "water" and "DRANK " or "ATE ") .. def.name .. "  " .. summary)
+				floatingText(position, summary, GREEN)
 			end
-			local summary = table.concat(bits, "  ")
-			notify(player, (kind == "water" and "DRANK " or "ATE ") .. def.name .. "  " .. summary)
-			floatingText(position, summary, GREEN)
 		end
 
 		item.ready = false
@@ -12841,6 +12919,9 @@ local function setupPlayer(player)
 	if State.trapKitTable then
 		State.trapKitTable(player, true)
 	end
+	if State.foodSlotTable then
+		State.foodSlotTable(player, true)
+	end
 	State.modBag[player] = State.modBag[player] or {}
 	State.weaponMods[player] = State.weaponMods[player] or {}
 	State.notesFound[player] = State.notesFound[player] or {}
@@ -13552,6 +13633,15 @@ savePlayer = function(player)
 		end
 	end
 
+	-- v58: the 2-slot food & water pouch (saved as two ids or "").
+	local foodSlotsOut = { "", "" }
+	for index = 1, 2 do
+		local kind = State.foodSlots[player] and State.foodSlots[player][index]
+		if type(kind) == "string" and State.FOOD_SLOT_ITEMS and State.FOOD_SLOT_ITEMS[kind] then
+			foodSlotsOut[index] = kind
+		end
+	end
+
 	local data = {
 		coins = stats.Coins.Value,
 		bestSurvival = State.bestSurvival[player] or 0,
@@ -13577,6 +13667,7 @@ savePlayer = function(player)
 		ammo = ammo,
 		materials = materialsOut,
 		traps = trapsOut,
+		foodSlots = foodSlotsOut,
 		crafted = State.craftCount[player] or 0,
 		roadkills = State.roadkillCount[player] or 0,
 		challengeDaily = { day = dailyDayOut, stats = dailyStatsOut, claimed = dailyClaimedOut },
@@ -13710,6 +13801,17 @@ local function loadPlayer(player)
 					if def and type(count) == "number" then
 						kit[trapId] = math.clamp(math.floor(count), 0, def.max)
 					end
+				end
+			end
+		end
+		if type(data.foodSlots) == "table" and State.foodSlotTable then
+			local slots = State.foodSlotTable(player, true)
+			for index = 1, 2 do
+				local kind = data.foodSlots[index]
+				if type(kind) == "string" and State.FOOD_SLOT_ITEMS and State.FOOD_SLOT_ITEMS[kind] then
+					slots[index] = kind
+				else
+					slots[index] = false
 				end
 			end
 		end
@@ -23021,6 +23123,135 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------
+-- FOOD & WATER POUCH (v58): 2 extra carry slots for food and water
+----------------------------------------------------------------
+-- Clicking a food/water pickup in the world now pockets it in the first
+-- empty pouch slot (instead of eating immediately). Press Z / X or click the
+-- two HUD slots (FoodSlot1 / FoodSlot2, left column under the hunger bars)
+-- to eat/drink from them; the item is only consumed when it actually helps
+-- (heals, or fills some food/thirst), so nothing is wasted at full bars.
+-- Medkits are not pouch items - they still heal on the spot. Both slots are
+-- saved as `foodSlots` and survive death (like materials / trap kits).
+task.spawn(function(foodEvent)
+	State.FOOD_SLOT_ITEMS = { burger = true, soda = true, beans = true, water = true }
+	State.FOOD_SLOT_COUNT = 2
+
+	State.foodSlotTable = function(player, create)
+		local slots = State.foodSlots[player]
+		if not slots and create then
+			slots = { false, false }
+			State.foodSlots[player] = slots
+		end
+		return slots
+	end
+
+	-- Pouch a food/water kind into the first empty slot. Returns 1 / 2, or
+	-- nil when it isn't pouch-able (medkit) or both slots are full.
+	State.storeFoodSlot = function(player, kind)
+		if not player or not player.Parent or not State.FOOD_SLOT_ITEMS[kind] then
+			return nil
+		end
+		local slots = State.foodSlotTable(player, true)
+		for index = 1, State.FOOD_SLOT_COUNT do
+			if not slots[index] then
+				slots[index] = kind
+				return index
+			end
+		end
+		return nil
+	end
+
+	-- Apply a food/water item's heal + hunger + thirst now. Refuses (returns
+	-- false) when health, food and thirst are all full for that item, so the
+	-- caller can keep it in the slot.
+	State.applyFoodItem = function(player, kind)
+		local def = FOOD_DEFS[kind]
+		local character = player and player.Parent and player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not def or not humanoid or humanoid.Health <= 0 then
+			return false, ""
+		end
+		local hunger = State.hunger[player] or 100
+		local thirst = State.thirst[player] or 100
+		local needHealth = humanoid.Health < humanoid.MaxHealth
+		local needHunger = (def.hunger or 0) > 0 and hunger < 99.5
+		local needThirst = (def.thirst or 0) > 0 and thirst < 99.5
+		if not (needHealth or needHunger or needThirst) then
+			return false, ""
+		end
+		local bits = {}
+		if needHealth and (def.heal or 0) > 0 then
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + def.heal)
+			table.insert(bits, "+" .. def.heal .. " HP")
+		end
+		if (def.hunger or 0) > 0 then
+			State.hunger[player] = math.clamp(hunger + def.hunger, 0, 100)
+			if State.hunger[player] >= 35 then
+				State.hungerWarned[player] = nil
+			end
+			table.insert(bits, "+" .. def.hunger .. " FOOD")
+		end
+		if (def.thirst or 0) > 0 then
+			State.thirst[player] = math.clamp(thirst + def.thirst, 0, 100)
+			if State.thirst[player] >= 35 then
+				State.thirstWarned[player] = nil
+			end
+			table.insert(bits, "+" .. def.thirst .. " THIRST")
+		end
+		return true, table.concat(bits, "  ")
+	end
+
+	State.useFoodSlot = function(player, slot)
+		if not player or not player.Parent or (slot ~= 1 and slot ~= 2) then
+			return false
+		end
+		if State.downed and State.downed[player] then
+			notify(player, "YOU ARE DOWN - WAIT FOR A REVIVE")
+			return false
+		end
+		local slots = State.foodSlotTable(player, false)
+		local kind = slots and slots[slot]
+		if type(kind) ~= "string" or not State.FOOD_SLOT_ITEMS[kind] then
+			notify(player, "FOOD SLOT " .. slot .. " IS EMPTY - CLICK FOOD OR WATER IN THE WORLD TO STORE IT")
+			return false
+		end
+		local now = os.clock()
+		if now - (State.foodUseAt[player] or 0) < 0.25 then
+			return false
+		end
+		State.foodUseAt[player] = now
+		local def = FOOD_DEFS[kind]
+		local used, summary = State.applyFoodItem(player, kind)
+		if not used then
+			notify(player, "YOU'RE FULL - KEEPING " .. def.name .. " IN FOOD SLOT " .. slot)
+			return false
+		end
+		slots[slot] = false
+		local character = player.Character
+		local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
+		if head then
+			floatingText(head.Position + Vector3.new(0, 2.2, 0), summary, Color3.fromRGB(120, 230, 140))
+		end
+		notify(player, (kind == "water" and "DRANK " or "ATE ") .. def.name .. "  " .. summary)
+		return true
+	end
+
+	State.foodHandleAction = function(player, action, arg)
+		if action == "use" and (arg == 1 or arg == 2) then
+			State.useFoodSlot(player, arg)
+		end
+	end
+
+	foodEvent.Name = "FoodAction"
+	foodEvent.Parent = ReplicatedStorage
+	foodEvent.OnServerEvent:Connect(function(player, action, arg)
+		if State.foodHandleAction then
+			State.foodHandleAction(player, action, arg)
+		end
+	end)
+end, Instance.new("RemoteEvent"))
+
+----------------------------------------------------------------
 -- BOOT
 ----------------------------------------------------------------
 buildWorld()
@@ -23306,6 +23537,8 @@ Players.PlayerRemoving:Connect(function(player)
 	State.craftCount[player] = nil
 	State.roadkillCount[player] = nil
 	State.weaponTierNotified[player] = nil
+	State.foodSlots[player] = nil
+	State.foodUseAt[player] = nil
 	State.saveDisabled[player] = nil
 	SFX.forget(player)
 end)

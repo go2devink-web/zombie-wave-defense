@@ -21,6 +21,10 @@ local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 local placeEvent = ReplicatedStorage:WaitForChild("PlaceWood")
 local modEvent = ReplicatedStorage:WaitForChild("ModAction")
 
+-- Food & water pouch remote (filled in once the HUD is loaded; Z / X and the
+-- two food slot buttons use it).
+local foodEvent = nil
+
 -- Weapon mod panel reference (filled in once the HUD has loaded) so the M key
 -- can toggle the panel from anywhere.
 local modPanelRef = nil
@@ -345,6 +349,18 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		toggleOverheadMap()
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.Z then
+		if foodEvent then
+			foodEvent:FireServer("use", 1)
+		end
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.X then
+		if foodEvent then
+			foodEvent:FireServer("use", 2)
+		end
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 		setSprint(true)
 		return
@@ -517,6 +533,20 @@ do
 	craftEvent:FireServer("open")
 end
 
+-- FOOD & WATER POUCH (v58): Z / X eat or drink from the two carried slots;
+-- clicking / tapping the on-screen slot buttons does the same.
+do
+	foodEvent = ReplicatedStorage:WaitForChild("FoodAction")
+	local slot1 = hud:WaitForChild("FoodSlot1")
+	local slot2 = hud:WaitForChild("FoodSlot2")
+	slot1.Activated:Connect(function()
+		foodEvent:FireServer("use", 1)
+	end)
+	slot2.Activated:Connect(function()
+		foodEvent:FireServer("use", 2)
+	end)
+end
+
 -- Mobile touch controls: hold FIRE to shoot, tap SWAP to cycle guns, hold RUN
 -- to sprint, hold AIM to zoom in.
 local function makeRoundButton(gui, name, text, size, position, color)
@@ -687,7 +717,7 @@ if isTouchDevice then
 
 	local hint = hud:FindFirstChild("Hint")
 	if hint then
-		hint.Text = "HOLD FIRE - TAP SWAP - TAP DROP - HOLD RUN - HOLD AIM - TAP BUILD - TAP MODS - TAP CRAFT LINE = CRAFT - TAP COMPASS = MAP"
+		hint.Text = "HOLD FIRE - TAP SWAP - TAP DROP - HOLD RUN - HOLD AIM - TAP BUILD - TAP MODS - TAP CRAFT LINE = CRAFT - TAP COMPASS = MAP - TAP FOOD SLOTS = EAT / DRINK"
 	end
 end
 
@@ -1362,7 +1392,7 @@ do
 
 	local badge = Instance.new("Frame")
 	badge.Name = "WeatherBadge"
-	badge.Position = UDim2.new(0.015, 0, 0.414, 0)
+	badge.Position = UDim2.new(0.015, 0, 0.428, 0)
 	badge.Size = UDim2.new(isTouchDevice and 0.36 or 0.31, 0, 0, 62)
 	badge.BackgroundColor3 = Color3.fromRGB(10, 13, 18)
 	badge.BackgroundTransparency = 0.28
