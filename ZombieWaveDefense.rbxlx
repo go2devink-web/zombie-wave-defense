@@ -89,6 +89,10 @@ local CONFIG = {
 	respawnDelay = 10,
 	skinCost = 500,
 
+	-- v67: every ground zombie, dog, boss and boss chase speed is multiplied
+	-- by this one number inside spawnZombieAt (sprinter bursts too).
+	zombieSpeedMultiplier = 0.8,
+
 	interiorPerBuilding = 10,
 	interiorActivateRange = 80,
 	interiorDespawnRange = 120,
@@ -153,15 +157,19 @@ local CONFIG = {
 
 	-- Infected animals: dogs sprint, lunge and bite; crows circle overhead and
 	-- swoop down to peck. See the "INFECTED ANIMALS" block before BOOT.
+	-- v67: crows only start spawning once the longest active run reaches
+	-- crowStartSeconds (5 minutes), and they now have less HP, hit softer,
+	-- fly slower and dive far less often.
 	dogHP = 52,
 	dogHPBonus = 12,
 	dogSpeed = 15.5,
 	dogDamage = 14,
 	dogCoins = 14,
-	crowHP = 24,
-	crowHPBonus = 8,
-	crowSpeed = 17,
-	crowDamage = 10,
+	crowStartSeconds = 300,
+	crowHP = 16,
+	crowHPBonus = 4,
+	crowSpeed = 12,
+	crowDamage = 6,
 	crowCoins = 12,
 
 	zombieWallDamage = 4,
@@ -1440,6 +1448,8 @@ local State = {
 	turretSign = nil,
 	hud = {},
 	leaderboard = nil,
+	-- v67: every physical leaderboard board (fort + lobby) keyed by slot.
+	leaderboards = {},
 
 	team = {},
 	teamCode = {},
@@ -3867,8 +3877,17 @@ local function updateLeaderboards()
 	local timeText = table.concat(timeLines, "\n")
 	local survivedText = table.concat(survivedLines, "\n")
 	local bossText = table.concat(bossLines, "\n")
-	local board = State.leaderboard
-	if board then
+	-- v67: paint every physical board (fort + lobby) with the same live data.
+	local painted = false
+	for _, board in pairs(State.leaderboards or {}) do
+		board.coins.Text = coinText
+		board.time.Text = timeText
+		board.survived.Text = survivedText
+		board.boss.Text = bossText
+		painted = true
+	end
+	if not painted and State.leaderboard then
+		local board = State.leaderboard
 		board.coins.Text = coinText
 		board.time.Text = timeText
 		board.survived.Text = survivedText
@@ -5744,6 +5763,10 @@ spawnZombieAt = function(position, kind, building, variant)
 		coinValue = CONFIG.coinsPerKill
 	end
 
+	-- v67: global slow-down for every zombie type (interior, ambient, dogs,
+	-- bosses and the Doctor); boss charge dashes below are trimmed to match.
+	speed *= CONFIG.zombieSpeedMultiplier
+
 	local model, torso, parts, colors, anim = buildZombieModel(variant)
 	local pivotHeight
 	if bossInfo then
@@ -5818,7 +5841,7 @@ spawnZombieAt = function(position, kind, building, variant)
 		armor = variant == "juggernaut" and CONFIG.juggernautArmor or nil,
 		brood = variant == "hivemother" and {} or nil,
 		nextSummon = variant == "hivemother" and 0 or nil,
-		sprintSpeed = variant == "sprinter" and CONFIG.sprinterBurstSpeed or nil,
+		sprintSpeed = variant == "sprinter" and CONFIG.sprinterBurstSpeed * CONFIG.zombieSpeedMultiplier or nil,
 		nextSprint = 0,
 		sprintUntil = 0,
 		lastSpit = 0,
@@ -5843,7 +5866,8 @@ spawnZombieAt = function(position, kind, building, variant)
 		zombie.crowAlt = 16 + math.random() * 4
 		zombie.crowFlap = math.random() * 6.28
 		zombie.crowHome = Vector3.new(position.X, 0, position.Z)
-		zombie.nextDiveAt = os.clock() + 2.6 + math.random() * 3
+		-- v67: crows wait longer before their first dive (was 2.6 + 0-3s).
+	zombie.nextDiveAt = os.clock() + 4.5 + math.random() * 4.5
 		zombie.lastScreech = -10
 	elseif variant == "dog" then
 		zombie.dog = true
@@ -6119,6 +6143,18 @@ local function randomOutdoorPoint()
 	return Vector3.new(base.X + math.random(-10, 10), 0, base.Z + math.random(-10, 10))
 end
 
+-- v67: crows stay away until the longest active run has survived
+-- CONFIG.crowStartSeconds (5 minutes). Run timers reset on death / lobby.
+State.crowSpawnUnlocked = function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local startedAt = State.survivalStart[player]
+		if startedAt and os.clock() - startedAt >= CONFIG.crowStartSeconds then
+			return true
+		end
+	end
+	return false
+end
+
 local function spawnAmbientZombie()
 	local point = randomOutdoorPoint()
 	-- Infected animals: fast dog packs and small flocks of crows. Both are a
@@ -6134,8 +6170,14 @@ local function spawnAmbientZombie()
 	if State.dogKennel and Vector3.new(point.X - State.dogKennel.X, 0, point.Z - State.dogKennel.Z).Magnitude < 78 then
 		dogChance += 0.24
 	end
-	if State.crowFarm and Vector3.new(point.X - State.crowFarm.X, 0, point.Z - State.crowFarm.Z).Magnitude < 78 then
-		crowChance += 0.22
+	-- v67: crows only unlock once the longest active run has passed 5 minutes;
+	-- before that their roll is zero, so the Roost Farm bonus stays off too.
+	if State.crowSpawnUnlocked() then
+		if State.crowFarm and Vector3.new(point.X - State.crowFarm.X, 0, point.Z - State.crowFarm.Z).Magnitude < 78 then
+			crowChance += 0.22
+		end
+	else
+		crowChance = 0
 	end
 	local animalRoll = math.random()
 	if animalRoll < dogChance then
@@ -6148,7 +6190,8 @@ local function spawnAmbientZombie()
 		end
 		return
 	elseif animalRoll < dogChance + crowChance then
-		for _ = 1, math.random(1, 3) do
+		-- v67: smaller crow flocks (1-2 instead of 1-3).
+		for _ = 1, math.random(1, 2) do
 			spawnZombieAt(point, "ambient", nil, "crow")
 		end
 		return
@@ -6981,10 +7024,11 @@ do
 		end
 	end
 
+-- v67: boss charge dash speeds trimmed by the same ~20% as zombie walk speeds.
 local BOSS_CHARGES = {
-	boss2 = { windup = 0.75, speed = 38, duration = 0.6, damage = 32, radius = 4.6, cooldown = 7.5, width = 5, endSlam = false },
-	boss3 = { windup = 0.85, speed = 34, duration = 0.8, damage = 45, radius = 5.4, cooldown = 10, width = 6, endSlam = true, slamRadius = 12, slamDamage = 34 },
-	doctor = { windup = 0.6, speed = 30, duration = 0.5, damage = 28, radius = 4.4, cooldown = 13, width = 4.6, endSlam = false },
+	boss2 = { windup = 0.75, speed = 30, duration = 0.6, damage = 32, radius = 4.6, cooldown = 7.5, width = 5, endSlam = false },
+	boss3 = { windup = 0.85, speed = 27, duration = 0.8, damage = 45, radius = 5.4, cooldown = 10, width = 6, endSlam = true, slamRadius = 12, slamDamage = 34 },
+	doctor = { windup = 0.6, speed = 24, duration = 0.5, damage = 28, radius = 4.4, cooldown = 13, width = 4.6, endSlam = false },
 }
 
 local BOSS_SLAMS = {
@@ -11485,6 +11529,35 @@ local function buyPermSlots(player)
 	end
 end
 
+-- v67: one gated entry point for every lobby action. The LobbyAction
+-- RemoteEvent (corner UI buttons) and the physical lobby step pads (Touched
+-- or click) both call this; every action is ignored outside the lobby.
+State.lobbyAction = function(player, action, arg)
+	if not player or not player.Parent or not playerInLobby(player) then
+		return
+	end
+	if action == "spin" then
+		buySkinSpin(player)
+	elseif action == "cycle" then
+		cycleSkin(player)
+	elseif action == "upgrade" then
+		if arg == "speed" then
+			buyPermSpeed(player)
+		elseif arg == "health" then
+			buyPermHealth(player)
+		elseif arg == "slots" then
+			buyPermSlots(player)
+		elseif arg == "damage" and State.buyPermDamage then
+			State.buyPermDamage(player)
+		end
+	elseif action == "play" then
+		returnToTown(player)
+	end
+	if State.refreshLobbyUi then
+		State.refreshLobbyUi(player)
+	end
+end
+
 local function buildLobby()
 	local x, y, z = 0, 250, -700
 
@@ -11571,12 +11644,84 @@ local function buildLobby()
 		true
 	)
 
-	-- v66: the old lobby pads (SKIN SPIN, SKIN LOCKER, RETURN TO TOWN, and
-	-- the four permanent-upgrade pads) were replaced by the lobby-only UI
-	-- built in makeHUD: two rectangular skin buttons top-right, the UPGRADES
-	-- menu top-left and the PLAY button bottom-middle. The spinning skin
-	-- display stays as the lobby centrepiece and spin-reward pop-up anchor.
+	-- v66: the lobby UI (skin buttons top-right, UPGRADES menu top-left, PLAY
+	-- bottom-middle) lives in makeHUD. v67 adds flat physical step-on pads on
+	-- the floor for every lobby action: walking onto a pad triggers it (and
+	-- clicking it still works too). The spinning skin display stays as the
+	-- lobby centrepiece and spin-reward pop-up anchor.
 	State.spinPadPosition = Vector3.new(x + 14, y + 5, z)
+
+	-- v67: step-on lobby pads. `addStepPad` reuses makePad's flat billboard
+	-- card (156 x 78, title 14 / price 12 / blurb 9) and ClickDetector, then
+	-- shrinks the part into a thin, non-colliding floor tile flush with the
+	-- lobby floor. Walking onto the tile fires Touched and calls the shared
+	-- State.lobbyAction; a per-pad "inside" set (cleared by the loop below
+	-- once the player steps off) makes one trigger per entry and lets stepping
+	-- on the pad again trigger the action again.
+	local stepPads = {}
+	local function addStepPad(px, pz, color, title, price, blurb, action, arg)
+		local marker = { x = px, z = pz, y = y + 0.12, half = 3.5, inside = {} }
+		local padUi = makePad(Vector3.new(px, y + 0.12, pz), color, function(player)
+			if State.lobbyAction then
+				State.lobbyAction(player, action, arg)
+			end
+		end)
+		padUi.pad.Size = Vector3.new(7, 0.24, 7)
+		padUi.pad.CanCollide = false
+		padUi.pad.CanTouch = true
+		padUi.title.Text = title
+		padUi.price.Text = price
+		padUi.blurb.Text = blurb
+		padUi.pad.Touched:Connect(function(hit)
+			local model = hit and hit:FindFirstAncestorOfClass("Model")
+			local player = model and Players:GetPlayerFromCharacter(model)
+			if not player or marker.inside[player] or not playerInLobby(player) then
+				return
+			end
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not humanoid or humanoid.Health <= 0 then
+				return
+			end
+			marker.inside[player] = true
+			if State.lobbyAction then
+				State.lobbyAction(player, action, arg)
+			end
+		end)
+		table.insert(stepPads, marker)
+	end
+
+	-- Skins: spin tile under the spinning display, locker tile opposite.
+	addStepPad(x + 14, z, Color3.fromRGB(255, 205, 60), "SKIN SPIN", CONFIG.skinCost .. " COINS", "Step on or click", "spin")
+	addStepPad(x - 14, z, Color3.fromRGB(120, 160, 210), "SKIN LOCKER", "FREE", "Step on or click", "cycle")
+	-- Bottom-middle of the room: PLAY starts a fresh run at the fort.
+	addStepPad(x, z + 26, Color3.fromRGB(80, 200, 120), "PLAY - GO TO FORT", "FREE", "Step on or click", "play")
+	-- Upgrade tiles in the same order as the UPGRADES menu.
+	addStepPad(x - 24, z - 26, Color3.fromRGB(255, 170, 70), "SPEED UPGRADE", CONFIG.permSpeedCosts[1] .. "+ COINS", "+2 walk - step or click", "upgrade", "speed")
+	addStepPad(x, z - 26, Color3.fromRGB(90, 200, 120), "HEALTH UPGRADE", CONFIG.permHealthCosts[1] .. "+ COINS", "+25 HP - step or click", "upgrade", "health")
+	addStepPad(x + 24, z - 26, Color3.fromRGB(120, 160, 255), "GUN SLOT UPGRADE", CONFIG.permSlotCosts[1] .. "+ COINS", "+1 slot - step or click", "upgrade", "slots")
+	addStepPad(x + 24, z + 26, Color3.fromRGB(255, 110, 90), "DAMAGE UPGRADE", CONFIG.permDamageCosts[1] .. "+ COINS", "+10% damage - step or click", "upgrade", "damage")
+
+	-- Clear a player's "inside" flag once they step off the tile, so stepping
+	-- back onto it triggers the action again.
+	task.spawn(function()
+		while true do
+			task.wait(0.15)
+			for _, entry in ipairs(stepPads) do
+				for player in pairs(entry.inside) do
+					local character = player.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart")
+					local pos = root and root.Position
+					if not player.Parent or not playerInLobby(player) or not pos
+						or math.abs(pos.X - entry.x) > entry.half + 0.9
+						or math.abs(pos.Z - entry.z) > entry.half + 0.9
+						or math.abs(pos.Y - entry.y) > 7 then
+						entry.inside[player] = nil
+					end
+				end
+			end
+		end
+	end)
 
 	local display = Instance.new("Model")
 	display.Name = "SkinDisplay"
@@ -11609,6 +11754,16 @@ local function buildLobby()
 		grip = grip,
 		position = Vector3.new(x + 14, y + 6, z),
 	}
+
+	-- v67: physical leaderboard board on the lobby's left side, facing the
+	-- spawn (its visible +Z face points +X toward the middle of the room).
+	-- Same 16 x 10 board, 22 px headers and 15 px rows as the fort board.
+	if State.buildLeaderboardBoard then
+		State.buildLeaderboardBoard(
+			CFrame.new(x - 30, y + 5.9, z) * CFrame.Angles(0, math.rad(90), 0),
+			"lobby"
+		)
+	end
 
 	makeLamp(Vector3.new(x, y + 8, z - 20), 1.6, 30)
 	makeLamp(Vector3.new(x, y + 8, z + 20), 1.6, 30)
@@ -11843,14 +11998,17 @@ end
 -- MAP
 ----------------------------------------------------------------
 local function buildWorld()
-	-- Physical leaderboard board inside the fort (to the right of the notice board).
-	local function buildLeaderboardBoard()
-		local bx, by, bz = 36, 5.9, -86
-		for _, px in ipairs({ bx - 7, bx + 7 }) do
+	-- Physical leaderboard boards: the original board inside the fort (to the
+	-- right of the notice board) and, since v67, one in the lobby. `origin` is
+	-- the board centre with its visible +Z face pointing at the viewer; `slot`
+	-- stores the labels in State.leaderboards[slot] (both boards are refreshed
+	-- together by updateLeaderboards).
+	local function buildLeaderboardBoard(origin, slot)
+		for _, dx in ipairs({ -7, 7 }) do
 			newPart({
 				Name = "LeaderboardPost",
 				Size = Vector3.new(0.6, 9.8, 0.6),
-				CFrame = CFrame.new(px, 4.9, bz - 0.12),
+				CFrame = origin * CFrame.new(dx, -1.0, -0.12),
 				Color = Color3.fromRGB(84, 90, 104),
 				Material = Enum.Material.SmoothPlastic,
 				CanCollide = false,
@@ -11860,7 +12018,7 @@ local function buildWorld()
 		local board = newPart({
 			Name = "LeaderboardBoard",
 			Size = Vector3.new(16, 10, 0.5),
-			CFrame = CFrame.new(bx, by, bz),
+			CFrame = origin,
 			Color = Color3.fromRGB(34, 40, 54),
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
@@ -11869,7 +12027,7 @@ local function buildWorld()
 		newPart({
 			Name = "LeaderboardFrame",
 			Size = Vector3.new(16.6, 10.6, 0.3),
-			CFrame = CFrame.new(bx, by, bz - 0.16),
+			CFrame = origin * CFrame.new(0, 0, -0.16),
 			Color = Color3.fromRGB(84, 90, 104),
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
@@ -11937,8 +12095,12 @@ local function buildWorld()
 
 			labels[def.key] = body
 		end
+		State.leaderboards[slot or "fort"] = labels
 		State.leaderboard = labels
 	end
+	-- Exposed so buildLobby() (which runs right after buildWorld()) can add
+	-- the lobby board with exactly the same parts, sizes and text limits.
+	State.buildLeaderboardBoard = buildLeaderboardBoard
 
 	-- Flat dark-red blood pool + a small drop beside it.
 	local function stain(x, z, y, scale, rot)
@@ -12229,7 +12391,7 @@ local function buildWorld()
 	end
 	makeSign("HOW TO PLAY\nLOOT GUNS IN TOWN - Q SWAPS - SHIFT SPRINTS\nDIE = NEW RUN WITH ONLY THE PISTOL\nLEAVE ALIVE = YOUR RUN RESUMES WHEN YOU REJOIN", Vector3.new(20, 5.6, -76), 16, true)
 
-	buildLeaderboardBoard()
+	buildLeaderboardBoard(CFrame.new(36, 5.9, -86), "fort")
 
 	-- Water cooler near the spawn: click to refill the thirst bar.
 	local cooler = newPart({
@@ -14360,6 +14522,20 @@ local function startSurvival()
 	task.spawn(function()
 		while true do
 			task.wait(CONFIG.ambientSpawnEvery)
+			-- v67: if nobody has a 5+ minute run (everyone died or is in the
+			-- lobby), clear leftover crows from the last long run so a fresh
+			-- run never starts with crows already circling.
+			if not State.crowSpawnUnlocked() then
+				for index = #State.zombies, 1, -1 do
+					local oldCrow = State.zombies[index]
+					if oldCrow.crow and not oldCrow.dead and oldCrow.model then
+						oldCrow.dead = true
+						State.zombieByModel[oldCrow.model] = nil
+						oldCrow.model:Destroy()
+						table.remove(State.zombies, index)
+					end
+				end
+			end
 			local target = currentAmbientTarget()
 			local alive = countZombies("ambient")
 			local pendingAmbient = 0
@@ -19922,18 +20098,21 @@ end)
 -- State.animateDog. Both are shootable, burnable, drop coins/XP and count
 -- toward kills and bounties like any other zombie.
 task.spawn(function()
+	-- v67 crow nerf: shorter notice range, slower flight + dive, a smaller
+	-- dive hit range, a longer climb back up and a real 6-9s cooldown between
+	-- dives (the old table carried diveCooldownMin/Max but never applied them).
 	local CROW = {
-		aggroRange = 96,
-		orbitSpeed = 17,
-		climbSpeed = 15,
-		diveSpeed = 30,
-		turnSpeed = 0.8,
-		diveHitRange = 3.4,
-		diveMaxTime = 2.3,
-		climbTime = 2.4,
-		diveCooldownMin = 3.0,
-		diveCooldownMax = 5.2,
-		diveStartRange = 28,
+		aggroRange = 72,
+		orbitSpeed = 12,
+		climbSpeed = 11,
+		diveSpeed = 22,
+		turnSpeed = 0.6,
+		diveHitRange = 2.8,
+		diveMaxTime = 2.0,
+		climbTime = 2.8,
+		diveCooldownMin = 6.0,
+		diveCooldownMax = 9.0,
+		diveStartRange = 22,
 	}
 	State.CROW = CROW
 
@@ -20053,6 +20232,8 @@ task.spawn(function()
 					zombie.crowTarget = target
 					zombie.diveHit = false
 					zombie.diveUntil = now + CROW.diveMaxTime
+					-- v67: each dive now starts a real 6-9s cooldown.
+					zombie.nextDiveAt = now + CROW.diveCooldownMin + math.random() * (CROW.diveCooldownMax - CROW.diveCooldownMin)
 					if now - (zombie.lastScreech or -10) > 1.3 and SFX.crowScreech then
 						zombie.lastScreech = now
 						SFX.crowScreech(pos)
@@ -25469,36 +25650,15 @@ teamEvent.OnServerEvent:Connect(function(player, action, data)
 	end
 end)
 
--- Lobby UI remote (v66): the lobby-only SKIN SPIN / SKIN LOCKER buttons, the
--- UPGRADES menu rows and the PLAY button send actions here. Every action is
--- ignored unless the player is actually in the lobby. Run inside task.spawn
--- so adding it uses no new top-level local.
+-- Lobby UI remote (v66; v67 routes through State.lobbyAction so the corner UI
+-- buttons and the physical step pads share the same lobby-only gating and
+-- dispatch). Run inside task.spawn so adding it uses no new top-level local.
 task.spawn(function(lobbyEvent)
 	lobbyEvent.Name = "LobbyAction"
 	lobbyEvent.Parent = ReplicatedStorage
 	lobbyEvent.OnServerEvent:Connect(function(player, action, arg)
-		if not playerInLobby(player) then
-			return
-		end
-		if action == "spin" then
-			buySkinSpin(player)
-		elseif action == "cycle" then
-			cycleSkin(player)
-		elseif action == "upgrade" then
-			if arg == "speed" then
-				buyPermSpeed(player)
-			elseif arg == "health" then
-				buyPermHealth(player)
-			elseif arg == "slots" then
-				buyPermSlots(player)
-			elseif arg == "damage" and State.buyPermDamage then
-				State.buyPermDamage(player)
-			end
-		elseif action == "play" then
-			returnToTown(player)
-		end
-		if State.refreshLobbyUi then
-			State.refreshLobbyUi(player)
+		if State.lobbyAction then
+			State.lobbyAction(player, action, arg)
 		end
 	end)
 end, Instance.new("RemoteEvent"))
