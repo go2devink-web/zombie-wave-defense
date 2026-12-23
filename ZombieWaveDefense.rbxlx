@@ -2759,6 +2759,182 @@ local function makeHUD(player)
 		}
 	end)()
 
+	-- v66: lobby-only UI (shown only while the server's LobbyThirdPerson
+	-- attribute is true, i.e. while you are in the death lobby). Two flat
+	-- rectangular skin buttons sit near each other in the top-right corner,
+	-- UPGRADES opens the top-left permanent-upgrade menu, and PLAY sits at the
+	-- bottom-middle. No UICorner is used anywhere in here: every button and
+	-- panel is a sharp-cornered rectangle. State.refreshLobbyUi toggles the
+	-- root, fills the upgrade rows and shifts the town HUD stacks down while
+	-- this layer is showing; the client wires the buttons to LobbyAction.
+	local lobbyUi = (function()
+		local root = Instance.new("Frame")
+		root.Name = "LobbyUI"
+		root.Size = UDim2.fromScale(1, 1)
+		root.BackgroundTransparency = 1
+		root.BorderSizePixel = 0
+		root.Active = false
+		root.Visible = false
+		root.ZIndex = 8
+		root.Parent = gui
+
+		local function makeFlatButton(name, accent, labelText, maxSize)
+			local button = Instance.new("TextButton")
+			button.Name = name
+			button.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+			button.BackgroundTransparency = 0.08
+			button.BorderSizePixel = 0
+			button.Font = Enum.Font.GothamBlack
+			button.TextScaled = true
+			button.TextWrapped = false
+			button.TextColor3 = WHITE
+			button.Text = labelText
+			button.Active = true
+			button.ZIndex = 9
+			button.Parent = root
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = accent
+			stroke.Thickness = 1.5
+			stroke.Transparency = 0.2
+			stroke.Parent = button
+			local padding = Instance.new("UIPadding")
+			padding.PaddingLeft = UDim.new(0, 4)
+			padding.PaddingRight = UDim.new(0, 4)
+			padding.Parent = button
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = maxSize
+			limit.Parent = button
+			return button
+		end
+
+		-- Top-right: SKIN SPIN (left) and SKIN LOCKER (right), 0.006 apart.
+		local skinSpin = makeFlatButton("SkinSpin", Color3.fromRGB(255, 205, 60), "SKIN SPIN - " .. CONFIG.skinCost .. " COINS", 10)
+		skinSpin.AnchorPoint = Vector2.new(1, 0)
+		skinSpin.Position = UDim2.fromScale(0.869, 0.015)
+		skinSpin.Size = UDim2.new(0.11, 0, 0.038, 0)
+		skinSpin.TextColor3 = Color3.fromRGB(255, 226, 150)
+
+		local skinLocker = makeFlatButton("SkinLocker", Color3.fromRGB(120, 160, 210), "SKIN LOCKER - FREE", 10)
+		skinLocker.AnchorPoint = Vector2.new(1, 0)
+		skinLocker.Position = UDim2.fromScale(0.985, 0.015)
+		skinLocker.Size = UDim2.new(0.11, 0, 0.038, 0)
+		skinLocker.TextColor3 = Color3.fromRGB(196, 220, 250)
+
+		-- Top-left: UPGRADES toggle + the pop-up menu under it.
+		local upgradeToggle = makeFlatButton("UpgradeToggle", Color3.fromRGB(255, 205, 60), "UPGRADES", 12)
+		upgradeToggle.Position = UDim2.fromScale(0.015, 0.015)
+		upgradeToggle.Size = UDim2.new(0.13, 0, 0.038, 0)
+		upgradeToggle.TextColor3 = GOLD
+
+		local upgradeMenu = Instance.new("Frame")
+		upgradeMenu.Name = "UpgradeMenu"
+		upgradeMenu.Position = UDim2.fromScale(0.015, 0.058)
+		upgradeMenu.Size = UDim2.new(0.32, 0, 0.36, 0)
+		upgradeMenu.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+		upgradeMenu.BackgroundTransparency = 0.06
+		upgradeMenu.BorderSizePixel = 0
+		upgradeMenu.Active = true
+		upgradeMenu.Visible = false
+		upgradeMenu.ZIndex = 10
+		upgradeMenu.Parent = root
+		local menuStroke = Instance.new("UIStroke")
+		menuStroke.Color = Color3.fromRGB(190, 164, 96)
+		menuStroke.Thickness = 1.5
+		menuStroke.Transparency = 0.3
+		menuStroke.Parent = upgradeMenu
+		local menuPadding = Instance.new("UIPadding")
+		menuPadding.PaddingLeft = UDim.new(0, 10)
+		menuPadding.PaddingRight = UDim.new(0, 10)
+		menuPadding.PaddingTop = UDim.new(0, 8)
+		menuPadding.PaddingBottom = UDim.new(0, 8)
+		menuPadding.Parent = upgradeMenu
+
+		local upgradeTitle = Instance.new("TextLabel")
+		upgradeTitle.Name = "UpgradeTitle"
+		upgradeTitle.Position = UDim2.fromScale(0, 0)
+		upgradeTitle.Size = UDim2.new(1, 0, 0.1, 0)
+		upgradeTitle.BackgroundTransparency = 1
+		upgradeTitle.Font = Enum.Font.GothamBlack
+		upgradeTitle.TextScaled = true
+		upgradeTitle.TextXAlignment = Enum.TextXAlignment.Left
+		upgradeTitle.TextColor3 = GOLD
+		upgradeTitle.Text = "UPGRADES"
+		upgradeTitle.ZIndex = 11
+		upgradeTitle.Parent = upgradeMenu
+		local upgradeTitleLimit = Instance.new("UITextSizeConstraint")
+		upgradeTitleLimit.MaxTextSize = 13
+		upgradeTitleLimit.Parent = upgradeTitle
+
+		local upgradeHelp = Instance.new("TextLabel")
+		upgradeHelp.Name = "UpgradeHelp"
+		upgradeHelp.Position = UDim2.fromScale(0, 0.095)
+		upgradeHelp.Size = UDim2.new(1, 0, 0.065, 0)
+		upgradeHelp.BackgroundTransparency = 1
+		upgradeHelp.Font = Enum.Font.GothamBold
+		upgradeHelp.TextScaled = true
+		upgradeHelp.TextXAlignment = Enum.TextXAlignment.Left
+		upgradeHelp.TextColor3 = Color3.fromRGB(170, 176, 190)
+		upgradeHelp.Text = "CLICK ONE TO UPGRADE  -  COINS 0"
+		upgradeHelp.ZIndex = 11
+		upgradeHelp.Parent = upgradeMenu
+		local upgradeHelpLimit = Instance.new("UITextSizeConstraint")
+		upgradeHelpLimit.MaxTextSize = 8
+		upgradeHelpLimit.Parent = upgradeHelp
+
+		-- Rows in order: Speed, Health, Gun Slots, Damage.
+		local upgradeRows = {}
+		for index, key in ipairs({ "speed", "health", "slots", "damage" }) do
+			local row = Instance.new("TextButton")
+			row.Name = "Upgrade_" .. key
+			row.Position = UDim2.fromScale(0, 0.2 + (index - 1) * 0.195)
+			row.Size = UDim2.new(1, 0, 0.165, 0)
+			row.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+			row.BackgroundTransparency = 0.05
+			row.BorderSizePixel = 0
+			row.Font = Enum.Font.GothamBold
+			row.TextScaled = true
+			row.TextXAlignment = Enum.TextXAlignment.Left
+			row.TextColor3 = WHITE
+			row.Text = ""
+			row.Active = true
+			row.ZIndex = 11
+			row.Parent = upgradeMenu
+			local rowStroke = Instance.new("UIStroke")
+			rowStroke.Color = Color3.fromRGB(90, 120, 160)
+			rowStroke.Thickness = 1
+			rowStroke.Transparency = 0.55
+			rowStroke.Parent = row
+			local rowPadding = Instance.new("UIPadding")
+			rowPadding.PaddingLeft = UDim.new(0, 8)
+			rowPadding.PaddingRight = UDim.new(0, 8)
+			rowPadding.Parent = row
+			local rowLimit = Instance.new("UITextSizeConstraint")
+			rowLimit.MaxTextSize = 10
+			rowLimit.Parent = row
+			upgradeRows[key] = row
+		end
+
+		-- Bottom-middle: PLAY returns to the infected town (replaces the old pad).
+		local playButton = makeFlatButton("PlayButton", Color3.fromRGB(80, 200, 120), "PLAY", 14)
+		playButton.AnchorPoint = Vector2.new(0.5, 1)
+		playButton.Position = UDim2.fromScale(0.5, 0.958)
+		playButton.Size = UDim2.new(0.2, 0, 0.05, 0)
+		playButton.BackgroundColor3 = Color3.fromRGB(46, 130, 82)
+		playButton.BackgroundTransparency = 0.04
+		playButton.TextColor3 = Color3.fromRGB(240, 255, 244)
+
+		return {
+			root = root,
+			skinSpin = skinSpin,
+			skinLocker = skinLocker,
+			upgradeToggle = upgradeToggle,
+			upgradeMenu = upgradeMenu,
+			upgradeHelp = upgradeHelp,
+			upgradeRows = upgradeRows,
+			play = playButton,
+		}
+	end)()
+
 	-- Weapon mod panel (hidden until the MODS line or M is pressed).
 	local modPanel = Instance.new("Frame")
 	modPanel.Name = "ModPanel"
@@ -3099,6 +3275,21 @@ local function makeHUD(player)
 		craftUi = State.createCraftPanel(gui)
 	end
 
+	-- v66: remember the town-HUD stack positions so the lobby UI can shift
+	-- them down 0.045 while its corner buttons are showing, and restore them
+	-- in town. (teamUi.button sits in the right-hand stack.)
+	local townStack = {}
+	for _, stackLabel in ipairs({
+		wall, hp, wire, materials, modsLine, craftLine,
+		coins, weaponLabel, skinLabel, stowedLabel, teamUi.button,
+	}) do
+		table.insert(townStack, {
+			label = stackLabel,
+			x = stackLabel.Position.X.Scale,
+			y = stackLabel.Position.Y.Scale,
+		})
+	end
+
 	State.hud[player] = {
 		gui = gui,
 		challenge = challengeUi,
@@ -3145,6 +3336,8 @@ local function makeHUD(player)
 		message = message,
 		messageToken = 0,
 		teamUi = teamUi,
+		lobbyUi = lobbyUi,
+		townStack = townStack,
 	}
 	refreshTeamUi(player)
 	-- New player: refresh everyone else's team-search list so they appear.
@@ -3156,6 +3349,89 @@ local function makeHUD(player)
 	if State.refreshModUi then
 		State.refreshModUi(player)
 	end
+	if State.refreshLobbyUi then
+		State.refreshLobbyUi(player)
+	end
+end
+
+-- v66: lobby UI refresh. Shows the lobby-only skin buttons, UPGRADES menu and
+-- PLAY button while the player is in the death lobby (LobbyThirdPerson
+-- attribute), shifts the town-HUD stacks down 0.045 under the corner buttons
+-- (and back up in town), and keeps the four upgrade rows' levels, costs and
+-- affordability current. Called from applyCameraFor on every lobby/town
+-- switch, from makeHUD when a player joins and from updateHUD every 0.2s.
+State.refreshLobbyUi = function(player)
+	local hud = State.hud and State.hud[player]
+	local ui = hud and hud.lobbyUi
+	if not ui then
+		return
+	end
+	local inLobby = player:GetAttribute("LobbyThirdPerson") == true
+	if ui.root.Visible ~= inLobby then
+		ui.root.Visible = inLobby
+		if not inLobby then
+			ui.upgradeMenu.Visible = false
+		end
+		local shift = inLobby and 0.045 or 0
+		for _, entry in ipairs(hud.townStack or {}) do
+			entry.label.Position = UDim2.fromScale(entry.x, entry.y + shift)
+		end
+	end
+	if not inLobby then
+		return
+	end
+
+	local stats = getStats(player)
+	local coins = stats and stats.Coins.Value or 0
+	ui.upgradeHelp.Text = "CLICK ONE TO UPGRADE  -  COINS " .. coins
+
+	local function refreshRow(row, level, maxLevel, cost, text, maxedText)
+		if level >= maxLevel or not cost then
+			row.Text = maxedText
+			row.TextColor3 = Color3.fromRGB(130, 230, 150)
+		else
+			row.Text = text .. "  -  " .. cost .. " COINS"
+			row.TextColor3 = coins >= cost and WHITE or Color3.fromRGB(160, 166, 180)
+		end
+	end
+
+	local speedLevel = State.permSpeed[player] or 0
+	refreshRow(
+		ui.upgradeRows.speed,
+		speedLevel,
+		MAX_PERM_SPEED,
+		CONFIG.permSpeedCosts[speedLevel + 1],
+		"SPEED  LV " .. speedLevel .. "/" .. MAX_PERM_SPEED .. "  -  +2 WALK",
+		"SPEED  -  LV " .. MAX_PERM_SPEED .. "/" .. MAX_PERM_SPEED .. "  -  MAXED"
+	)
+	local healthLevel = State.permHealth[player] or 0
+	refreshRow(
+		ui.upgradeRows.health,
+		healthLevel,
+		MAX_PERM_HEALTH,
+		CONFIG.permHealthCosts[healthLevel + 1],
+		"HEALTH  LV " .. healthLevel .. "/" .. MAX_PERM_HEALTH .. "  -  +25 HP",
+		"HEALTH  -  LV " .. MAX_PERM_HEALTH .. "/" .. MAX_PERM_HEALTH .. "  -  MAXED"
+	)
+	local slotLevel = State.permSlots[player] or 0
+	refreshRow(
+		ui.upgradeRows.slots,
+		slotLevel,
+		MAX_PERM_SLOTS,
+		CONFIG.permSlotCosts[slotLevel + 1],
+		"GUN SLOTS  LV " .. slotLevel .. "/" .. MAX_PERM_SLOTS .. "  -  NOW " .. (2 + slotLevel),
+		"GUN SLOTS  -  LV " .. MAX_PERM_SLOTS .. "/" .. MAX_PERM_SLOTS .. "  -  MAXED"
+	)
+	local damageLevel = State.permDamage[player] or 0
+	refreshRow(
+		ui.upgradeRows.damage,
+		damageLevel,
+		CONFIG.maxPermDamage,
+		CONFIG.permDamageCosts[damageLevel + 1],
+		"DAMAGE  LV " .. damageLevel .. "/" .. CONFIG.maxPermDamage .. "  -  +"
+			.. math.floor(CONFIG.permDamagePerLevel * 100) .. "%",
+		"DAMAGE  -  LV " .. CONFIG.maxPermDamage .. "/" .. CONFIG.maxPermDamage .. "  -  MAXED"
+	)
 end
 
 local function showMessage(player, text, hold)
@@ -3239,7 +3515,7 @@ local function updateHUD()
 				end
 			end
 			if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
-				hud.info.Text = "IN THE LOBBY - SPIN OR RETURN"
+				hud.info.Text = "IN THE LOBBY - UPGRADE, SPIN OR PRESS PLAY"
 				hud.timerBar.Visible = false
 			else
 				local startedAt = State.survivalStart[player]
@@ -3451,6 +3727,9 @@ local function updateHUD()
 						slotUi.stroke.Transparency = 0.55
 					end
 				end
+			end
+			if State.refreshLobbyUi then
+				State.refreshLobbyUi(player)
 			end
 		end
 	end
@@ -11107,6 +11386,10 @@ local function applyCameraFor(player)
 		player.CameraMaxZoomDistance = 0.5
 		player.CameraMode = Enum.CameraMode.LockFirstPerson
 	end
+	-- v66: show the lobby UI (and shift the corner HUD stacks) only in the lobby.
+	if State.refreshLobbyUi then
+		State.refreshLobbyUi(player)
+	end
 end
 
 local function returnToTown(player)
@@ -11205,7 +11488,9 @@ end
 local function buildLobby()
 	local x, y, z = 0, 250, -700
 
-	local function buyPermDamage(clickPlayer)
+	-- v66: the damage upgrade is bought from the lobby UI's UPGRADES menu, so
+	-- the handler lives on State (no new top-level local) for LobbyAction.
+	State.buyPermDamage = function(clickPlayer)
 		local level = State.permDamage[clickPlayer] or 0
 		if level >= CONFIG.maxPermDamage then
 			notify(clickPlayer, "DAMAGE IS MAXED")
@@ -11286,41 +11571,12 @@ local function buildLobby()
 		true
 	)
 
-	local spinPad = makePad(Vector3.new(x + 14, y + 0.3, z), Color3.fromRGB(255, 205, 60), buySkinSpin)
-	spinPad.title.Text = "SKIN SPIN"
-	spinPad.price.Text = CONFIG.skinCost .. " COINS"
-	spinPad.blurb.Text = "Random gun skin"
+	-- v66: the old lobby pads (SKIN SPIN, SKIN LOCKER, RETURN TO TOWN, and
+	-- the four permanent-upgrade pads) were replaced by the lobby-only UI
+	-- built in makeHUD: two rectangular skin buttons top-right, the UPGRADES
+	-- menu top-left and the PLAY button bottom-middle. The spinning skin
+	-- display stays as the lobby centrepiece and spin-reward pop-up anchor.
 	State.spinPadPosition = Vector3.new(x + 14, y + 5, z)
-
-	local lockerPad = makePad(Vector3.new(x - 14, y + 0.3, z), Color3.fromRGB(120, 160, 210), cycleSkin)
-	lockerPad.title.Text = "SKIN LOCKER"
-	lockerPad.price.Text = "FREE"
-	lockerPad.blurb.Text = "Cycle the skins you own"
-
-	local returnPad = makePad(Vector3.new(x, y + 0.3, z + 26), Color3.fromRGB(80, 200, 120), returnToTown)
-	returnPad.title.Text = "RETURN TO TOWN"
-	returnPad.price.Text = "FREE"
-	returnPad.blurb.Text = "Back to the fort"
-
-	local speedPad = makePad(Vector3.new(x - 24, y + 0.3, z - 26), Color3.fromRGB(255, 170, 70), buyPermSpeed)
-	speedPad.title.Text = "PERMANENT SPEED"
-	speedPad.price.Text = CONFIG.permSpeedCosts[1] .. "+ COINS"
-	speedPad.blurb.Text = "+2 walk speed - " .. MAX_PERM_SPEED .. " levels, costs rise"
-
-	local healthPad = makePad(Vector3.new(x, y + 0.3, z - 26), Color3.fromRGB(90, 200, 120), buyPermHealth)
-	healthPad.title.Text = "PERMANENT HEALTH"
-	healthPad.price.Text = CONFIG.permHealthCosts[1] .. "+ COINS"
-	healthPad.blurb.Text = "+25 max HP - " .. MAX_PERM_HEALTH .. " levels, costs rise"
-
-	local slotPad = makePad(Vector3.new(x + 24, y + 0.3, z - 26), Color3.fromRGB(120, 160, 255), buyPermSlots)
-	slotPad.title.Text = "EXTRA GUN SLOT"
-	slotPad.price.Text = CONFIG.permSlotCosts[1] .. "+ COINS"
-	slotPad.blurb.Text = "+1 carried gun - " .. (2 + MAX_PERM_SLOTS) .. " slots, costs rise"
-
-	local damagePad = makePad(Vector3.new(x + 24, y + 0.3, z + 26), Color3.fromRGB(255, 110, 90), buyPermDamage)
-	damagePad.title.Text = "PERMANENT DAMAGE"
-	damagePad.price.Text = CONFIG.permDamageCosts[1] .. "+ COINS"
-	damagePad.blurb.Text = "+" .. math.floor(CONFIG.permDamagePerLevel * 100) .. "% gun damage - " .. CONFIG.maxPermDamage .. " levels, costs rise"
 
 	local display = Instance.new("Model")
 	display.Name = "SkinDisplay"
@@ -13950,7 +14206,7 @@ local function onCharacterAdded(player, character)
 	if State.lobbySpawn and player.RespawnLocation == State.lobbySpawn then
 		State.survivalStart[player] = nil
 		task.delay(0.5, function()
-			showMessage(player, "YOU DIED - SPIN FOR A SKIN OR RETURN TO TOWN", 4)
+			showMessage(player, "YOU DIED - UPGRADE, SPIN OR PRESS PLAY", 4)
 		end)
 	elseif not State.survivalStart[player] then
 		State.survivalStart[player] = os.clock()
@@ -25213,6 +25469,40 @@ teamEvent.OnServerEvent:Connect(function(player, action, data)
 	end
 end)
 
+-- Lobby UI remote (v66): the lobby-only SKIN SPIN / SKIN LOCKER buttons, the
+-- UPGRADES menu rows and the PLAY button send actions here. Every action is
+-- ignored unless the player is actually in the lobby. Run inside task.spawn
+-- so adding it uses no new top-level local.
+task.spawn(function(lobbyEvent)
+	lobbyEvent.Name = "LobbyAction"
+	lobbyEvent.Parent = ReplicatedStorage
+	lobbyEvent.OnServerEvent:Connect(function(player, action, arg)
+		if not playerInLobby(player) then
+			return
+		end
+		if action == "spin" then
+			buySkinSpin(player)
+		elseif action == "cycle" then
+			cycleSkin(player)
+		elseif action == "upgrade" then
+			if arg == "speed" then
+				buyPermSpeed(player)
+			elseif arg == "health" then
+				buyPermHealth(player)
+			elseif arg == "slots" then
+				buyPermSlots(player)
+			elseif arg == "damage" and State.buyPermDamage then
+				State.buyPermDamage(player)
+			end
+		elseif action == "play" then
+			returnToTown(player)
+		end
+		if State.refreshLobbyUi then
+			State.refreshLobbyUi(player)
+		end
+	end)
+end, Instance.new("RemoteEvent"))
+
 -- Crafting + overhead map remotes (v56). CraftAction handles craft / place /
 -- open / close; MapAction answers "request" with the town layout table.
 task.spawn(function(craftEvent, mapEvent)
@@ -26747,6 +27037,40 @@ do
 	end)
 	teamPanel:GetAttributeChangedSignal("RefreshSeq"):Connect(applyTeamFilter)
 	applyTeamFilter()
+end
+
+-- Lobby UI (v66): built by the server inside the HUD and shown only while the
+-- server marks you as in the lobby (LobbyThirdPerson). The skin buttons fire
+-- spin / cycle; UPGRADES toggles the server-filled upgrade menu (rows fire
+-- upgrade with their key); PLAY returns to the infected town. The menu closes
+-- again whenever the lobby UI hides or any purchase/play runs.
+do
+	local lobbyEvent = ReplicatedStorage:WaitForChild("LobbyAction")
+	local lobbyUi = hud:WaitForChild("LobbyUI")
+	local upgradeMenu = lobbyUi:WaitForChild("UpgradeMenu")
+	lobbyUi:WaitForChild("SkinSpin").Activated:Connect(function()
+		lobbyEvent:FireServer("spin")
+	end)
+	lobbyUi:WaitForChild("SkinLocker").Activated:Connect(function()
+		lobbyEvent:FireServer("cycle")
+	end)
+	lobbyUi:WaitForChild("UpgradeToggle").Activated:Connect(function()
+		upgradeMenu.Visible = not upgradeMenu.Visible
+	end)
+	for _, key in ipairs({ "speed", "health", "slots", "damage" }) do
+		upgradeMenu:WaitForChild("Upgrade_" .. key).Activated:Connect(function()
+			lobbyEvent:FireServer("upgrade", key)
+		end)
+	end
+	lobbyUi:WaitForChild("PlayButton").Activated:Connect(function()
+		upgradeMenu.Visible = false
+		lobbyEvent:FireServer("play")
+	end)
+	lobbyUi:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not lobbyUi.Visible then
+			upgradeMenu.Visible = false
+		end
+	end)
 end
 
 -- Weapon mod panel. The panel itself is built by the server; clicking the

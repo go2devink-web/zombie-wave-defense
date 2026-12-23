@@ -548,6 +548,40 @@ do
 	applyTeamFilter()
 end
 
+-- Lobby UI (v66): built by the server inside the HUD and shown only while the
+-- server marks you as in the lobby (LobbyThirdPerson). The skin buttons fire
+-- spin / cycle; UPGRADES toggles the server-filled upgrade menu (rows fire
+-- upgrade with their key); PLAY returns to the infected town. The menu closes
+-- again whenever the lobby UI hides or any purchase/play runs.
+do
+	local lobbyEvent = ReplicatedStorage:WaitForChild("LobbyAction")
+	local lobbyUi = hud:WaitForChild("LobbyUI")
+	local upgradeMenu = lobbyUi:WaitForChild("UpgradeMenu")
+	lobbyUi:WaitForChild("SkinSpin").Activated:Connect(function()
+		lobbyEvent:FireServer("spin")
+	end)
+	lobbyUi:WaitForChild("SkinLocker").Activated:Connect(function()
+		lobbyEvent:FireServer("cycle")
+	end)
+	lobbyUi:WaitForChild("UpgradeToggle").Activated:Connect(function()
+		upgradeMenu.Visible = not upgradeMenu.Visible
+	end)
+	for _, key in ipairs({ "speed", "health", "slots", "damage" }) do
+		upgradeMenu:WaitForChild("Upgrade_" .. key).Activated:Connect(function()
+			lobbyEvent:FireServer("upgrade", key)
+		end)
+	end
+	lobbyUi:WaitForChild("PlayButton").Activated:Connect(function()
+		upgradeMenu.Visible = false
+		lobbyEvent:FireServer("play")
+	end)
+	lobbyUi:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not lobbyUi.Visible then
+			upgradeMenu.Visible = false
+		end
+	end)
+end
+
 -- Weapon mod panel. The panel itself is built by the server; clicking the
 -- MODS line (or pressing M) opens it, clicking a carried mod asks the server
 -- to attach it to the current gun, and REMOVE puts a slot's mod back in the bag.
