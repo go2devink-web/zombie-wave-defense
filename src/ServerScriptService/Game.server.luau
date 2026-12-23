@@ -7505,6 +7505,20 @@ local function dropWeaponPickup(weaponId, player)
 		nil
 	)
 	model.Name = "DroppedGun"
+	-- v62: soft gold ground halo under a dropped gun so it reads as pickup loot
+	-- (no label needed). Non-querying, so it never blocks clicks on the gun.
+	newPart({
+		Name = "DroppedGunHalo",
+		Size = Vector3.new(0.03, 2.3, 2.3),
+		CFrame = CFrame.new(origin.X, groundY + 0.035, origin.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		Shape = Enum.PartType.Cylinder,
+		Transparency = 0.72,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, model)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(180, 54)
@@ -7542,7 +7556,7 @@ local function dropWeaponPickup(weaponId, player)
 
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 12
-	click.Parent = body
+	click.Parent = model
 	click.MouseClick:Connect(function(taker)
 		if not model.Parent then
 			return
@@ -7768,36 +7782,59 @@ do
 		}, model)
 		model.PrimaryPart = body
 		model.Parent = workspace
-
-		for _, offset in ipairs({ -1.4, 1.4 }) do
-			newPart({
-				Name = "CrateBand",
-				Size = Vector3.new(5.2, 4.2, 0.5),
-				CFrame = body.CFrame * CFrame.new(0, 0, offset),
-				Color = Color3.fromRGB(40, 44, 52),
-				Material = Enum.Material.Metal,
+		-- v62: detailed gold supply crate: reinforced lid + corner guards, dark
+		-- steel bands, skid rails, side carry handles, a front lock housing with
+		-- neon latch/lights, hazard bar and a glowing top marker. All parts are
+		-- children of the SupplyDrop model, so they fall and clean up with it.
+		local crateCF = body.CFrame
+		local function cratePart(name, size, offset, color, material, opts)
+			opts = opts or {}
+			return newPart({
+				Name = name,
+				Size = size,
+				CFrame = crateCF * (opts.cframe or CFrame.new(offset)),
+				Color = color,
+				Material = material or Enum.Material.Metal,
+				Shape = opts.shape or Enum.PartType.Block,
 				CanCollide = false,
-				CanQuery = false,
+				CanQuery = opts.query ~= false,
+				CastShadow = opts.shadow ~= false,
 			}, model)
 		end
-		newPart({
-			Name = "CrateLatch",
-			Size = Vector3.new(1.4, 0.8, 0.3),
-			CFrame = body.CFrame * CFrame.new(0, 1.4, -2.55),
-			Color = Color3.fromRGB(90, 230, 255),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			CanQuery = false,
-		}, model)
-		newPart({
-			Name = "CrateGlow",
-			Size = Vector3.new(5.08, 0.3, 5.08),
-			CFrame = body.CFrame * CFrame.new(0, 0.5, 0),
-			Color = Color3.fromRGB(255, 214, 96),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			CanQuery = false,
-		}, model)
+		local steel = Color3.fromRGB(46, 50, 58)
+		local steelLight = Color3.fromRGB(174, 180, 190)
+		local cyan = Color3.fromRGB(90, 230, 255)
+		local gold = Color3.fromRGB(255, 214, 96)
+		cratePart("CrateLid", Vector3.new(5.36, 0.36, 5.36), Vector3.new(0, 2.08, 0), Color3.fromRGB(54, 58, 68), Enum.Material.Metal)
+		cratePart("CrateMidBand", Vector3.new(5.16, 0.42, 5.16), Vector3.new(0, -0.28, 0), Color3.fromRGB(40, 44, 52), Enum.Material.Metal, { shadow = false })
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				cratePart("CrateCorner", Vector3.new(0.42, 4.08, 0.42), Vector3.new(sx * 2.34, 0.02, sz * 2.34), steel, Enum.Material.Metal)
+			end
+		end
+		for _, offset in ipairs({ -1.45, 1.45 }) do
+			cratePart("CrateBand", Vector3.new(5.22, 4.1, 0.46), Vector3.new(0, 0, offset), Color3.fromRGB(40, 44, 52), Enum.Material.Metal, { shadow = false })
+		end
+		for _, sz in ipairs({ -1, 1 }) do
+			cratePart("CrateSkid", Vector3.new(5.1, 0.26, 0.46), Vector3.new(0, -1.92, sz * 1.6), Color3.fromRGB(36, 40, 46), Enum.Material.Metal, { shadow = false })
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			cratePart("CrateHandlePostA", Vector3.new(0.18, 0.24, 0.22), Vector3.new(sx * 2.58, 0.62, -0.55), steel, Enum.Material.Metal, { shadow = false })
+			cratePart("CrateHandlePostB", Vector3.new(0.18, 0.24, 0.22), Vector3.new(sx * 2.58, 0.62, 0.55), steel, Enum.Material.Metal, { shadow = false })
+			cratePart("CrateHandle", Vector3.new(0.2, 0.2, 1.34), Vector3.new(sx * 2.62, 0.62, 0), Color3.fromRGB(64, 68, 78), Enum.Material.Metal, { shadow = false })
+		end
+		-- front lock assembly
+		cratePart("CrateLockHousing", Vector3.new(1.92, 1.16, 0.34), Vector3.new(0, 1.0, -2.58), Color3.fromRGB(40, 44, 52), Enum.Material.Metal)
+		cratePart("CrateLatch", Vector3.new(1.0, 0.28, 0.1), Vector3.new(0, 1.14, -2.79), cyan, Enum.Material.Neon, { shadow = false })
+		cratePart("CrateLockLightL", Vector3.new(0.14, 0.14, 0.08), Vector3.new(-0.68, 1.14, -2.78), Color3.fromRGB(130, 240, 255), Enum.Material.Neon, { shadow = false })
+		cratePart("CrateLockLightR", Vector3.new(0.14, 0.14, 0.08), Vector3.new(0.68, 1.14, -2.78), Color3.fromRGB(130, 240, 255), Enum.Material.Neon, { shadow = false })
+		cratePart("CrateHazardBar", Vector3.new(1.48, 0.16, 0.08), Vector3.new(0, 0.62, -2.77), gold, Enum.Material.Metal, { shadow = false })
+		cratePart("CrateLockBoltL", Vector3.new(0.15, 0.15, 0.08), Vector3.new(-0.76, 0.86, -2.77), steelLight, Enum.Material.Metal, { shape = Enum.PartType.Ball, shadow = false })
+		cratePart("CrateLockBoltR", Vector3.new(0.15, 0.15, 0.08), Vector3.new(0.76, 0.86, -2.77), steelLight, Enum.Material.Metal, { shape = Enum.PartType.Ball, shadow = false })
+		-- glowing rooftop marker (visible from above / through fog)
+		cratePart("CrateTopRing", Vector3.new(0.08, 1.3, 1.3), Vector3.new(0, 2.30, 0), cyan, Enum.Material.Neon, { shape = Enum.PartType.Cylinder, cframe = CFrame.new(0, 2.30, 0) * CFrame.Angles(0, 0, math.rad(90)), shadow = false })
+		cratePart("CrateTopCore", Vector3.new(0.1, 0.78, 0.78), Vector3.new(0, 2.32, 0), gold, Enum.Material.Neon, { shape = Enum.PartType.Cylinder, cframe = CFrame.new(0, 2.32, 0) * CFrame.Angles(0, 0, math.rad(90)), shadow = false })
+		cratePart("CrateGlow", Vector3.new(5.06, 0.3, 5.06), Vector3.new(0, 0.48, 0), gold, Enum.Material.Neon, { shadow = false })
 
 		local billboard = Instance.new("BillboardGui")
 		billboard.Name = "SupplySign"
@@ -7860,7 +7897,7 @@ do
 
 		local click = Instance.new("ClickDetector")
 		click.MaxActivationDistance = 16
-		click.Parent = body
+		click.Parent = model
 		click.MouseClick:Connect(function(player)
 			openSupplyDrop(player, drop)
 		end)
@@ -8974,106 +9011,158 @@ local function makeFood(position, kind)
 	model.Name = "Food"
 
 	local parts = {}
+	local baseAlpha = {}
 	local function add(props)
 		local part = newPart(props, model)
 		table.insert(parts, part)
+		baseAlpha[part] = props.Transparency or 0
 		return part
 	end
 
+	-- v62: detailed, hand-built food models. `position` keeps the exact same
+	-- ground-contact origin / FOOD_LIFT per kind as before, so every item still
+	-- sits on tables and floors at the same spot.
+	local function around(offset, rx, ry, rz)
+		return CFrame.new(position + offset) * CFrame.Angles(rx or 0, ry or 0, rz or 0)
+	end
+	local function upright(offset)
+		return around(offset, 0, 0, math.rad(90))
+	end
+	local function piece(name, size, offset, color, material, opts)
+		opts = opts or {}
+		return add({
+			Name = name,
+			Size = size,
+			CFrame = opts.cframe or CFrame.new(position + offset),
+			Color = color,
+			Material = material or Enum.Material.SmoothPlastic,
+			Shape = opts.shape or Enum.PartType.Block,
+			CanCollide = false,
+			CanQuery = opts.query ~= false,
+			CastShadow = opts.shadow ~= false,
+			Transparency = opts.transparency or 0,
+		})
+	end
+
 	if kind == "burger" then
-		add({
-			Name = "BunBottom", Size = Vector3.new(0.35, 1.25, 1.25),
-			CFrame = CFrame.new(position + Vector3.new(0, -0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(196, 150, 92), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		add({
-			Name = "Patty", Size = Vector3.new(0.25, 1.35, 1.35),
-			CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(92, 60, 40), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		add({
-			Name = "BunTop", Size = Vector3.new(0.5, 1.15, 1.15),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(208, 164, 102), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
+		-- Stacked burger: sesame bun dome, seared Slate patty, ruffled LeafyGrass
+		-- lettuce, tomato, melted cheese with drips and a toasted bottom bun.
+		local bunBottom = Color3.fromRGB(198, 150, 92)
+		local bunTop = Color3.fromRGB(212, 164, 102)
+		local sesame = Color3.fromRGB(246, 232, 188)
+		local cheese = Color3.fromRGB(247, 196, 72)
+		piece("BunBottom", Vector3.new(0.30, 1.28, 1.28), Vector3.new(0, -0.325, 0), bunBottom, Enum.Material.Sand, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, -0.325, 0)) })
+		piece("Patty", Vector3.new(0.30, 1.46, 1.46), Vector3.new(0, -0.04, 0), Color3.fromRGB(86, 54, 36), Enum.Material.Slate, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, -0.04, 0)) })
+		for index = 0, 4 do
+			local angle = index * (math.pi * 2 / 5) + 0.3
+			local lo = Vector3.new(math.cos(angle) * 0.5, 0.15, math.sin(angle) * 0.5)
+			piece(
+				"Lettuce" .. index,
+				Vector3.new(0.6, 0.12, 0.6),
+				lo,
+				index % 2 == 0 and Color3.fromRGB(104, 170, 78) or Color3.fromRGB(86, 150, 66),
+				Enum.Material.LeafyGrass,
+				{ shape = Enum.PartType.Ball, cframe = around(lo, 0, angle, 0) }
+			)
+		end
+		piece("Tomato", Vector3.new(0.1, 0.94, 0.94), Vector3.new(0, 0.2, 0), Color3.fromRGB(212, 62, 52), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.2, 0)) })
+		piece("Cheese", Vector3.new(1.04, 0.08, 1.04), Vector3.new(0, 0.27, 0), cheese, Enum.Material.SmoothPlastic, { cframe = around(Vector3.new(0, 0.27, 0), 0, 0.55, 0) })
+		piece("CheeseDrip1", Vector3.new(0.12, 0.25, 0.26), Vector3.new(0.73, 0.185, -0.17), cheese, Enum.Material.SmoothPlastic)
+		piece("CheeseDrip2", Vector3.new(0.12, 0.23, 0.26), Vector3.new(-0.72, 0.195, -0.22), cheese, Enum.Material.SmoothPlastic)
+		piece("BunTop", Vector3.new(0.38, 1.2, 1.2), Vector3.new(0, 0.39, 0), bunTop, Enum.Material.Sand, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.39, 0)) })
+		piece("BunDome", Vector3.new(0.74, 0.52, 1.16), Vector3.new(0, 0.48, 0), Color3.fromRGB(216, 168, 106), Enum.Material.Sand, { shape = Enum.PartType.Ball })
+		local seeds = {
+			{ -0.16, 0.715, -0.15, 0.4 }, { 0.07, 0.745, 0.02, -0.3 }, { 0.19, 0.7, -0.18, 0.7 },
+			{ -0.05, 0.728, 0.22, -0.5 }, { -0.22, 0.693, 0.12, 0.2 },
+		}
+		for index, s in ipairs(seeds) do
+			piece(
+				"Sesame" .. index,
+				Vector3.new(0.17, 0.065, 0.1),
+				Vector3.new(s[1], s[2], s[3]),
+				sesame,
+				Enum.Material.SmoothPlastic,
+				{ shape = Enum.PartType.Ball, cframe = around(Vector3.new(s[1], s[2], s[3]), 0, s[4], 0), query = false }
+			)
+		end
 	elseif kind == "soda" then
-		add({
-			Name = "Can", Size = Vector3.new(1.05, 0.7, 0.7),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(190, 50, 55), Material = Enum.Material.Metal,
-			CanCollide = false,
-		})
-		add({
-			Name = "CanTop", Size = Vector3.new(0.08, 0.72, 0.72),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(200, 205, 210), Material = Enum.Material.Metal,
-			CanCollide = false,
-		})
+		-- Cola can: red metal body, tapered silver neck, striped white label,
+		-- front badge and pull-tab top.
+		local red = Color3.fromRGB(196, 52, 58)
+		local silver = Color3.fromRGB(184, 190, 198)
+		local white = Color3.fromRGB(238, 240, 244)
+		piece("CanBody", Vector3.new(0.98, 0.66, 0.66), Vector3.new(0, 0.365, 0), red, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.365, 0)) })
+		piece("CanBottomRim", Vector3.new(0.07, 0.69, 0.69), Vector3.new(0, -0.095, 0), silver, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, -0.095, 0)) })
+		piece("CanNeck", Vector3.new(0.15, 0.56, 0.56), Vector3.new(0, 0.89, 0), Color3.fromRGB(176, 182, 190), Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.89, 0)) })
+		piece("CanTop", Vector3.new(0.08, 0.7, 0.7), Vector3.new(0, 0.945, 0), silver, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.945, 0)) })
+		piece("CanPullTab", Vector3.new(0.3, 0.035, 0.11), Vector3.new(0.07, 0.995, 0), Color3.fromRGB(196, 202, 210), Enum.Material.Metal, { cframe = around(Vector3.new(0.07, 0.995, 0), 0, 0.28, 0) })
+		piece("CanTabHole", Vector3.new(0.07, 0.03, 0.14), Vector3.new(0.14, 1.005, -0.015), Color3.fromRGB(44, 46, 54), Enum.Material.SmoothPlastic, { cframe = around(Vector3.new(0.14, 1.005, -0.015), 0, 0.28, 0), query = false })
+		piece("LabelBand", Vector3.new(0.3, 0.672, 0.672), Vector3.new(0, 0.33, 0), white, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.33, 0)) })
+		piece("LabelRing", Vector3.new(0.06, 0.672, 0.672), Vector3.new(0, 0.59, 0), white, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.59, 0)) })
+		piece("LabelBadge", Vector3.new(0.34, 0.34, 0.06), Vector3.new(0, 0.39, -0.345), red, Enum.Material.SmoothPlastic, { shape = Enum.PartType.Ball })
+		piece("LabelDot", Vector3.new(0.13, 0.13, 0.04), Vector3.new(0, 0.39, -0.382), Color3.fromRGB(246, 214, 116), Enum.Material.Metal, { shape = Enum.PartType.Ball, query = false })
 	elseif kind == "beans" then
-		add({
-			Name = "Can", Size = Vector3.new(0.95, 0.85, 0.85),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(150, 155, 160), Material = Enum.Material.Metal,
-			CanCollide = false,
-		})
-		add({
-			Name = "Label", Size = Vector3.new(0.45, 0.87, 0.87),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(90, 160, 90), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
+		-- Canned food: silver tin with rolled rims, green label with cream bands,
+		-- a front bean plate, stamped lid recess and ring pull.
+		local tin = Color3.fromRGB(152, 158, 164)
+		local tinLight = Color3.fromRGB(186, 192, 200)
+		local cream = Color3.fromRGB(232, 214, 160)
+		local green = Color3.fromRGB(70, 138, 78)
+		piece("CanBody", Vector3.new(0.9, 0.82, 0.82), Vector3.new(0, 0.375, 0), tin, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.375, 0)) })
+		piece("CanBottomRim", Vector3.new(0.07, 0.86, 0.86), Vector3.new(0, -0.04, 0), tinLight, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, -0.04, 0)) })
+		piece("CanLabel", Vector3.new(0.5, 0.834, 0.834), Vector3.new(0, 0.39, 0), green, Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.39, 0)) })
+		piece("CanLabelTop", Vector3.new(0.055, 0.836, 0.836), Vector3.new(0, 0.62, 0), cream, Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.62, 0)) })
+		piece("CanLabelBottom", Vector3.new(0.055, 0.836, 0.836), Vector3.new(0, 0.16, 0), cream, Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.16, 0)) })
+		piece("CanTop", Vector3.new(0.08, 0.84, 0.84), Vector3.new(0, 0.865, 0), tinLight, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.865, 0)) })
+		piece("CanLidRecess", Vector3.new(0.03, 0.68, 0.68), Vector3.new(0, 0.91, 0), Color3.fromRGB(136, 142, 150), Enum.Material.Metal, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.91, 0)) })
+		piece("CanPullTab", Vector3.new(0.28, 0.035, 0.12), Vector3.new(0.05, 0.945, 0.19), tinLight, Enum.Material.Metal, { cframe = around(Vector3.new(0.05, 0.945, 0.19), 0, 0.25, 0) })
+		piece("CanTabHole", Vector3.new(0.07, 0.03, 0.13), Vector3.new(0.115, 0.955, 0.175), Color3.fromRGB(44, 46, 54), Enum.Material.SmoothPlastic, { cframe = around(Vector3.new(0.115, 0.955, 0.175), 0, 0.25, 0), query = false })
+		piece("BeanPlate", Vector3.new(0.52, 0.34, 0.06), Vector3.new(0, 0.39, -0.412), Color3.fromRGB(242, 234, 208), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Ball })
+		for index, off in ipairs({ { -0.15, 0.405 }, { 0.0, 0.375 }, { 0.15, 0.4 } }) do
+			piece("Bean" .. index, Vector3.new(0.15, 0.095, 0.05), Vector3.new(off[1], off[2], -0.446), Color3.fromRGB(152, 82, 58), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Ball, query = false })
+		end
 	elseif kind == "medkit" then
-		add({
-			Name = "MedkitBox", Size = Vector3.new(1.8, 0.9, 1.3),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.45, 0)),
-			Color = Color3.fromRGB(235, 235, 235), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		add({
-			Name = "CrossA", Size = Vector3.new(1.1, 0.1, 0.3),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)),
-			Color = Color3.fromRGB(210, 50, 50), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		add({
-			Name = "CrossB", Size = Vector3.new(0.3, 0.1, 1.1),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.95, 0)),
-			Color = Color3.fromRGB(210, 50, 50), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
+		-- Hard-shell first-aid kit: white case, dark-red base band, hinged lid
+		-- with trim, raised red cross, rubber carry handle, metal latches and a
+		-- front label plate with a mini cross.
+		local white = Color3.fromRGB(236, 238, 242)
+		local red = Color3.fromRGB(210, 52, 48)
+		local darkRed = Color3.fromRGB(164, 42, 40)
+		local metal = Color3.fromRGB(184, 190, 198)
+		piece("MedkitBox", Vector3.new(1.8, 0.86, 1.3), Vector3.new(0, 0.43, 0), white, Enum.Material.SmoothPlastic)
+		piece("BaseBand", Vector3.new(1.84, 0.18, 1.34), Vector3.new(0, 0.11, 0), darkRed, Enum.Material.SmoothPlastic)
+		piece("MedkitLid", Vector3.new(1.84, 0.14, 1.34), Vector3.new(0, 0.91, 0), Color3.fromRGB(220, 224, 230), Enum.Material.SmoothPlastic)
+		piece("LidTrim", Vector3.new(1.88, 0.05, 1.38), Vector3.new(0, 0.845, 0), red, Enum.Material.SmoothPlastic)
+		piece("CrossA", Vector3.new(1.04, 0.1, 0.32), Vector3.new(0, 1.03, 0), red, Enum.Material.SmoothPlastic)
+		piece("CrossB", Vector3.new(0.32, 0.1, 1.04), Vector3.new(0, 1.03, 0), red, Enum.Material.SmoothPlastic)
+		piece("HandlePostL", Vector3.new(0.14, 0.18, 0.24), Vector3.new(-0.38, 1.06, 0.34), metal, Enum.Material.Metal)
+		piece("HandlePostR", Vector3.new(0.14, 0.18, 0.24), Vector3.new(0.38, 1.06, 0.34), metal, Enum.Material.Metal)
+		piece("HandleGrip", Vector3.new(0.9, 0.14, 0.26), Vector3.new(0, 1.19, 0.34), Color3.fromRGB(52, 56, 66), Enum.Material.Rubber)
+		piece("LatchL", Vector3.new(0.24, 0.26, 0.12), Vector3.new(-0.56, 0.82, -0.7), metal, Enum.Material.Metal)
+		piece("LatchR", Vector3.new(0.24, 0.26, 0.12), Vector3.new(0.56, 0.82, -0.7), metal, Enum.Material.Metal)
+		piece("Hinge", Vector3.new(0.86, 0.1, 0.12), Vector3.new(0, 0.84, 0.69), Color3.fromRGB(120, 126, 136), Enum.Material.Metal)
+		piece("FrontPlate", Vector3.new(0.78, 0.34, 0.05), Vector3.new(0, 0.46, -0.675), Color3.fromRGB(250, 250, 252), Enum.Material.SmoothPlastic)
+		piece("FrontCrossA", Vector3.new(0.34, 0.09, 0.04), Vector3.new(0, 0.46, -0.71), red, Enum.Material.SmoothPlastic, { query = false })
+		piece("FrontCrossB", Vector3.new(0.09, 0.26, 0.04), Vector3.new(0, 0.46, -0.71), red, Enum.Material.SmoothPlastic, { query = false })
 	else
-		-- water bottle
-		add({
-			Name = "WaterBottle", Size = Vector3.new(1.15, 0.62, 0.62),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(104, 168, 226), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		add({
-			Name = "WaterLabel", Size = Vector3.new(0.36, 0.64, 0.64),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.62, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(232, 240, 248), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		add({
-			Name = "WaterCap", Size = Vector3.new(0.24, 0.34, 0.34),
-			CFrame = CFrame.new(position + Vector3.new(0, 1.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Shape = Enum.PartType.Cylinder,
-			Color = Color3.fromRGB(230, 234, 240), Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
+		-- Water bottle: clear Glass shell with a blue water core, moulded ribs,
+		-- tapered shoulder, ridged blue cap, wrap-around label and a droplet logo.
+		local glassBlue = Color3.fromRGB(188, 224, 246)
+		local capBlue = Color3.fromRGB(56, 136, 214)
+		piece("WaterBottle", Vector3.new(1.02, 0.62, 0.62), Vector3.new(0, 0.535, 0), glassBlue, Enum.Material.Glass, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.535, 0)), transparency = 0.24 })
+		piece("WaterFill", Vector3.new(0.72, 0.5, 0.5), Vector3.new(0, 0.385, 0), Color3.fromRGB(62, 148, 226), Enum.Material.Glass, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.385, 0)), transparency = 0.1 })
+		piece("BottleRibLow", Vector3.new(0.06, 0.636, 0.636), Vector3.new(0, 0.16, 0), Color3.fromRGB(206, 232, 248), Enum.Material.Glass, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.16, 0)), transparency = 0.3 })
+		piece("BottleRibHigh", Vector3.new(0.06, 0.636, 0.636), Vector3.new(0, 0.91, 0), Color3.fromRGB(206, 232, 248), Enum.Material.Glass, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.91, 0)), transparency = 0.3 })
+		piece("BottleShoulder", Vector3.new(0.2, 0.46, 0.46), Vector3.new(0, 1.1, 0), glassBlue, Enum.Material.Glass, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 1.1, 0)), transparency = 0.24 })
+		piece("BottleNeck", Vector3.new(0.18, 0.32, 0.32), Vector3.new(0, 1.27, 0), glassBlue, Enum.Material.Glass, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 1.27, 0)), transparency = 0.24 })
+		piece("CapCollar", Vector3.new(0.07, 0.4, 0.4), Vector3.new(0, 1.36, 0), Color3.fromRGB(40, 104, 172), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 1.36, 0)) })
+		piece("WaterCap", Vector3.new(0.18, 0.36, 0.36), Vector3.new(0, 1.46, 0), capBlue, Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 1.46, 0)) })
+		piece("CapTop", Vector3.new(0.05, 0.3, 0.3), Vector3.new(0, 1.565, 0), Color3.fromRGB(38, 100, 168), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 1.565, 0)) })
+		piece("WaterLabel", Vector3.new(0.34, 0.642, 0.642), Vector3.new(0, 0.55, 0), Color3.fromRGB(240, 246, 252), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.55, 0)) })
+		piece("LabelTrimTop", Vector3.new(0.05, 0.646, 0.646), Vector3.new(0, 0.705, 0), Color3.fromRGB(96, 164, 224), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.705, 0)) })
+		piece("LabelTrimBottom", Vector3.new(0.05, 0.646, 0.646), Vector3.new(0, 0.395, 0), Color3.fromRGB(96, 164, 224), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, cframe = upright(Vector3.new(0, 0.395, 0)) })
+		piece("LabelDroplet", Vector3.new(0.23, 0.28, 0.06), Vector3.new(0, 0.55, -0.33), Color3.fromRGB(64, 148, 224), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Ball })
+		piece("DropletGlint", Vector3.new(0.07, 0.09, 0.04), Vector3.new(-0.045, 0.59, -0.363), Color3.fromRGB(248, 252, 255), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Ball, query = false })
 	end
 
 	model.PrimaryPart = parts[1]
@@ -9125,7 +9214,8 @@ local function makeFood(position, kind)
 
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 10
-	click.Parent = parts[1]
+	-- v62: parented to the Food model so every detail part is clickable.
+	click.Parent = model
 
 	local item = {
 		ready = true,
@@ -9215,7 +9305,7 @@ local function makeFood(position, kind)
 			if not item.ready then
 				item.ready = true
 				for _, part in ipairs(parts) do
-					part.Transparency = 0
+					part.Transparency = baseAlpha[part] or 0
 				end
 				billboard.Enabled = true
 				click.MaxActivationDistance = 10
@@ -9225,22 +9315,61 @@ local function makeFood(position, kind)
 end
 
 local function makeFlashlightPickup(position)
-	local body = newPart({
-		Name = "Flashlight",
-		Size = Vector3.new(2.2, 0.8, 0.8),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, math.rad(90), 0),
-		Color = Color3.fromRGB(230, 190, 60),
-		Material = Enum.Material.Metal,
-		CanCollide = false,
-	}, workspace)
+	-- v62: detailed yellow service flashlight lying along Z: barrel, flared head,
+	-- dark bezel, glowing lens with a soft PointLight, rubber grip band with
+	-- bright ribs, tail cap, top switch and a side belt clip.
+	local yellow = Color3.fromRGB(230, 190, 60)
+	local yellowDark = Color3.fromRGB(204, 164, 44)
+	local steel = Color3.fromRGB(92, 96, 104)
+	local function laying(name, length, diameter, dz, color, material, opts)
+		opts = opts or {}
+		return newPart({
+			Name = name,
+			Size = Vector3.new(length, diameter, diameter),
+			CFrame = CFrame.new(position + Vector3.new(0, 0.5 + (opts.dy or 0), dz)) * CFrame.Angles(0, math.rad(90), 0),
+			Color = color,
+			Material = material or Enum.Material.Metal,
+			Shape = Enum.PartType.Cylinder,
+			CanCollide = false,
+			CanQuery = opts.query ~= false,
+			CastShadow = opts.shadow ~= false,
+		}, workspace)
+	end
+	local body = laying("Flashlight", 1.62, 0.72, 0.05, yellow, Enum.Material.Metal)
+	laying("Head", 0.56, 0.96, -1.02, yellowDark, Enum.Material.Metal)
+	laying("Bezel", 0.1, 1.04, -1.32, steel, Enum.Material.Metal)
+	local lens = laying("Lens", 0.12, 0.84, -1.39, Color3.fromRGB(255, 246, 214), Enum.Material.Neon, { query = false, shadow = false })
+	local lensGlow = Instance.new("PointLight")
+	lensGlow.Name = "LensGlow"
+	lensGlow.Color = Color3.fromRGB(255, 240, 200)
+	lensGlow.Brightness = 0.55
+	lensGlow.Range = 5.5
+	lensGlow.Shadows = false
+	lensGlow.Parent = lens
+	laying("TailCap", 0.24, 0.78, 0.96, Color3.fromRGB(52, 54, 62), Enum.Material.Metal)
+	laying("TailRing", 0.06, 0.84, 0.83, yellow, Enum.Material.Metal)
+	laying("GripBand", 0.42, 0.765, 0.3, Color3.fromRGB(44, 46, 54), Enum.Material.Rubber, { query = false })
+	laying("GripRibA", 0.05, 0.79, 0.17, yellow, Enum.Material.Metal, { query = false })
+	laying("GripRibB", 0.05, 0.79, 0.43, yellow, Enum.Material.Metal, { query = false })
 	newPart({
-		Name = "Lens",
-		Size = Vector3.new(0.25, 0.8, 0.8),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.5, -1.2)) * CFrame.Angles(0, math.rad(90), 0),
-		Color = Color3.fromRGB(255, 250, 220),
-		Material = Enum.Material.Neon,
+		Name = "Switch",
+		Size = Vector3.new(0.18, 0.12, 0.34),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.9, 0.58)),
+		Color = Color3.fromRGB(208, 64, 52),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		CanQuery = false,
+		CastShadow = false,
+	}, workspace)
+	newPart({
+		Name = "BeltClip",
+		Size = Vector3.new(0.06, 0.1, 0.62),
+		CFrame = CFrame.new(position + Vector3.new(0.38, 0.5, 0.34)),
+		Color = Color3.fromRGB(70, 74, 82),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
 	}, workspace)
 
 	local billboard = Instance.new("BillboardGui")
@@ -9278,19 +9407,105 @@ local function makeFlashlightPickup(position)
 end
 
 local function makeCashStash(position, amount, id)
-	local top
-	for index = 0, 2 do
-		local part = newPart({
-			Name = "Cash",
-			Size = Vector3.new(2.2, 0.35, 1.2),
-			CFrame = CFrame.new(position + Vector3.new(0, 0.4 + index * 0.38, 0))
-				* CFrame.Angles(0, math.rad(index * 9 - 9), 0),
-			Color = Color3.fromRGB(78, 140, 80),
+	-- v62: a small pile of banded banknote bundles, a loose bill with a gold
+	-- seal and scattered gold coins. All parts live in a CashStash model and the
+	-- ClickDetector is parented to the model so every part of the pile is clickable.
+	local model = Instance.new("Model")
+	model.Name = "CashStash"
+	local function cashPart(props)
+		local part = newPart(props, model)
+		-- v62: Model-parented ClickDetector - every part of the pile can be clicked.
+		part.CanQuery = true
+		return part
+	end
+	local green = Color3.fromRGB(84, 150, 88)
+	local greenLight = Color3.fromRGB(104, 170, 104)
+	local edgeGreen = Color3.fromRGB(50, 104, 60)
+	local band = Color3.fromRGB(236, 226, 196)
+	local bundles = {
+		{ size = Vector3.new(2.3, 0.34, 1.25), off = Vector3.new(0, 0.2, 0), yaw = math.rad(-10), color = green, bandX = -0.08 },
+		{ size = Vector3.new(2.1, 0.32, 1.15), off = Vector3.new(0.08, 0.53, 0.04), yaw = math.rad(7), color = greenLight, bandX = 0.1 },
+		{ size = Vector3.new(2.05, 0.32, 1.12), off = Vector3.new(-0.06, 0.85, -0.03), yaw = math.rad(-4), color = green, bandX = -0.06 },
+	}
+	local base
+	for index, b in ipairs(bundles) do
+		local cf = CFrame.new(position + b.off) * CFrame.Angles(0, b.yaw, 0)
+		local bundle = cashPart({
+			Name = index == 1 and "Cash" or ("CashBundle" .. index),
+			Size = b.size,
+			CFrame = cf,
+			Color = b.color,
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
-		}, workspace)
-		top = part
+		})
+		base = base or bundle
+		-- dark note-stack grooves on the front face
+		for groove = -1, 1, 2 do
+			cashPart({
+				Name = "CashEdge" .. index,
+				Size = Vector3.new(b.size.X * 0.94, 0.035, 0.035),
+				CFrame = cf * CFrame.new(0, groove * 0.07, -b.size.Z * 0.5 - 0.014),
+				Color = edgeGreen,
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
+		cashPart({
+			Name = "CashBand" .. index,
+			Size = Vector3.new(0.44, b.size.Y + 0.045, b.size.Z + 0.04),
+			CFrame = cf * CFrame.new(b.bandX, 0, 0),
+			Color = band,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		})
 	end
+	-- loose top bill with a gold seal
+	local billCF = CFrame.new(position + Vector3.new(0.1, 1.04, 0.08)) * CFrame.Angles(0.06, 0.32, 0.05)
+	cashPart({
+		Name = "CashLooseBill",
+		Size = Vector3.new(1.5, 0.04, 0.86),
+		CFrame = billCF,
+		Color = greenLight,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	cashPart({
+		Name = "CashSeal",
+		Size = Vector3.new(0.2, 0.05, 0.2),
+		CFrame = billCF * CFrame.new(0.42, 0.03, 0.04),
+		Color = Color3.fromRGB(238, 198, 86),
+		Material = Enum.Material.Metal,
+		Shape = Enum.PartType.Ball,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	})
+	-- scattered gold coins on the ground to the right of the pile
+	local coins = {
+		{ Vector3.new(1.04, 0.05, -0.34), 0.0, Color3.fromRGB(240, 200, 88) },
+		{ Vector3.new(1.18, 0.05, -0.17), 0.4, Color3.fromRGB(224, 180, 68) },
+		{ Vector3.new(0.99, 0.045, 0.02), 0.9, Color3.fromRGB(236, 194, 80) },
+		{ Vector3.new(1.18, 0.13, -0.17), -0.2, Color3.fromRGB(244, 208, 98) },
+		{ Vector3.new(1.26, 0.05, -0.46), 0.2, Color3.fromRGB(228, 186, 72) },
+	}
+	for index, c in ipairs(coins) do
+		cashPart({
+			Name = "CashCoin" .. index,
+			Size = Vector3.new(0.085, 0.42, 0.42),
+			CFrame = CFrame.new(position + c[1]) * CFrame.Angles(0, c[2], math.rad(90)),
+			Color = c[3],
+			Material = Enum.Material.Metal,
+			Shape = Enum.PartType.Cylinder,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = index == 4 or index == 1,
+		})
+	end
+	model.PrimaryPart = base
+	model.Parent = workspace
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(170, 50)
@@ -9328,7 +9543,7 @@ local function makeCashStash(position, amount, id)
 
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 10
-	click.Parent = top
+	click.Parent = model
 	click.MouseClick:Connect(function(player)
 		local stats = getStats(player)
 		if not stats then
@@ -11910,27 +12125,65 @@ local function buildWorld()
 				Size = size,
 				CFrame = cframe,
 				Color = col,
-				Material = Enum.Material.SmoothPlastic,
+				Material = opts.material or Enum.Material.SmoothPlastic,
 				Shape = opts.shape or Enum.PartType.Block,
 				CanCollide = false,
-				CanQuery = opts.query == true,
+				CanQuery = opts.query ~= false,
+				CastShadow = opts.shadow ~= false,
+				Transparency = opts.transparency or 0,
 			}, model)
 			table.insert(parts, p)
 			return p
 		end
 		local main
 		if isWood then
-			local woodA = Color3.fromRGB(186, 152, 104)
-			local woodB = Color3.fromRGB(170, 136, 92)
-			main = pp("WoodPlank", Vector3.new(3.4, 0.24, 0.9), CFrame.new(x, topY + 0.12, z), woodA, { query = true })
-			pp("WoodPlank2", Vector3.new(3.4, 0.24, 0.9), CFrame.new(x + 0.15, topY + 0.37, z) * CFrame.Angles(0, 0.18, 0), woodB)
-			pp("WoodPlank3", Vector3.new(3.0, 0.24, 0.8), CFrame.new(x - 0.1, topY + 0.62, z) * CFrame.Angles(0, -0.22, 0), woodA)
+			-- v62: stacked Wood/WoodPlanks lumber with cut end-grain pads, rope
+			-- bindings with metal buckles and nail heads.
+			local woodA = Color3.fromRGB(188, 152, 102)
+			local woodB = Color3.fromRGB(168, 134, 88)
+			local woodC = Color3.fromRGB(204, 170, 120)
+			local endGrain = Color3.fromRGB(222, 192, 142)
+			main = pp("WoodPlank", Vector3.new(3.3, 0.24, 0.86), CFrame.new(x, topY + 0.12, z), woodA, { query = true, material = Enum.Material.Wood })
+			pp("WoodPlank2", Vector3.new(3.2, 0.24, 0.82), CFrame.new(x + 0.15, topY + 0.36, z) * CFrame.Angles(0, 0.17, 0), woodB, { material = Enum.Material.Wood })
+			pp("WoodPlank3", Vector3.new(2.95, 0.24, 0.78), CFrame.new(x - 0.12, topY + 0.6, z) * CFrame.Angles(0, -0.2, 0), woodC, { material = Enum.Material.WoodPlanks })
+			pp("WoodPlank4", Vector3.new(2.35, 0.22, 0.72), CFrame.new(x + 0.08, topY + 0.83, z + 0.06) * CFrame.Angles(0, 0.44, 0), woodA:Lerp(Color3.fromRGB(150, 116, 76), 0.35), { material = Enum.Material.Wood })
+			pp("WoodEndA", Vector3.new(0.08, 0.2, 0.72), CFrame.new(x - 1.665, topY + 0.12, z) * CFrame.Angles(0, 0.01, 0), endGrain, { material = Enum.Material.SmoothPlastic, shadow = false })
+			pp("WoodEndB", Vector3.new(0.08, 0.2, 0.72), CFrame.new(x + 1.665, topY + 0.12, z), endGrain, { material = Enum.Material.SmoothPlastic, shadow = false })
+			for _, bx in ipairs({ -0.76, 0.74 }) do
+				pp("WoodRope", Vector3.new(0.13, 1.0, 0.98), CFrame.new(x + bx, topY + 0.48, z), Color3.fromRGB(126, 100, 68), { material = Enum.Material.Fabric, shadow = false })
+				pp("WoodRopeBuckle", Vector3.new(0.3, 0.15, 0.12), CFrame.new(x + bx, topY + 0.56, z - 0.52), Color3.fromRGB(172, 176, 184), { material = Enum.Material.Metal, shadow = false })
+			end
+			local nails = {
+				{ -1.1, 0.74, 0.2 }, { 0.86, 0.74, -0.2 }, { 0.8, 0.955, 0.4 }, { -0.64, 0.955, -0.28 },
+			}
+			for _, n in ipairs(nails) do
+				pp("WoodNail", Vector3.new(0.05, 0.11, 0.11), CFrame.new(x + n[1], topY + n[2], z + n[3]) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(64, 62, 60), { material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, shadow = false })
+			end
 		else
+			-- v62: classic metal jerry can: pressed X ribs front and back, skid
+			-- base, top shoulder, rubber-grip carry handle, angled spout with cap,
+			-- front hazard label and rear info plate.
 			local red = Color3.fromRGB(198, 68, 56)
-			main = pp("FuelCan", Vector3.new(1.05, 1.4, 0.72), CFrame.new(x, topY + 0.7, z), red, { query = true })
-			pp("FuelHandle", Vector3.new(0.72, 0.2, 0.2), CFrame.new(x, topY + 1.5, z), Color3.fromRGB(60, 60, 66))
-			pp("FuelCap", Vector3.new(0.26, 0.26, 0.34), CFrame.new(x + 0.32, topY + 1.52, z), Color3.fromRGB(52, 54, 60))
-			pp("FuelLabel", Vector3.new(0.46, 0.36, 0.76), CFrame.new(x, topY + 0.78, z), Color3.fromRGB(238, 236, 228))
+			local redDark = Color3.fromRGB(166, 52, 44)
+			local steel = Color3.fromRGB(58, 60, 68)
+			local dark = Color3.fromRGB(40, 42, 48)
+			main = pp("FuelCan", Vector3.new(1.05, 1.25, 0.72), CFrame.new(x, topY + 0.64, z), red, { query = true, material = Enum.Material.Metal })
+			pp("FuelCanBase", Vector3.new(1.1, 0.12, 0.77), CFrame.new(x, topY + 0.06, z), redDark, { material = Enum.Material.Metal })
+			pp("FuelCanTop", Vector3.new(0.98, 0.2, 0.66), CFrame.new(x, topY + 1.35, z), redDark, { material = Enum.Material.Metal })
+			for _, zf in ipairs({ -0.372, 0.372 }) do
+				pp("FuelRibA", Vector3.new(0.82, 0.13, 0.035), CFrame.new(x, topY + 0.74, z + zf) * CFrame.Angles(0, 0, math.rad(38)), redDark, { material = Enum.Material.Metal, shadow = false })
+				pp("FuelRibB", Vector3.new(0.82, 0.13, 0.035), CFrame.new(x, topY + 0.74, z + zf) * CFrame.Angles(0, 0, math.rad(-38)), redDark, { material = Enum.Material.Metal, shadow = false })
+			end
+			pp("FuelHandlePostL", Vector3.new(0.16, 0.3, 0.2), CFrame.new(x - 0.32, topY + 1.46, z + 0.02), steel, { material = Enum.Material.Metal, shadow = false })
+			pp("FuelHandlePostR", Vector3.new(0.16, 0.3, 0.2), CFrame.new(x + 0.32, topY + 1.46, z + 0.02), steel, { material = Enum.Material.Metal, shadow = false })
+			pp("FuelHandle", Vector3.new(0.84, 0.16, 0.22), CFrame.new(x, topY + 1.63, z + 0.02), dark, { material = Enum.Material.Rubber, shadow = false })
+			pp("FuelSpout", Vector3.new(0.38, 0.17, 0.17), CFrame.new(x - 0.38, topY + 1.52, z - 0.02) * CFrame.Angles(0, 0, math.rad(62)), dark, { material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, shadow = false })
+			pp("FuelCap", Vector3.new(0.18, 0.27, 0.27), CFrame.new(x - 0.25, topY + 1.77, z - 0.02) * CFrame.Angles(0, 0, math.rad(62)), steel, { material = Enum.Material.Metal, shape = Enum.PartType.Cylinder, shadow = false })
+			pp("FuelLabel", Vector3.new(0.52, 0.4, 0.05), CFrame.new(x, topY + 0.78, z - 0.388), Color3.fromRGB(238, 236, 226), { material = Enum.Material.SmoothPlastic, shadow = false })
+			pp("FuelLabelMark", Vector3.new(0.3, 0.09, 0.035), CFrame.new(x, topY + 0.84, z - 0.422), Color3.fromRGB(64, 66, 74), { material = Enum.Material.SmoothPlastic, shadow = false })
+			pp("FuelLabelDrop", Vector3.new(0.16, 0.2, 0.035), CFrame.new(x, topY + 0.725, z - 0.422), Color3.fromRGB(206, 62, 48), { material = Enum.Material.SmoothPlastic, shape = Enum.PartType.Ball, shadow = false })
+			pp("FuelRearPlate", Vector3.new(0.62, 0.3, 0.04), CFrame.new(x, topY + 0.78, z + 0.38), redDark, { material = Enum.Material.SmoothPlastic, shadow = false })
+			pp("FuelRearMark", Vector3.new(0.36, 0.06, 0.03), CFrame.new(x, topY + 0.79, z + 0.405), Color3.fromRGB(226, 220, 208), { material = Enum.Material.SmoothPlastic, shadow = false })
 		end
 		model.PrimaryPart = main
 		model.Parent = workspace
@@ -11968,7 +12221,7 @@ local function buildWorld()
 
 		local click = Instance.new("ClickDetector")
 		click.MaxActivationDistance = 12
-		click.Parent = main
+		click.Parent = model
 		local item = { ready = true }
 		local respawn = isWood and CONFIG.woodRespawn or CONFIG.fuelRespawn
 		click.MouseClick:Connect(function(player)
@@ -15914,46 +16167,95 @@ State.addModPickup = function(modId, x, z, topY)
 	local model = Instance.new("Model")
 	model.Name = "ModCase_" .. modId
 	local parts = {}
-	local function cp(name, size, cframe, color, material, shape)
+	local function cp(name, size, cframe, color, material, opts)
+		opts = opts or {}
 		local p = newPart({
 			Name = name,
 			Size = size,
 			CFrame = cframe,
 			Color = color,
 			Material = material or Enum.Material.SmoothPlastic,
-			Shape = shape or Enum.PartType.Block,
+			Shape = opts.shape or Enum.PartType.Block,
 			CanCollide = false,
-			CanQuery = false,
+			CanQuery = opts.query ~= false,
+			CastShadow = opts.shadow ~= false,
+			Transparency = opts.transparency or 0,
 		}, model)
 		table.insert(parts, p)
 		return p
 	end
-	local main = cp("ModCaseBody", Vector3.new(1.9, 0.7, 1.15), CFrame.new(x, base + 0.35, z),
-		Color3.fromRGB(38, 42, 52), Enum.Material.Metal)
-	-- Only the body is mouse-targetable so the ClickDetector fires; the rest
-	-- of the case stays out of raycasts.
-	main.CanQuery = true
-	cp("ModCaseLid", Vector3.new(2.0, 0.16, 1.25), CFrame.new(x, base + 0.78, z),
-		Color3.fromRGB(56, 60, 72), Enum.Material.SmoothPlastic)
-	cp("ModCaseLatch", Vector3.new(0.34, 0.2, 0.12), CFrame.new(x, base + 0.55, z - 0.6),
-		Color3.fromRGB(190, 194, 204), Enum.Material.Metal)
-	cp("ModCaseStripe", Vector3.new(2.04, 0.1, 0.16), CFrame.new(x, base + 0.42, z - 0.57),
-		def.color, Enum.Material.Neon)
+	local function off(dx, dy, dz)
+		return CFrame.new(x + dx, base + dy, z + dz)
+	end
+	local upright = CFrame.Angles(0, 0, math.rad(90))
+	-- v62: detailed tactical mod case - rubber corner bumpers and skid, dark
+	-- metal body + lid with a raised ridge and four corner screws, two front
+	-- clasps, a glowing slot-coloured stripe wrapping front and sides, a rear
+	-- carry handle, a round holo-projector pad and a 3D slot-specific icon
+	-- floating above it.
+	local bodyCol = Color3.fromRGB(38, 42, 52)
+	local lidCol = Color3.fromRGB(60, 64, 78)
+	local dark = Color3.fromRGB(28, 32, 40)
+	local rubber = Color3.fromRGB(20, 22, 28)
+	local metalLight = Color3.fromRGB(188, 194, 204)
+	local slotCol = def.color
+	local main = cp("ModCaseBody", Vector3.new(1.9, 0.56, 1.15), off(0, 0.28, 0), bodyCol, Enum.Material.Metal)
+	-- v62: ClickDetector is parented to the model, so every part is queryable.
+	cp("ModCaseSkid", Vector3.new(1.7, 0.08, 0.94), off(0, 0.04, 0), rubber, Enum.Material.Rubber, { shadow = false })
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			cp("ModCaseCorner", Vector3.new(0.24, 0.6, 0.24), off(sx * 0.86, 0.3, sz * 0.48), rubber, Enum.Material.Rubber, { shadow = false })
+		end
+	end
+	cp("ModCaseLid", Vector3.new(1.94, 0.16, 1.2), off(0, 0.64, 0), lidCol, Enum.Material.Metal)
+	cp("ModCaseLidRidge", Vector3.new(1.52, 0.08, 0.3), off(0, 0.76, 0.36), Color3.fromRGB(72, 78, 94), Enum.Material.Metal, { shadow = false })
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			cp("ModCaseScrew", Vector3.new(0.1, 0.06, 0.1), off(sx * 0.84, 0.735, sz * 0.45), metalLight, Enum.Material.Metal, { shape = Enum.PartType.Ball, shadow = false })
+		end
+	end
+	-- glowing stripe wraps front and both sides
+	cp("ModCaseStripe", Vector3.new(1.94, 0.09, 0.07), off(0, 0.38, -0.6), slotCol, Enum.Material.Neon, { shadow = false })
+	for _, sx in ipairs({ -1, 1 }) do
+		cp("ModCaseStripeSide", Vector3.new(0.07, 0.09, 1.1), off(sx * 0.975, 0.38, 0), slotCol, Enum.Material.Neon, { shadow = false })
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		cp("ModCaseLatchPlate", Vector3.new(0.34, 0.26, 0.06), off(sx * 0.56, 0.55, -0.585), dark, Enum.Material.Metal, { shadow = false })
+		cp("ModCaseLatch", Vector3.new(0.22, 0.18, 0.1), off(sx * 0.56, 0.55, -0.625), metalLight, Enum.Material.Metal, { shadow = false })
+	end
+	-- rear carry handle
+	cp("ModCaseHandlePostL", Vector3.new(0.12, 0.28, 0.2), off(-0.4, 0.86, 0.32), dark, Enum.Material.Metal, { shadow = false })
+	cp("ModCaseHandlePostR", Vector3.new(0.12, 0.28, 0.2), off(0.4, 0.86, 0.32), dark, Enum.Material.Metal, { shadow = false })
+	cp("ModCaseHandle", Vector3.new(0.92, 0.14, 0.22), off(0, 1.03, 0.32), Color3.fromRGB(70, 74, 88), Enum.Material.Metal, { shadow = false })
+	-- holo-projector pad on the front half of the lid
+	cp("ModHoloPad", Vector3.new(0.06, 0.46, 0.46), off(0, 0.75, -0.22) * upright, dark, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
+	cp("ModHoloRing", Vector3.new(0.06, 0.5, 0.5), off(0, 0.775, -0.22) * upright, slotCol, Enum.Material.Neon, { shape = Enum.PartType.Cylinder, shadow = false })
+	local iconZ = -0.22
 	if def.slot == "sight" then
-		cp("ModIcon", Vector3.new(0.55, 0.15, 0.15), CFrame.new(x - 0.05, base + 0.94, z),
-			def.color, Enum.Material.Metal, Enum.PartType.Cylinder)
-		cp("ModIconLens", Vector3.new(0.05, 0.13, 0.13), CFrame.new(x + 0.24, base + 0.94, z),
-			Color3.fromRGB(255, 255, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+		cp("ModIconMount", Vector3.new(0.26, 0.14, 0.2), off(0, 0.86, iconZ), dark, Enum.Material.Metal, { shadow = false })
+		cp("ModIcon", Vector3.new(0.56, 0.16, 0.16), off(0, 0.99, iconZ), slotCol, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+		cp("ModIconLens", Vector3.new(0.05, 0.14, 0.14), off(0.285, 0.99, iconZ), Color3.fromRGB(240, 250, 255), Enum.Material.Neon, { shape = Enum.PartType.Cylinder, shadow = false })
+		cp("ModIconLensRear", Vector3.new(0.05, 0.14, 0.14), off(-0.285, 0.99, iconZ), Color3.fromRGB(226, 244, 255), Enum.Material.Neon, { shape = Enum.PartType.Cylinder, shadow = false })
+		cp("ModIconKnob", Vector3.new(0.1, 0.11, 0.11), off(0, 1.1, iconZ) * upright, dark, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
 	elseif def.slot == "muzzle" then
-		cp("ModIcon", Vector3.new(0.6, 0.16, 0.16), CFrame.new(x, base + 0.94, z),
-			def.color, Enum.Material.Metal, Enum.PartType.Cylinder)
+		cp("ModIconMount", Vector3.new(0.3, 0.12, 0.2), off(0, 0.85, iconZ), dark, Enum.Material.Metal, { shadow = false })
+		cp("ModIcon", Vector3.new(0.62, 0.17, 0.17), off(0, 0.99, iconZ), slotCol, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+		for _, dx in ipairs({ -0.18, 0, 0.18 }) do
+			cp("ModIconBaffle", Vector3.new(0.07, 0.23, 0.23), off(dx, 0.99, iconZ), dark, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
+		end
+		cp("ModIconBore", Vector3.new(0.06, 0.11, 0.11), off(0.335, 0.99, iconZ), Color3.fromRGB(16, 18, 24), Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, shadow = false })
 	elseif def.slot == "grip" then
-		cp("ModIcon", Vector3.new(0.18, 0.46, 0.2), CFrame.new(x, base + 1.02, z) * CFrame.Angles(0, 0, math.rad(14)),
-			def.color, Enum.Material.SmoothPlastic)
+		cp("ModIconMount", Vector3.new(0.36, 0.12, 0.24), off(0, 0.85, iconZ), dark, Enum.Material.Metal, { shadow = false })
+		local gripRot = off(0, 1.03, iconZ) * CFrame.Angles(0, 0, math.rad(12))
+		cp("ModIcon", Vector3.new(0.2, 0.46, 0.22), gripRot, slotCol, Enum.Material.Rubber)
+		cp("ModIconCap", Vector3.new(0.24, 0.08, 0.25), off(0, 1.275, iconZ) * CFrame.Angles(0, 0, math.rad(12)), dark, Enum.Material.Metal, { shadow = false })
+		cp("ModIconRingA", Vector3.new(0.22, 0.055, 0.24), off(0, 0.95, iconZ) * CFrame.Angles(0, 0, math.rad(12)), dark, Enum.Material.Rubber, { shadow = false })
+		cp("ModIconRingB", Vector3.new(0.22, 0.055, 0.24), off(0, 1.08, iconZ) * CFrame.Angles(0, 0, math.rad(12)), dark, Enum.Material.Rubber, { shadow = false })
 	else
-		for i = -1, 1 do
-			cp("ModIcon", Vector3.new(0.16, 0.38, 0.16), CFrame.new(x + i * 0.26, base + 0.98, z),
-				def.color, Enum.Material.Metal)
+		cp("ModIconMount", Vector3.new(0.86, 0.1, 0.3), off(0, 0.84, iconZ), dark, Enum.Material.Metal, { shadow = false })
+		for _, dx in ipairs({ -0.28, 0, 0.28 }) do
+			cp("ModIconCasing", Vector3.new(0.4, 0.13, 0.13), off(dx, 1.02, iconZ) * upright, slotCol, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+			cp("ModIconTip", Vector3.new(0.14, 0.15, 0.14), off(dx, 1.27, iconZ), Color3.fromRGB(224, 192, 132), Enum.Material.Metal, { shape = Enum.PartType.Ball, shadow = false })
 		end
 	end
 	model.PrimaryPart = main
@@ -15994,7 +16296,7 @@ State.addModPickup = function(modId, x, z, topY)
 
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 14
-	click.Parent = main
+	click.Parent = model
 	local item = { ready = true }
 	click.MouseClick:Connect(function(player)
 		if not item.ready then
@@ -16152,20 +16454,51 @@ State.addNote = function(noteId, x, y, z, yaw, parent)
 			CastShadow = false,
 		}, model)
 	end
-	local paper = sheet("Paper", Vector3.new(1.05, 0.03, 1.4), CFrame.new(0, 0, 0), paperColor, true)
+	-- v62: more detailed mystery note - full sheet with aged border strips,
+	-- crease lines, a curled corner, two torn-off pieces, seven ink lines with
+	-- punctuation, a signature scribble, two smudges, a fingerprint, a metal
+	-- paper clip and a strip of yellowed tape. Every decoration is CanQuery=false
+	-- so clicks pass straight through to the Paper part and its ClickDetector.
+	local paper = sheet("Paper", Vector3.new(1.08, 0.03, 1.42), CFrame.new(0, 0, 0), paperColor, true)
+	local cream = Color3.fromRGB(236, 224, 198)
+	local aged = Color3.fromRGB(196, 182, 152)
+	local ink = Color3.fromRGB(44, 36, 34)
+	local inkFaint = Color3.fromRGB(72, 60, 52)
 	sheet("PaperTorn", Vector3.new(0.72, 0.026, 0.9), CFrame.new(0.62, -0.012, 0.5) * CFrame.Angles(0, 0.5, 0), Color3.fromRGB(204, 192, 164))
-	sheet("PaperFold", Vector3.new(1.03, 0.012, 0.04), CFrame.new(0, 0.022, 0.06), Color3.fromRGB(188, 176, 150))
-	for index = 1, 5 do
-		local lineLength = 0.6 + math.random() * 0.24
-		local zPos = -0.5 + (index - 1) * 0.22
+	sheet("PaperTornB", Vector3.new(0.46, 0.024, 0.58), CFrame.new(-0.7, -0.014, -0.43) * CFrame.Angles(0, -0.45, 0), Color3.fromRGB(210, 198, 170))
+	sheet("PaperFold", Vector3.new(1.03, 0.012, 0.035), CFrame.new(0, 0.022, 0.06), Color3.fromRGB(188, 176, 150))
+	sheet("PaperFoldB", Vector3.new(1.02, 0.012, 0.03), CFrame.new(0, 0.021, -0.34), Color3.fromRGB(194, 182, 156))
+	sheet("PaperCurl", Vector3.new(0.28, 0.022, 0.32), CFrame.new(-0.45, 0.04, 0.67) * CFrame.Angles(0.16, 0.32, 0.18), cream)
+	-- worn border strips
+	sheet("PaperEdgeL", Vector3.new(0.035, 0.02, 1.36), CFrame.new(-0.52, 0.019, 0), aged)
+	sheet("PaperEdgeR", Vector3.new(0.035, 0.02, 1.36), CFrame.new(0.52, 0.019, 0), aged)
+	sheet("PaperEdgeT", Vector3.new(1.02, 0.02, 0.035), CFrame.new(0, 0.019, 0.69), aged)
+	sheet("PaperEdgeB", Vector3.new(1.02, 0.02, 0.035), CFrame.new(0, 0.019, -0.69), aged)
+	-- seven lines of handwriting with varying lengths/indents
+	for index = 1, 7 do
+		local lineLength = 0.48 + math.random() * 0.36
+		local zPos = -0.55 + (index - 1) * 0.182
+		local xPos = -0.16 + (index == 7 and 0.22 or (math.random() * 0.12 - 0.04))
 		sheet(
 			"Ink",
-			Vector3.new(lineLength, 0.012, 0.05),
-			CFrame.new(-0.14 + math.random() * 0.12, 0.024, zPos) * CFrame.Angles(0, (math.random() - 0.5) * 0.14, 0),
-			Color3.fromRGB(44, 36, 34)
+			Vector3.new(index == 7 and lineLength * 0.6 or lineLength, 0.012, 0.046),
+			CFrame.new(xPos, 0.034, zPos) * CFrame.Angles(0, (math.random() - 0.5) * 0.14, 0),
+			ink
 		)
 	end
-	sheet("Smudge", Vector3.new(0.22, 0.014, 0.18), CFrame.new(0.36, 0.023, -0.52), Color3.fromRGB(128, 52, 40))
+	-- punctuation dot + signature scribble under the last line
+	sheet("InkDot", Vector3.new(0.06, 0.014, 0.06), CFrame.new(0.12, 0.035, 0.45), ink)
+	sheet("SignatureA", Vector3.new(0.32, 0.014, 0.04), CFrame.new(0.2, 0.035, 0.56) * CFrame.Angles(0, 0.3, 0), inkFaint)
+	sheet("SignatureB", Vector3.new(0.2, 0.014, 0.04), CFrame.new(0.34, 0.035, 0.6) * CFrame.Angles(0, -0.35, 0), inkFaint)
+	-- smudges and a fingerprint
+	sheet("Smudge", Vector3.new(0.25, 0.02, 0.2), CFrame.new(0.37, 0.028, -0.52), Color3.fromRGB(128, 52, 40), false, Enum.Material.SmoothPlastic)
+	sheet("Smudge2", Vector3.new(0.15, 0.018, 0.13), CFrame.new(-0.31, 0.027, 0.59), Color3.fromRGB(146, 74, 58), false, Enum.Material.SmoothPlastic)
+	sheet("Fingerprint", Vector3.new(0.17, 0.018, 0.21), CFrame.new(0.31, 0.03, 0.34) * CFrame.Angles(0, 0.4, 0), Color3.fromRGB(112, 96, 80), false, Enum.Material.SmoothPlastic)
+	-- yellowed tape on the left edge and a steel paper clip on the top-right corner
+	sheet("TapeStrip", Vector3.new(0.19, 0.022, 0.34), CFrame.new(-0.5, 0.033, -0.16) * CFrame.Angles(0, 0.16, 0), Color3.fromRGB(206, 190, 142), false, Enum.Material.SmoothPlastic)
+	sheet("PaperClipA", Vector3.new(0.045, 0.024, 0.32), CFrame.new(0.37, 0.037, -0.57), Color3.fromRGB(156, 162, 172), false, Enum.Material.Metal)
+	sheet("PaperClipB", Vector3.new(0.045, 0.024, 0.32), CFrame.new(0.47, 0.037, -0.57), Color3.fromRGB(156, 162, 172), false, Enum.Material.Metal)
+	sheet("PaperClipC", Vector3.new(0.145, 0.024, 0.05), CFrame.new(0.42, 0.037, -0.415), Color3.fromRGB(156, 162, 172), false, Enum.Material.Metal)
 
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 9
@@ -19642,34 +19975,60 @@ task.spawn(function()
 		local model = Instance.new("Model")
 		model.Name = "AmmoBox_" .. ammoType
 		local parts = {}
-		local function bp(name, size, cframe, color, material, shape)
+		local function bp(name, size, cframe, color, material, opts)
+			opts = opts or {}
 			local part = newPart({
 				Name = name,
 				Size = size,
 				CFrame = cframe,
 				Color = color,
 				Material = material or Enum.Material.SmoothPlastic,
-				Shape = shape or Enum.PartType.Block,
+				Shape = opts.shape or Enum.PartType.Block,
 				CanCollide = false,
-				CanQuery = false,
-				CastShadow = false,
+				CanQuery = opts.query ~= false,
+				CastShadow = opts.shadow ~= false,
+				Transparency = opts.transparency or 0,
 			}, model)
 			table.insert(parts, part)
 			return part
 		end
-		local body = bp("AmmoBoxBody", Vector3.new(1.5, 0.78, 1.02), CFrame.new(x, base + 0.39, z),
-			Color3.fromRGB(52, 64, 54), Enum.Material.Metal)
-		-- Only the body is mouse-targetable so the ClickDetector fires.
-		body.CanQuery = true
-		bp("AmmoBoxLid", Vector3.new(1.58, 0.14, 1.1), CFrame.new(x, base + 0.82, z),
-			Color3.fromRGB(70, 84, 70), Enum.Material.Metal)
-		bp("AmmoBoxBand", Vector3.new(1.54, 0.16, 1.06), CFrame.new(x, base + 0.45, z),
-			def.color, Enum.Material.Neon)
-		bp("AmmoBoxHandle", Vector3.new(0.72, 0.1, 0.16), CFrame.new(x, base + 0.93, z),
-			Color3.fromRGB(36, 42, 38), Enum.Material.SmoothPlastic)
-		for _, dx in ipairs({ -0.28, 0.28 }) do
-			bp("AmmoRound", Vector3.new(0.14, 0.34, 0.14), CFrame.new(x + dx, base + 1.08, z),
-				def.color, Enum.Material.Neon, Enum.PartType.Cylinder)
+		local function off(dx, dy, dz)
+			return CFrame.new(x + dx, base + dy, z + dz)
+		end
+		local upright = CFrame.Angles(0, 0, math.rad(90))
+		-- v62: detailed military ammo crate - ribbed olive body, strapped lid,
+		-- banded neon colour stripe wrapping front and sides, front latch plate
+		-- with two steel clasps, rubber-grip carry handle and three colour-coded
+		-- cartridges with brass tips standing on the lid.
+		local olive = Color3.fromRGB(58, 72, 60)
+		local oliveDark = Color3.fromRGB(40, 48, 42)
+		local oliveLight = Color3.fromRGB(78, 92, 76)
+		local rubber = Color3.fromRGB(30, 34, 34)
+		local steel = Color3.fromRGB(190, 194, 204)
+		local brass = Color3.fromRGB(224, 194, 132)
+		local body = bp("AmmoBoxBody", Vector3.new(1.5, 0.66, 1.02), off(0, 0.33, 0), olive, Enum.Material.Metal)
+		-- v62: ClickDetector lives on the model, so every part is queryable.
+		for _, sx in ipairs({ -1, 1 }) do
+			bp("AmmoBoxRib", Vector3.new(0.12, 0.58, 0.06), off(sx * 0.64, 0.33, -0.525), oliveDark, Enum.Material.Metal, { shadow = false })
+		end
+		bp("AmmoBoxLid", Vector3.new(1.58, 0.14, 1.1), off(0, 0.72, 0), oliveLight, Enum.Material.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			bp("AmmoBoxLidStrap", Vector3.new(0.13, 0.05, 1.1), off(sx * 0.46, 0.805, 0), oliveDark, Enum.Material.Metal, { shadow = false })
+		end
+		bp("AmmoBoxBand", Vector3.new(1.34, 0.12, 0.05), off(0, 0.44, -0.528), def.color, Enum.Material.Neon, { shadow = false })
+		for _, sx in ipairs({ -1, 1 }) do
+			bp("AmmoBoxBandSide", Vector3.new(0.05, 0.12, 0.88), off(sx * 0.758, 0.44, 0), def.color, Enum.Material.Neon, { shadow = false })
+		end
+		bp("AmmoBoxLatchPlate", Vector3.new(1.12, 0.24, 0.05), off(0, 0.58, -0.522), oliveDark, Enum.Material.Metal, { shadow = false })
+		for _, sx in ipairs({ -1, 1 }) do
+			bp("AmmoBoxLatch", Vector3.new(0.22, 0.18, 0.09), off(sx * 0.46, 0.58, -0.56), steel, Enum.Material.Metal, { shadow = false })
+		end
+		bp("AmmoBoxHandlePostL", Vector3.new(0.14, 0.2, 0.16), off(-0.36, 0.88, 0.3), oliveDark, Enum.Material.Metal, { shadow = false })
+		bp("AmmoBoxHandlePostR", Vector3.new(0.14, 0.2, 0.16), off(0.36, 0.88, 0.3), oliveDark, Enum.Material.Metal, { shadow = false })
+		bp("AmmoBoxHandle", Vector3.new(0.86, 0.13, 0.2), off(0, 1.0, 0.3), rubber, Enum.Material.Rubber, { shadow = false })
+		for _, dx in ipairs({ -0.34, 0, 0.34 }) do
+			bp("AmmoRound", Vector3.new(0.4, 0.14, 0.14), off(dx, 0.99, -0.18) * upright, def.color, Enum.Material.Neon, { shape = Enum.PartType.Cylinder })
+			bp("AmmoRoundTip", Vector3.new(0.13, 0.14, 0.13), off(dx, 1.23, -0.18), brass, Enum.Material.Metal, { shape = Enum.PartType.Ball, shadow = false })
 		end
 		model.PrimaryPart = body
 		model.Parent = workspace
@@ -19709,7 +20068,7 @@ task.spawn(function()
 
 		local click = Instance.new("ClickDetector")
 		click.MaxActivationDistance = 14
-		click.Parent = body
+		click.Parent = model
 		local item = { ready = true }
 		click.MouseClick:Connect(function(player)
 			if not item.ready then
@@ -23234,49 +23593,92 @@ task.spawn(function()
 		local model = Instance.new("Model")
 		model.Name = "MaterialPickup_" .. kind
 		local parts = {}
-		local function mp(name, size, cframe, color, material, shape)
+		local function mp(name, size, cframe, color, material, opts)
+			opts = opts or {}
 			local part = newPart({
 				Name = name, Size = size, CFrame = cframe, Color = color,
-				Material = material or Enum.Material.Metal, Shape = shape or Enum.PartType.Block,
-				CanCollide = false, CanQuery = false, CastShadow = false,
+				Material = material or Enum.Material.Metal, Shape = opts.shape or Enum.PartType.Block,
+				Reflectance = opts.reflectance or 0,
+				CanCollide = false, CanQuery = opts.query ~= false, CastShadow = opts.shadow ~= false,
 			}, model)
 			table.insert(parts, part)
 			return part
 		end
 		local baseY = topY or 0.03
+		local function off(dx, dy, dz)
+			return CFrame.new(x + dx, baseY + dy, z + dz)
+		end
+		local upright = CFrame.Angles(0, 0, math.rad(90))
 		local main
 		if kind == "metal" then
-			main = mp("ScrapPlateA", Vector3.new(1.3, 0.12, 0.9),
-				CFrame.new(x, baseY + 0.08, z) * CFrame.Angles(0, 0.3, 0), def.partColor)
-			mp("ScrapPlateB", Vector3.new(1.1, 0.12, 0.8),
-				CFrame.new(x + 0.18, baseY + 0.22, z - 0.1) * CFrame.Angles(0.1, -0.4, 0.15),
-				def.partColor:Lerp(Color3.fromRGB(80, 86, 96), 0.4), Enum.Material.CorrodedMetal)
-			mp("ScrapPipe", Vector3.new(0.18, 0.18, 1.0),
-				CFrame.new(x - 0.2, baseY + 0.36, z + 0.05) * CFrame.Angles(0.4, 0.7, 1.57),
-				Color3.fromRGB(156, 164, 176))
+			-- v62: scrap pile - four tilted plates (Metal, CorrodedMetal, tread
+			-- DiamondPlate), a bent pipe, two hex bolt heads and a small cog.
+			local plateGreys = {
+				dark = Color3.fromRGB(108, 114, 124),
+				mid = Color3.fromRGB(146, 154, 166),
+				light = Color3.fromRGB(170, 178, 190),
+			}
+			main = mp("ScrapPlateA", Vector3.new(1.3, 0.12, 0.9), off(0, 0.08, 0) * CFrame.Angles(0, 0.3, 0), def.partColor, Enum.Material.Metal)
+			mp("ScrapPlateB", Vector3.new(1.1, 0.12, 0.8), off(0.18, 0.2, -0.1) * CFrame.Angles(0.1, -0.4, 0.12), def.partColor:Lerp(Color3.fromRGB(80, 86, 96), 0.45), Enum.Material.CorrodedMetal)
+			mp("ScrapPlateC", Vector3.new(0.95, 0.1, 0.72), off(-0.16, 0.31, 0.08) * CFrame.Angles(0, 0.55, -0.06), plateGreys.light, Enum.Material.DiamondPlate)
+			mp("ScrapPlateD", Vector3.new(0.78, 0.1, 0.62), off(0.2, 0.41, 0.12) * CFrame.Angles(-0.04, -0.28, 0.07), plateGreys.dark, Enum.Material.CorrodedMetal)
+			mp("ScrapPipe", Vector3.new(0.18, 0.18, 1.0), off(-0.2, 0.41, 0.02) * CFrame.Angles(0.4, 0.7, 1.57), Color3.fromRGB(156, 164, 176), Enum.Material.Metal)
+			mp("ScrapBoltA", Vector3.new(0.1, 0.22, 0.22), off(0.2, 0.5, 0.12) * upright, plateGreys.light, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+			mp("ScrapBoltB", Vector3.new(0.1, 0.2, 0.2), off(-0.28, 0.31, -0.26) * upright, plateGreys.mid, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+			mp("ScrapGear", Vector3.new(0.12, 0.5, 0.5), off(-0.58, 0.07, 0.42) * upright, Color3.fromRGB(122, 128, 138), Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+			for index = 0, 5 do
+				local angle = index * math.pi / 3 + 0.25
+				mp(
+					"ScrapGearTooth",
+					Vector3.new(0.12, 0.13, 0.16),
+					off(-0.58 + math.cos(angle) * 0.29, 0.07, 0.42 + math.sin(angle) * 0.29) * CFrame.Angles(0, -angle, 0),
+					Color3.fromRGB(112, 118, 128),
+					Enum.Material.Metal,
+					{ shadow = false }
+				)
+			end
 		elseif kind == "copper" then
-			main = mp("CopperDrum", Vector3.new(0.62, 1.1, 1.1),
-				CFrame.new(x, baseY + 0.37, z) * CFrame.Angles(0, 0, math.rad(90)), def.partColor,
-				Enum.Material.Metal, Enum.PartType.Cylinder)
-			for ringIndex = 0, 2 do
-				mp("CopperWire" .. ringIndex, Vector3.new(0.09, 1.22, 1.22),
-					CFrame.new(x, baseY + 0.15 + ringIndex * 0.22, z) * CFrame.Angles(0, 0, math.rad(90)),
-					ringIndex % 2 == 0 and Color3.fromRGB(242, 150, 88) or Color3.fromRGB(206, 110, 56),
-					Enum.Material.Metal, Enum.PartType.Cylinder)
+			-- v62: wooden cable spool wound with five layered copper coils, steel
+			-- hub + axle bolt, four rim bolts and two loose copper wire ends.
+			local copper = def.partColor
+			local copperLight = Color3.fromRGB(246, 160, 98)
+			local copperDark = Color3.fromRGB(176, 92, 46)
+			local wood = Color3.fromRGB(116, 86, 58)
+			local steel = Color3.fromRGB(164, 170, 180)
+			main = mp("CopperDrum", Vector3.new(0.64, 1.04, 1.04), off(0, 0.42, 0) * upright, copperDark, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+			mp("CopperSpoolBottom", Vector3.new(0.12, 1.44, 1.44), off(0, 0.06, 0) * upright, wood, Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
+			mp("CopperSpoolTop", Vector3.new(0.12, 1.44, 1.44), off(0, 0.78, 0) * upright, wood, Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
+			local wireCols = { copperLight, copper, copperLight, copper, copperDark }
+			for index, wy in ipairs({ 0.18, 0.3, 0.42, 0.54, 0.66 }) do
+				mp("CopperWire" .. index, Vector3.new(0.123, 1.24, 1.24), off(0, wy, 0) * upright, wireCols[index], Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
 			end
-			for _, sy in ipairs({ -0.27, 0.27 }) do
-				mp("CopperSpoolEnd", Vector3.new(0.12, 1.48, 1.48),
-					CFrame.new(x, baseY + 0.37 + sy, z) * CFrame.Angles(0, 0, math.rad(90)),
-					Color3.fromRGB(112, 86, 62), Enum.Material.Wood, Enum.PartType.Cylinder)
+			mp("CopperHub", Vector3.new(0.08, 0.34, 0.34), off(0, 0.86, 0) * upright, steel, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
+			mp("CopperAxleBolt", Vector3.new(0.1, 0.17, 0.17), off(0, 0.94, 0) * upright, Color3.fromRGB(190, 196, 206), Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
+			for index = 0, 3 do
+				local angle = index * math.pi / 2 + 0.6
+				mp("CopperRimBolt", Vector3.new(0.08, 0.1, 0.1), off(math.cos(angle) * 0.52, 0.855, math.sin(angle) * 0.52) * upright, steel, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
 			end
+			mp("CopperTailA", Vector3.new(0.36, 0.07, 0.07), off(0.55, 0.055, -0.4) * CFrame.Angles(0, 0.55, 0), copperLight, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
+			mp("CopperTailB", Vector3.new(0.32, 0.07, 0.07), off(0.78, 0.055, -0.2) * CFrame.Angles(0, 1.35, 0), copper, Enum.Material.Metal, { shape = Enum.PartType.Cylinder, shadow = false })
 		else
-			main = mp("SilverBarA", Vector3.new(0.95, 0.34, 0.46),
-				CFrame.new(x, baseY + 0.2, z) * CFrame.Angles(0, 0.12, 0), def.partColor)
-			mp("SilverBarB", Vector3.new(0.95, 0.34, 0.46),
-				CFrame.new(x + 0.06, baseY + 0.2, z + 0.5) * CFrame.Angles(0, -0.08, 0), def.partColor)
-			mp("SilverBarC", Vector3.new(0.95, 0.34, 0.46),
-				CFrame.new(x - 0.03, baseY + 0.52, z + 0.22) * CFrame.Angles(0, 0.05, 0),
-				Color3.fromRGB(238, 246, 255))
+			-- v62: stacked silver ingots - two bottom, two staggered middle, one
+			-- bright top bar, each with a polished bevel strip and a mint stamp.
+			local bars = {
+				{ dx = -0.02, dz = -0.27, dy = 0.15, yaw = 0.03, color = def.partColor },
+				{ dx = 0.03, dz = 0.27, dy = 0.15, yaw = -0.05, color = Color3.fromRGB(204, 212, 222) },
+				{ dx = 0.02, dz = -0.146, dy = 0.43, yaw = -0.04, color = Color3.fromRGB(214, 222, 232) },
+				{ dx = -0.03, dz = 0.146, dy = 0.43, yaw = 0.06, color = Color3.fromRGB(222, 229, 238) },
+				{ dx = 0.0, dz = 0.0, dy = 0.71, yaw = 0.07, color = Color3.fromRGB(238, 244, 252) },
+			}
+			for index, b in ipairs(bars) do
+				local cf = off(b.dx, b.dy, b.dz) * CFrame.Angles(0, b.yaw, 0)
+				local bar = mp(index == 1 and "SilverBarA" or ("SilverBar" .. index), Vector3.new(1.0, 0.28, 0.42), cf, b.color, Enum.Material.Metal, { reflectance = 0.12 })
+				if index == 1 then
+					main = bar
+				end
+				mp("SilverBevel" .. index, Vector3.new(0.86, 0.055, 0.24), cf * CFrame.new(0, 0.155, 0), Color3.fromRGB(246, 250, 255), Enum.Material.Metal, { reflectance = 0.18, shadow = false })
+			end
+			mp("SilverStamp", Vector3.new(0.26, 0.12, 0.03), off(0, 0.71, -0.222) * CFrame.Angles(0, 0.07, 0), Color3.fromRGB(148, 156, 168), Enum.Material.Metal, { shadow = false })
 		end
 		model.PrimaryPart = main
 		model.Parent = workspace
@@ -23316,7 +23718,7 @@ task.spawn(function()
 
 		local click = Instance.new("ClickDetector")
 		click.MaxActivationDistance = 11
-		click.Parent = main
+		click.Parent = model
 		local item = { ready = true }
 		click.MouseClick:Connect(function(player)
 			if not item.ready then
@@ -23899,18 +24301,32 @@ task.spawn(function()
 			end
 			table.insert(parts, model)
 		elseif loot.kind == "medkit" then
+			-- v62: detailed shelf first-aid kit (base band, lid trim, carry handle,
+			-- two latches and raised red cross) matching the world medkit pickup.
+			local red = Color3.fromRGB(214, 58, 52)
+			local darkRed = Color3.fromRGB(174, 48, 46)
+			local metal = Color3.fromRGB(188, 194, 202)
 			pp("ClosetMedkitBox", Vector3.new(1.2, 0.78, 0.95), CFrame.new(1.05, 4.63, 0), Color3.fromRGB(238, 240, 242))
-			pp("ClosetMedkitCrossA", Vector3.new(0.08, 0.2, 0.58), CFrame.new(1.68, 4.63, 0), Color3.fromRGB(214, 58, 52))
-			pp("ClosetMedkitCrossB", Vector3.new(0.08, 0.58, 0.2), CFrame.new(1.68, 4.63, 0), Color3.fromRGB(214, 58, 52))
+			pp("ClosetMedkitBand", Vector3.new(1.24, 0.16, 0.99), CFrame.new(1.05, 4.33, 0), darkRed, Enum.Material.SmoothPlastic)
+			pp("ClosetMedkitLid", Vector3.new(1.24, 0.09, 0.99), CFrame.new(1.05, 5.055, 0), Color3.fromRGB(222, 226, 232), Enum.Material.SmoothPlastic)
+			pp("ClosetMedkitTrim", Vector3.new(1.27, 0.05, 1.02), CFrame.new(1.05, 5.0, 0), red, Enum.Material.SmoothPlastic)
+			pp("ClosetMedkitCrossA", Vector3.new(0.08, 0.2, 0.58), CFrame.new(1.68, 4.63, 0), red, Enum.Material.SmoothPlastic)
+			pp("ClosetMedkitCrossB", Vector3.new(0.08, 0.58, 0.2), CFrame.new(1.68, 4.63, 0), red, Enum.Material.SmoothPlastic)
+			pp("ClosetMedkitPostL", Vector3.new(0.16, 0.13, 0.14), CFrame.new(1.05, 5.15, -0.28), metal, Enum.Material.Metal)
+			pp("ClosetMedkitPostR", Vector3.new(0.16, 0.13, 0.14), CFrame.new(1.05, 5.15, 0.28), metal, Enum.Material.Metal)
+			pp("ClosetMedkitHandle", Vector3.new(0.2, 0.12, 0.74), CFrame.new(1.05, 5.22, 0), Color3.fromRGB(50, 54, 64), Enum.Material.Rubber)
+			pp("ClosetMedkitLatchL", Vector3.new(0.08, 0.2, 0.2), CFrame.new(1.67, 4.95, -0.24), metal, Enum.Material.Metal)
+			pp("ClosetMedkitLatchR", Vector3.new(0.08, 0.2, 0.2), CFrame.new(1.67, 4.95, 0.24), metal, Enum.Material.Metal)
 		else
-			pp(
-				"ClosetBandageRoll",
-				Vector3.new(0.52, 0.68, 0.68),
-				CFrame.new(1.05, 4.6, 0),
-				Color3.fromRGB(238, 228, 208)
-			)
-			pp("ClosetBandageMark", Vector3.new(0.06, 0.28, 0.28), CFrame.new(1.32, 4.6, 0), Color3.fromRGB(206, 84, 72))
-			pp("ClosetBandageTail", Vector3.new(0.62, 0.08, 0.32), CFrame.new(1.38, 4.34, 0.12), Color3.fromRGB(244, 236, 218))
+			-- v62: layered gauze bandage roll with wrap seams, metal clip, red
+			-- mark and two loose gauze tails.
+			pp("ClosetBandageRoll", Vector3.new(0.52, 0.68, 0.68), CFrame.new(1.05, 4.6, 0), Color3.fromRGB(238, 228, 208))
+			pp("ClosetBandageWrapA", Vector3.new(0.555, 0.11, 0.715), CFrame.new(1.05, 4.74, 0), Color3.fromRGB(218, 206, 182), Enum.Material.Fabric)
+			pp("ClosetBandageWrapB", Vector3.new(0.555, 0.11, 0.715), CFrame.new(1.05, 4.47, 0), Color3.fromRGB(224, 212, 188), Enum.Material.Fabric)
+			pp("ClosetBandageMark", Vector3.new(0.06, 0.26, 0.26), CFrame.new(1.32, 4.6, 0), Color3.fromRGB(206, 84, 72))
+			pp("ClosetBandageClip", Vector3.new(0.1, 0.22, 0.1), CFrame.new(1.34, 4.8, 0.08), Color3.fromRGB(190, 196, 204), Enum.Material.Metal)
+			pp("ClosetBandageTail", Vector3.new(0.62, 0.08, 0.32), CFrame.new(1.38, 4.34, 0.12), Color3.fromRGB(244, 236, 218), Enum.Material.Fabric)
+			pp("ClosetBandageTail2", Vector3.new(0.4, 0.07, 0.24), CFrame.new(1.32, 4.29, -0.2) * CFrame.Angles(0, 0.35, 0.05), Color3.fromRGB(230, 220, 198), Enum.Material.Fabric)
 		end
 		closet.lootParts = parts
 	end
