@@ -2969,7 +2969,7 @@ local function makeHUD(player)
 	blindLabel.Parent = blindOverlay
 
 	local blindLimit = Instance.new("UITextSizeConstraint")
-	blindLimit.MaxTextSize = 36
+	blindLimit.MaxTextSize = 30
 	blindLimit.Parent = blindLabel
 
 	-- Mystery note reader: a dim layer with a paper sheet. The client closes it
@@ -3048,8 +3048,8 @@ local function makeHUD(player)
 	noteBody.ZIndex = 43
 	noteBody.Parent = notePaper
 	local noteBodyLimit = Instance.new("UITextSizeConstraint")
-	noteBodyLimit.MaxTextSize = 22
-	noteBodyLimit.MinTextSize = 10
+	noteBodyLimit.MaxTextSize = 18
+	noteBodyLimit.MinTextSize = 9
 	noteBodyLimit.Parent = noteBody
 	local noteCount = Instance.new("TextLabel")
 	noteCount.Name = "NoteCount"
@@ -4969,7 +4969,7 @@ local function floatingText(position, text, color)
 	}, workspace)
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(120, 40)
+	billboard.Size = UDim2.fromOffset(88, 28)
 	billboard.AlwaysOnTop = true
 	billboard.Parent = anchor
 
@@ -4985,7 +4985,7 @@ local function floatingText(position, text, color)
 	label.Parent = billboard
 
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 22
+	limit.MaxTextSize = 14
 	limit.Parent = label
 
 	TweenService:Create(billboard, TweenInfo.new(0.7), {
@@ -5007,8 +5007,8 @@ end
 local function attachBossBar(zombie)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BossBar"
-	gui.Size = UDim2.fromOffset(300, 58)
-	gui.StudsOffset = Vector3.new(0, 6.2, 0)
+	gui.Size = UDim2.fromOffset(190, 38)
+	gui.StudsOffset = Vector3.new(0, 5.0, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = zombie.variant == "doctor" and 48 or 700
 	gui.Parent = zombie.torso
@@ -5025,7 +5025,7 @@ local function attachBossBar(zombie)
 	name.Parent = gui
 
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 22
+	limit.MaxTextSize = 14
 	limit.Parent = name
 
 	local back = Instance.new("Frame")
@@ -5573,8 +5573,8 @@ spawnZombieAt = function(position, kind, building, variant)
 		local barName = variant == "juggernaut" and "ARMORED JUGGERNAUT" or "HIVE MOTHER"
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "SpecialHealthBar"
-		gui.Size = UDim2.fromOffset(136, 34)
-		gui.StudsOffset = variant == "juggernaut" and Vector3.new(0, 3.75, 0) or Vector3.new(0, 3.25, 0)
+		gui.Size = UDim2.fromOffset(104, 26)
+		gui.StudsOffset = variant == "juggernaut" and Vector3.new(0, 3.0, 0) or Vector3.new(0, 2.6, 0)
 		gui.AlwaysOnTop = true
 		gui.MaxDistance = 80
 		gui.Adornee = torso
@@ -5592,7 +5592,7 @@ spawnZombieAt = function(position, kind, building, variant)
 		nameLabel.Text = barName
 		nameLabel.Parent = gui
 		local nameLimit = Instance.new("UITextSizeConstraint")
-		nameLimit.MaxTextSize = 13
+		nameLimit.MaxTextSize = 9
 		nameLimit.Parent = nameLabel
 
 		local back = Instance.new("Frame")
@@ -8017,7 +8017,7 @@ local function dropWeaponPickup(weaponId, player)
 	title.Text = weapon.name
 	title.Parent = billboard
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 18
+	titleLimit.MaxTextSize = 12
 	titleLimit.Parent = title
 
 	local sub = Instance.new("TextLabel")
@@ -8030,7 +8030,7 @@ local function dropWeaponPickup(weaponId, player)
 	sub.Text = "CLICK TO TAKE"
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
-	subLimit.MaxTextSize = 12
+	subLimit.MaxTextSize = 8
 	subLimit.Parent = sub
 
 	local click = Instance.new("ClickDetector")
@@ -8333,7 +8333,7 @@ do
 		label.Text = "SUPPLY DROP"
 		label.Parent = billboard
 		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 20
+		limit.MaxTextSize = 13
 		limit.Parent = label
 		local sub = Instance.new("TextLabel")
 		sub.Size = UDim2.new(1, 0, 0.4, 0)
@@ -8345,7 +8345,7 @@ do
 		sub.Text = "CLICK TO OPEN"
 		sub.Parent = billboard
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 13
+		subLimit.MaxTextSize = 9
 		subLimit.Parent = sub
 
 		local beam = newPart({
@@ -8772,8 +8772,8 @@ local function makeSign(text, position, width, withText)
 	local multiline = string.find(text, "\n") ~= nil
 	local tallInfo = multiline or #text > 40
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = infoBoard and UDim2.fromOffset(280, tallInfo and 100 or 46)
-		or UDim2.fromOffset(math.clamp((width or 10) * 9 + 40, 150, 220), multiline and 50 or 36)
+	billboard.Size = infoBoard and UDim2.fromOffset(230, tallInfo and 84 or 40)
+		or UDim2.fromOffset(math.clamp((width or 10) * 8 + 32, 120, 170), multiline and 38 or 26)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 150
 	billboard.Parent = board
@@ -8790,7 +8790,7 @@ local function makeSign(text, position, width, withText)
 	label.Text = text
 	label.Parent = billboard
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = infoBoard and 18 or 19
+	limit.MaxTextSize = infoBoard and 11 or 12
 	limit.Parent = label
 end
 
@@ -9665,7 +9665,7 @@ local function makeFood(position, kind)
 	title.Text = def.name
 	title.Parent = billboard
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 18
+	titleLimit.MaxTextSize = 12
 	titleLimit.Parent = title
 
 	local sub = Instance.new("TextLabel")
@@ -9688,7 +9688,7 @@ local function makeFood(position, kind)
 	sub.Text = table.concat(effectBits, "  ") .. (kind == "water" and "  -  CLICK TO DRINK" or "  -  CLICK TO EAT")
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
-	subLimit.MaxTextSize = 13
+	subLimit.MaxTextSize = 9
 	subLimit.Parent = sub
 
 	local click = Instance.new("ClickDetector")
@@ -9868,7 +9868,7 @@ local function makeFlashlightPickup(position)
 	label.Text = "FLASHLIGHT\nCLICK TO TAKE"
 	label.Parent = billboard
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 17
+	limit.MaxTextSize = 11
 	limit.Parent = label
 
 	local click = Instance.new("ClickDetector")
@@ -10004,7 +10004,7 @@ local function makeCashStash(position, amount, id)
 	title.Text = "CASH +" .. amount
 	title.Parent = billboard
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 18
+	limit.MaxTextSize = 12
 	limit.Parent = title
 
 	local sub = Instance.new("TextLabel")
@@ -10017,7 +10017,7 @@ local function makeCashStash(position, amount, id)
 	sub.Text = "CLICK TO LOOT"
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
-	subLimit.MaxTextSize = 12
+	subLimit.MaxTextSize = 8
 	subLimit.Parent = sub
 
 	local click = Instance.new("ClickDetector")
@@ -10086,7 +10086,7 @@ local function makeGunRack(weaponId, position)
 	title.Text = weapon.name
 	title.Parent = billboard
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 20
+	titleLimit.MaxTextSize = 13
 	titleLimit.Parent = title
 
 	local sub = Instance.new("TextLabel")
@@ -10102,7 +10102,7 @@ local function makeGunRack(weaponId, position)
 	sub.Text = baseText
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
-	subLimit.MaxTextSize = 13
+	subLimit.MaxTextSize = 9
 	subLimit.Parent = sub
 
 	-- v57: racks are finite per restock window. Taking the gun empties the
@@ -10919,8 +10919,8 @@ local function makePad(position, color, onBuy)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Sign"
-	billboard.Size = UDim2.fromOffset(210, 100)
-	billboard.StudsOffset = Vector3.new(0, 3.4, 0)
+	billboard.Size = UDim2.fromOffset(156, 78)
+	billboard.StudsOffset = Vector3.new(0, 2.9, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 90
 	billboard.Parent = pad
@@ -10932,17 +10932,17 @@ local function makePad(position, color, onBuy)
 	frame.Parent = billboard
 
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
+	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = color
-	stroke.Thickness = 2
+	stroke.Thickness = 1.5
 	stroke.Parent = frame
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, -12, 0.44, 0)
-	title.Position = UDim2.fromOffset(6, 6)
+	title.Position = UDim2.fromOffset(6, 4)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
@@ -10950,7 +10950,7 @@ local function makePad(position, color, onBuy)
 	title.Text = ""
 	title.Parent = frame
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 22
+	titleLimit.MaxTextSize = 14
 	titleLimit.Parent = title
 
 	local price = Instance.new("TextLabel")
@@ -10963,7 +10963,7 @@ local function makePad(position, color, onBuy)
 	price.Text = ""
 	price.Parent = frame
 	local priceLimit = Instance.new("UITextSizeConstraint")
-	priceLimit.MaxTextSize = 20
+	priceLimit.MaxTextSize = 12
 	priceLimit.Parent = price
 
 	local blurb = Instance.new("TextLabel")
@@ -10976,7 +10976,7 @@ local function makePad(position, color, onBuy)
 	blurb.Text = ""
 	blurb.Parent = frame
 	local blurbLimit = Instance.new("UITextSizeConstraint")
-	blurbLimit.MaxTextSize = 13
+	blurbLimit.MaxTextSize = 9
 	blurbLimit.Parent = blurb
 
 	local click = Instance.new("ClickDetector")
@@ -11415,7 +11415,7 @@ end
 	local function bunkerSign(text, position, width, color)
 		local board = part("BunkerSignBoard", Vector3.new(width, 1.6, 0.3), CFrame.new(position), Color3.fromRGB(16, 26, 30), Enum.Material.Metal)
 		local billboard = Instance.new("BillboardGui")
-		billboard.Size = UDim2.fromOffset(math.clamp(width * 22, 90, 230), 42)
+		billboard.Size = UDim2.fromOffset(math.clamp(width * 16, 70, 170), 28)
 		billboard.AlwaysOnTop = false
 		billboard.MaxDistance = 95
 		billboard.Parent = board
@@ -11430,7 +11430,7 @@ end
 		label.Text = text
 		label.Parent = billboard
 		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 17
+		limit.MaxTextSize = 11
 		limit.Parent = label
 	end
 
@@ -11641,7 +11641,7 @@ local function buildWorld()
 			header.Text = def.title
 			header.Parent = panel
 			local headerLimit = Instance.new("UITextSizeConstraint")
-			headerLimit.MaxTextSize = 36
+			headerLimit.MaxTextSize = 22
 			headerLimit.Parent = header
 
 			local body = Instance.new("TextLabel")
@@ -11656,7 +11656,7 @@ local function buildWorld()
 			body.Text = "Waiting for players..."
 			body.Parent = panel
 			local bodyLimit = Instance.new("UITextSizeConstraint")
-			bodyLimit.MaxTextSize = 27
+			bodyLimit.MaxTextSize = 15
 			bodyLimit.Parent = body
 
 			labels[def.key] = body
@@ -11992,7 +11992,7 @@ local function buildWorld()
 	coolerTitle.Text = "WATER COOLER"
 	coolerTitle.Parent = coolerGui
 	local coolerLimit = Instance.new("UITextSizeConstraint")
-	coolerLimit.MaxTextSize = 16
+	coolerLimit.MaxTextSize = 11
 	coolerLimit.Parent = coolerTitle
 	local coolerSub = Instance.new("TextLabel")
 	coolerSub.Size = UDim2.new(1, 0, 0.42, 0)
@@ -12004,7 +12004,7 @@ local function buildWorld()
 	coolerSub.Text = "CLICK TO DRINK - FULL THIRST"
 	coolerSub.Parent = coolerGui
 	local coolerSubLimit = Instance.new("UITextSizeConstraint")
-	coolerSubLimit.MaxTextSize = 12
+	coolerSubLimit.MaxTextSize = 8
 	coolerSubLimit.Parent = coolerSub
 	local coolerClick = Instance.new("ClickDetector")
 	coolerClick.MaxActivationDistance = 14
@@ -12370,7 +12370,7 @@ local function buildWorld()
 		title.Text = ""
 		title.Parent = billboard
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 16
+		titleLimit.MaxTextSize = 11
 		titleLimit.Parent = title
 		local cargoLine = nil
 		if isJeep then
@@ -12384,7 +12384,7 @@ local function buildWorld()
 			cargoLine.Text = ""
 			cargoLine.Parent = billboard
 			local cargoLimit = Instance.new("UITextSizeConstraint")
-			cargoLimit.MaxTextSize = 12
+			cargoLimit.MaxTextSize = 8
 			cargoLimit.Parent = cargoLine
 		end
 		local hintLabel = Instance.new("TextLabel")
@@ -12399,7 +12399,7 @@ local function buildWorld()
 			or "BODY: DRIVE  -  FUEL TANK: REFUEL (NEEDS FUEL CAN)"
 		hintLabel.Parent = billboard
 		local hintLimit = Instance.new("UITextSizeConstraint")
-		hintLimit.MaxTextSize = 11
+		hintLimit.MaxTextSize = 8
 		hintLimit.Parent = hintLabel
 
 		vehicle.title = title
@@ -12683,7 +12683,7 @@ local function buildWorld()
 		title.Text = isWood and "WOOD PLANKS" or "FUEL CAN"
 		title.Parent = billboard
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 15
+		titleLimit.MaxTextSize = 10
 		titleLimit.Parent = title
 		local sub = Instance.new("TextLabel")
 		sub.Size = UDim2.new(1, 0, 0.42, 0)
@@ -12695,7 +12695,7 @@ local function buildWorld()
 		sub.Text = isWood and "+2 WOOD - CLICK TO COLLECT" or "+1 FUEL CAN - CLICK TO COLLECT"
 		sub.Parent = billboard
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 11
+		subLimit.MaxTextSize = 8
 		subLimit.Parent = sub
 
 		local click = Instance.new("ClickDetector")
@@ -16758,7 +16758,7 @@ State.addModPickup = function(modId, x, z, topY)
 	title.Text = def.name .. "  [" .. slotName .. "]"
 	title.Parent = billboard
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 16
+	titleLimit.MaxTextSize = 11
 	titleLimit.Parent = title
 	local sub = Instance.new("TextLabel")
 	sub.Size = UDim2.new(1, 0, 0.42, 0)
@@ -16770,7 +16770,7 @@ State.addModPickup = function(modId, x, z, topY)
 	sub.Text = def.desc .. " - CLICK TO COLLECT"
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
-	subLimit.MaxTextSize = 11
+	subLimit.MaxTextSize = 8
 	subLimit.Parent = sub
 
 	local click = Instance.new("ClickDetector")
@@ -17004,7 +17004,7 @@ State.addNote = function(noteId, x, y, z, yaw, parent)
 	title.Text = "A SCRAP OF PAPER"
 	title.Parent = billboard
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 18
+	titleLimit.MaxTextSize = 12
 	titleLimit.Parent = title
 	local sub = Instance.new("TextLabel")
 	sub.Size = UDim2.new(1, 0, 0.4, 0)
@@ -17016,7 +17016,7 @@ State.addNote = function(noteId, x, y, z, yaw, parent)
 	sub.Text = "CLICK TO READ"
 	sub.Parent = billboard
 	local subLimit = Instance.new("UITextSizeConstraint")
-	subLimit.MaxTextSize = 11
+	subLimit.MaxTextSize = 8
 	subLimit.Parent = sub
 
 	model.PrimaryPart = paper
@@ -19942,8 +19942,8 @@ task.spawn(function()
 		end
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "DownedBillboard"
-		gui.Size = UDim2.fromOffset(240, 64)
-		gui.StudsOffset = Vector3.new(0, 2.7, 0)
+		gui.Size = UDim2.fromOffset(168, 44)
+		gui.StudsOffset = Vector3.new(0, 2.4, 0)
 		gui.AlwaysOnTop = true
 		gui.MaxDistance = 150
 		gui.Adornee = anchor
@@ -19973,7 +19973,7 @@ task.spawn(function()
 		title.Text = "DOWN!"
 		title.Parent = frame
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 16
+		titleLimit.MaxTextSize = 11
 		titleLimit.Parent = title
 
 		local status = Instance.new("TextLabel")
@@ -19986,7 +19986,7 @@ task.spawn(function()
 		status.Text = ""
 		status.Parent = frame
 		local statusLimit = Instance.new("UITextSizeConstraint")
-		statusLimit.MaxTextSize = 13
+		statusLimit.MaxTextSize = 9
 		statusLimit.Parent = status
 
 		local barBack = Instance.new("Frame")
@@ -20530,7 +20530,7 @@ task.spawn(function()
 		title.Text = def.name
 		title.Parent = billboard
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 15
+		titleLimit.MaxTextSize = 10
 		titleLimit.Parent = title
 		local sub = Instance.new("TextLabel")
 		sub.Size = UDim2.new(1, 0, 0.4, 0)
@@ -20542,7 +20542,7 @@ task.spawn(function()
 		sub.Text = "+" .. def.pickup .. " - CLICK TO TAKE"
 		sub.Parent = billboard
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 11
+		subLimit.MaxTextSize = 8
 		subLimit.Parent = sub
 
 		local click = Instance.new("ClickDetector")
@@ -21176,8 +21176,8 @@ task.spawn(function()
 		end
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "PlayerTitle"
-		gui.Size = UDim2.fromOffset(260, 34)
-		gui.StudsOffset = Vector3.new(0, 2.35, 0)
+		gui.Size = UDim2.fromOffset(184, 24)
+		gui.StudsOffset = Vector3.new(0, 2.2, 0)
 		gui.AlwaysOnTop = true
 		gui.MaxDistance = 70
 		gui.Adornee = anchor
@@ -21209,7 +21209,7 @@ task.spawn(function()
 		label.Text = titleDef.title
 		label.Parent = frame
 		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 20
+		limit.MaxTextSize = 13
 		limit.Parent = label
 	end
 
@@ -21880,7 +21880,7 @@ task.spawn(function()
 	local function makeWorldSign(adornee, offset, titleText, color)
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "FinaleSign"
-		gui.Size = UDim2.fromOffset(330, 92)
+		gui.Size = UDim2.fromOffset(228, 64)
 		gui.StudsOffset = offset
 		gui.AlwaysOnTop = true
 		gui.MaxDistance = 170
@@ -21912,7 +21912,7 @@ task.spawn(function()
 		title.Text = titleText
 		title.Parent = frame
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 22
+		titleLimit.MaxTextSize = 14
 		titleLimit.Parent = title
 
 		local sub = Instance.new("TextLabel")
@@ -21925,7 +21925,7 @@ task.spawn(function()
 		sub.Text = ""
 		sub.Parent = frame
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 15
+		subLimit.MaxTextSize = 10
 		subLimit.Parent = sub
 
 		return { gui = gui, frame = frame, stroke = stroke, title = title, sub = sub }
@@ -24180,7 +24180,7 @@ task.spawn(function()
 		title.Text = def.name
 		title.Parent = billboard
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 15
+		titleLimit.MaxTextSize = 10
 		titleLimit.Parent = title
 		local sub = Instance.new("TextLabel")
 		sub.Size = UDim2.new(1, 0, 0.42, 0)
@@ -24192,7 +24192,7 @@ task.spawn(function()
 		sub.Text = "+1 - CLICK TO COLLECT"
 		sub.Parent = billboard
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 11
+		subLimit.MaxTextSize = 8
 		subLimit.Parent = sub
 
 		local click = Instance.new("ClickDetector")

@@ -675,7 +675,7 @@ local function makeRoundButton(gui, name, text, size, position, color)
 	corner.Parent = button
 
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 24
+	limit.MaxTextSize = 16
 	limit.Parent = button
 
 	return button
@@ -1499,7 +1499,7 @@ do
 	local badge = Instance.new("Frame")
 	badge.Name = "WeatherBadge"
 	badge.Position = UDim2.new(0.015, 0, 0.428, 0)
-	badge.Size = UDim2.new(isTouchDevice and 0.36 or 0.31, 0, 0, 62)
+	badge.Size = UDim2.new(isTouchDevice and 0.28 or 0.24, 0, 0, 44)
 	badge.BackgroundColor3 = Color3.fromRGB(10, 13, 18)
 	badge.BackgroundTransparency = 0.28
 	badge.BorderSizePixel = 0
@@ -1508,19 +1508,19 @@ do
 	badge.Parent = infoGui
 
 	local badgeCorner = Instance.new("UICorner")
-	badgeCorner.CornerRadius = UDim.new(0, 8)
+	badgeCorner.CornerRadius = UDim.new(0, 6)
 	badgeCorner.Parent = badge
 
 	local badgeStroke = Instance.new("UIStroke")
 	badgeStroke.Color = Color3.fromRGB(120, 145, 155)
-	badgeStroke.Thickness = 1.2
+	badgeStroke.Thickness = 1
 	badgeStroke.Transparency = 0.28
 	badgeStroke.Parent = badge
 
 	local accent = Instance.new("Frame")
 	accent.Name = "Accent"
-	accent.Position = UDim2.new(0, 0, 0, 5)
-	accent.Size = UDim2.new(0, 4, 1, -10)
+	accent.Position = UDim2.new(0, 0, 0, 4)
+	accent.Size = UDim2.new(0, 3, 1, -8)
 	accent.BackgroundColor3 = Color3.fromRGB(188, 202, 218)
 	accent.BorderSizePixel = 0
 	accent.Parent = badge
@@ -1531,8 +1531,8 @@ do
 	local function badgeLabel(name, y, height, font, maxSize, minSize)
 		local label = Instance.new("TextLabel")
 		label.Name = name
-		label.Position = UDim2.new(0, 12, 0, y)
-		label.Size = UDim2.new(1, -22, 0, height)
+		label.Position = UDim2.new(0, 9, 0, y)
+		label.Size = UDim2.new(1, -16, 0, height)
 		label.BackgroundTransparency = 1
 		label.Font = font
 		label.TextScaled = true
@@ -1546,17 +1546,17 @@ do
 		limit.Parent = label
 		return label
 	end
-	local badgeTitle = badgeLabel("Title", 4, 18, Enum.Font.GothamBlack, 11, 8)
-	local badgeEffect = badgeLabel("Effect", 23, 34, Enum.Font.GothamBold, 9, 7)
+	local badgeTitle = badgeLabel("Title", 3, 13, Enum.Font.GothamBlack, 11, 8)
+	local badgeEffect = badgeLabel("Effect", 17, 25, Enum.Font.GothamBold, 9, 7)
 	badgeEffect.TextColor3 = Color3.fromRGB(224, 230, 238)
-	local chargeLabel = badgeLabel("StormCharge", 56, 14, Enum.Font.GothamBold, 8, 7)
+	local chargeLabel = badgeLabel("StormCharge", 43, 11, Enum.Font.GothamBold, 8, 7)
 	chargeLabel.TextColor3 = STORM_CHARGE_COLOR
 	chargeLabel.Visible = false
 
 	local chargeBarBack = Instance.new("Frame")
 	chargeBarBack.Name = "StormChargeBar"
-	chargeBarBack.Position = UDim2.new(0, 12, 0, 73)
-	chargeBarBack.Size = UDim2.new(1, -22, 0, 5)
+	chargeBarBack.Position = UDim2.new(0, 9, 0, 56)
+	chargeBarBack.Size = UDim2.new(1, -16, 0, 4)
 	chargeBarBack.BackgroundColor3 = Color3.fromRGB(30, 38, 48)
 	chargeBarBack.BorderSizePixel = 0
 	chargeBarBack.Visible = false
@@ -1600,14 +1600,14 @@ do
 		badgeTitle.Text = "WEATHER  -  " .. info.title
 		badgeTitle.TextColor3 = info.color
 		badgeEffect.Text = info.effect
-		badgeEffect.Size = UDim2.new(1, -22, 0, storm and 18 or 34)
+		badgeEffect.Size = UDim2.new(1, -16, 0, storm and 13 or 25)
 		accent.BackgroundColor3 = info.color
-		badge.Size = UDim2.new(isTouchDevice and 0.36 or 0.31, 0, 0, storm and 84 or 62)
+		badge.Size = UDim2.new(isTouchDevice and 0.28 or 0.24, 0, 0, storm and 64 or 44)
 		chargeLabel.Visible = storm
 		chargeBarBack.Visible = storm
 		chargeBarFill.Visible = storm
 		badgeStroke.Color = info.color
-		badgeStroke.Thickness = 1.2
+		badgeStroke.Thickness = 1
 		badgeStroke.Transparency = 0.28
 	end
 
@@ -1849,12 +1849,12 @@ do
 	compassGui.DisplayOrder = 18
 	compassGui.Parent = playerGui
 
-	local STRIP_W = isTouchDevice and 330 or 470
-	local STRIP_H = 40
+	local STRIP_W = isTouchDevice and 250 or 340
+	local STRIP_H = 28
 	local strip = Instance.new("Frame")
 	strip.Name = "Strip"
 	strip.AnchorPoint = Vector2.new(0.5, 1)
-	strip.Position = isTouchDevice and UDim2.new(0.5, 0, 1, -306) or UDim2.new(0.5, 0, 1, -84)
+	strip.Position = isTouchDevice and UDim2.new(0.5, 0, 1, -284) or UDim2.new(0.5, 0, 1, -54)
 	strip.Size = UDim2.fromOffset(STRIP_W, STRIP_H)
 	strip.BackgroundColor3 = Color3.fromRGB(10, 14, 18)
 	strip.BackgroundTransparency = 0.32
@@ -1863,7 +1863,7 @@ do
 	strip.Parent = compassGui
 
 	local stripCorner = Instance.new("UICorner")
-	stripCorner.CornerRadius = UDim.new(0, 12)
+	stripCorner.CornerRadius = UDim.new(0, 8)
 	stripCorner.Parent = strip
 
 	local stripStroke = Instance.new("UIStroke")
@@ -1877,7 +1877,7 @@ do
 	notch.Name = "Notch"
 	notch.AnchorPoint = Vector2.new(0.5, 0)
 	notch.Position = UDim2.new(0.5, 0, 0, 0)
-	notch.Size = UDim2.fromOffset(2, 9)
+	notch.Size = UDim2.fromOffset(2, 6)
 	notch.BackgroundColor3 = Color3.fromRGB(255, 236, 200)
 	notch.BackgroundTransparency = 0.3
 	notch.BorderSizePixel = 0
@@ -1889,13 +1889,13 @@ do
 		label.Name = name
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.GothamBold
-		label.TextSize = textSize or 13
+		label.TextSize = textSize or 9
 		label.TextColor3 = color
 		label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 		label.TextStrokeTransparency = 0.55
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextYAlignment = Enum.TextYAlignment.Top
-		label.Size = UDim2.fromOffset(10, 18)
+		label.Size = UDim2.fromOffset(8, 13)
 		label.Text = ""
 		label.Visible = false
 		label.ZIndex = zindex or 1
@@ -1933,14 +1933,14 @@ do
 	-- North is +Z (the North Forest is north), east is +X - the same compass
 	-- the map signs and the README use.
 	local CARDINALS = {
-		{ text = "N", bearing = 0, color = Color3.fromRGB(255, 150, 120), size = 14 },
-		{ text = "NE", bearing = 45, color = Color3.fromRGB(160, 174, 184), size = 10 },
-		{ text = "E", bearing = 90, color = Color3.fromRGB(232, 238, 242), size = 14 },
-		{ text = "SE", bearing = 135, color = Color3.fromRGB(160, 174, 184), size = 10 },
-		{ text = "S", bearing = 180, color = Color3.fromRGB(232, 238, 242), size = 14 },
-		{ text = "SW", bearing = 225, color = Color3.fromRGB(160, 174, 184), size = 10 },
-		{ text = "W", bearing = 270, color = Color3.fromRGB(232, 238, 242), size = 14 },
-		{ text = "NW", bearing = 315, color = Color3.fromRGB(160, 174, 184), size = 10 },
+		{ text = "N", bearing = 0, color = Color3.fromRGB(255, 150, 120), size = 10 },
+		{ text = "NE", bearing = 45, color = Color3.fromRGB(160, 174, 184), size = 8 },
+		{ text = "E", bearing = 90, color = Color3.fromRGB(232, 238, 242), size = 10 },
+		{ text = "SE", bearing = 135, color = Color3.fromRGB(160, 174, 184), size = 8 },
+		{ text = "S", bearing = 180, color = Color3.fromRGB(232, 238, 242), size = 10 },
+		{ text = "SW", bearing = 225, color = Color3.fromRGB(160, 174, 184), size = 8 },
+		{ text = "W", bearing = 270, color = Color3.fromRGB(232, 238, 242), size = 10 },
+		{ text = "NW", bearing = 315, color = Color3.fromRGB(160, 174, 184), size = 8 },
 	}
 	local LANDMARKS = {
 		{ text = "FORT", x = 0, z = -34, color = Color3.fromRGB(255, 196, 120) },
@@ -1954,10 +1954,10 @@ do
 	end
 	local landmarkLabels = {}
 	for index, info in ipairs(LANDMARKS) do
-		landmarkLabels[index] = makeLabel("Landmark" .. index, info.color, 2, 12)
+		landmarkLabels[index] = makeLabel("Landmark" .. index, info.color, 2, 9)
 	end
-	local waypointLabel = makeLabel("Waypoint", Color3.fromRGB(130, 255, 225), 3, 12)
-	local ashLabel = makeLabel("AshfallNote", Color3.fromRGB(238, 184, 128), 4, 12)
+	local waypointLabel = makeLabel("Waypoint", Color3.fromRGB(130, 255, 225), 3, 9)
+	local ashLabel = makeLabel("AshfallNote", Color3.fromRGB(238, 184, 128), 4, 9)
 	ashLabel.TextXAlignment = Enum.TextXAlignment.Center
 
 	-- Clicking / tapping the compass strip opens the overhead map (N does the
@@ -1985,13 +1985,13 @@ do
 		elseif rel > SPAN_HALF then
 			shown = shown .. " >"
 		end
-		local width = textWidth(shown, 12)
-		local usable = STRIP_W * 0.5 - 44
+		local width = textWidth(shown, 9)
+		local usable = STRIP_W * 0.5 - 32
 		local centerX = STRIP_W * 0.5 + (clamped / SPAN_HALF) * usable
-		local left = math.clamp(centerX - width * 0.5, 4, math.max(4, STRIP_W - width - 4))
+		local left = math.clamp(centerX - width * 0.5, 3, math.max(3, STRIP_W - width - 3))
 		label.Text = shown
-		label.Position = UDim2.fromOffset(left, 19)
-		label.Size = UDim2.fromOffset(width + 4, 18)
+		label.Position = UDim2.fromOffset(left, 12)
+		label.Size = UDim2.fromOffset(width + 4, 13)
 		label.TextColor3 = baseColor
 		label.TextTransparency = (rel < -SPAN_HALF or rel > SPAN_HALF) and 0.28 or 0
 		label.Visible = true
@@ -2025,12 +2025,12 @@ do
 			local label = cardinalLabels[index]
 			local rel = wrap180(info.bearing - heading)
 			if math.abs(rel) <= SPAN_HALF then
-				local usable = STRIP_W * 0.5 - 18
+				local usable = STRIP_W * 0.5 - 14
 				local x = STRIP_W * 0.5 + (rel / SPAN_HALF) * usable
 				local w = textWidth(info.text, info.size)
 				label.Text = info.text
-				label.Position = UDim2.fromOffset(math.clamp(x - w * 0.5, 2, STRIP_W - w - 2), info.size >= 14 and 1 or 4)
-				label.Size = UDim2.fromOffset(w + 4, 17)
+				label.Position = UDim2.fromOffset(math.clamp(x - w * 0.5, 2, STRIP_W - w - 2), info.size >= 10 and 1 or 3)
+				label.Size = UDim2.fromOffset(w + 4, 12)
 				label.TextColor3 = info.color
 				label.Visible = true
 			else
@@ -2057,10 +2057,10 @@ do
 				ashLabel.Visible = false
 			else
 				local ashText = "ASH FALL  -  COMPASS LANDMARKS LOST"
-				local aw = textWidth(ashText, 12)
+				local aw = textWidth(ashText, 9)
 				ashLabel.Text = ashText
-				ashLabel.Size = UDim2.fromOffset(aw + 6, 18)
-				ashLabel.Position = UDim2.fromOffset(math.floor((STRIP_W - aw) * 0.5), 19)
+				ashLabel.Size = UDim2.fromOffset(aw + 4, 13)
+				ashLabel.Position = UDim2.fromOffset(math.floor((STRIP_W - aw) * 0.5), 12)
 				ashLabel.TextColor3 = Color3.fromRGB(238, 184, 128)
 				ashLabel.Visible = true
 			end
@@ -2234,8 +2234,8 @@ do
 	warnTitle.Visible = false
 	warnTitle.Parent = lowGui
 	local warnTitleLimit = Instance.new("UITextSizeConstraint")
-	warnTitleLimit.MaxTextSize = 26
-	warnTitleLimit.MinTextSize = 14
+	warnTitleLimit.MaxTextSize = 18
+	warnTitleLimit.MinTextSize = 10
 	warnTitleLimit.Parent = warnTitle
 
 	local warnSub = Instance.new("TextLabel")
@@ -2254,8 +2254,8 @@ do
 	warnSub.Visible = false
 	warnSub.Parent = lowGui
 	local warnSubLimit = Instance.new("UITextSizeConstraint")
-	warnSubLimit.MaxTextSize = 14
-	warnSubLimit.MinTextSize = 9
+	warnSubLimit.MaxTextSize = 10
+	warnSubLimit.MinTextSize = 7
 	warnSubLimit.Parent = warnSub
 
 	-- 3) Hit-direction arrows: a red chevron per recent hit, drawn on a ring
@@ -2530,11 +2530,11 @@ do
 		forest = Color3.fromRGB(156, 216, 172),
 	}
 	local LABEL_SIZES = {
-		big = { w = 132, h = 20, fs = 15 },
-		mid = { w = 96, h = 15, fs = 12 },
-		small = { w = 100, h = 12, fs = 10 },
-		road = { w = 104, h = 10, fs = 9 },
-		tiny = { w = 270, h = 11, fs = 9 },
+		big = { w = 108, h = 15, fs = 11 },
+		mid = { w = 80, h = 12, fs = 9 },
+		small = { w = 84, h = 10, fs = 8 },
+		road = { w = 86, h = 9, fs = 7 },
+		tiny = { w = 210, h = 9, fs = 7 },
 	}
 
 	local mapGui = Instance.new("ScreenGui")
@@ -2601,7 +2601,7 @@ do
 	title.Text = "TOWN MAP"
 	title.Parent = panel
 	local titleLimit = Instance.new("UITextSizeConstraint")
-	titleLimit.MaxTextSize = 24
+	titleLimit.MaxTextSize = 16
 	titleLimit.Parent = title
 
 	local subtitle = Instance.new("TextLabel")
@@ -2616,7 +2616,7 @@ do
 	subtitle.Text = "FORT ZOMBIE  -  NEIGHBOURHOOD OVERHEAD  -  GOLD ARROW = YOU"
 	subtitle.Parent = panel
 	local subtitleLimit = Instance.new("UITextSizeConstraint")
-	subtitleLimit.MaxTextSize = 12
+	subtitleLimit.MaxTextSize = 9
 	subtitleLimit.Parent = subtitle
 
 	local closeButton = Instance.new("TextButton")
@@ -2637,7 +2637,7 @@ do
 	closeCorner.CornerRadius = UDim.new(0, 8)
 	closeCorner.Parent = closeButton
 	local closeLimit = Instance.new("UITextSizeConstraint")
-	closeLimit.MaxTextSize = 18
+	closeLimit.MaxTextSize = 12
 	closeLimit.Parent = closeButton
 	closeButton.Activated:Connect(function()
 		if overheadMapActive then
@@ -2676,7 +2676,7 @@ do
 	loadingLabel.ZIndex = 9
 	loadingLabel.Parent = canvas
 	local loadingLimit = Instance.new("UITextSizeConstraint")
-	loadingLimit.MaxTextSize = 18
+	loadingLimit.MaxTextSize = 12
 	loadingLimit.Parent = loadingLabel
 
 	local staticLayer = Instance.new("Frame")
@@ -2704,7 +2704,7 @@ do
 	footer.Text = "[N], X OR CLICK OUTSIDE TO CLOSE   -   GOLD = YOU   -   MINT DIAMOND = FINALE GOAL   -   [C] CRAFTING"
 	footer.Parent = panel
 	local footerLimit = Instance.new("UITextSizeConstraint")
-	footerLimit.MaxTextSize = 11
+	footerLimit.MaxTextSize = 8
 	footerLimit.Parent = footer
 
 	local function worldToPx(wx, wz)
@@ -2793,7 +2793,7 @@ do
 	local goalLabel = Instance.new("TextLabel")
 	goalLabel.Name = "GoalLabel"
 	goalLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-	goalLabel.Size = UDim2.fromOffset(140, 14)
+	goalLabel.Size = UDim2.fromOffset(108, 12)
 	goalLabel.BackgroundTransparency = 1
 	goalLabel.Font = Enum.Font.GothamBlack
 	goalLabel.TextScaled = true
@@ -2804,7 +2804,7 @@ do
 	goalLabel.ZIndex = 8
 	goalLabel.Parent = markerLayer
 	local goalLimit = Instance.new("UITextSizeConstraint")
-	goalLimit.MaxTextSize = 12
+	goalLimit.MaxTextSize = 9
 	goalLimit.Parent = goalLabel
 
 	local mapReady = false
