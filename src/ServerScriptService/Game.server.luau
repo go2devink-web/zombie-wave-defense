@@ -11510,8 +11510,8 @@ local function buyPermSlots(player)
 end
 
 -- v67: one gated entry point for every lobby action. The LobbyAction
--- RemoteEvent (corner UI buttons) and the physical lobby step pads (Touched
--- or click) both call this; every action is ignored outside the lobby.
+-- RemoteEvent (corner UI buttons) calls this; every action is ignored outside
+-- the lobby. (The physical step pads from v67 were removed again in v70.)
 State.lobbyAction = function(player, action, arg)
 	if not player or not player.Parent or not playerInLobby(player) then
 		return
@@ -11624,84 +11624,13 @@ local function buildLobby()
 		true
 	)
 
-	-- v66: the lobby UI (skin buttons top-right, UPGRADES menu top-left, PLAY
-	-- bottom-middle) lives in makeHUD. v67 adds flat physical step-on pads on
-	-- the floor for every lobby action: walking onto a pad triggers it (and
-	-- clicking it still works too). The spinning skin display stays as the
-	-- lobby centrepiece and spin-reward pop-up anchor.
+	-- v70: the lobby UI (skin buttons top-right, UPGRADES menu top-left, PLAY
+	-- bottom-middle) lives in makeHUD and is the only way to use lobby actions.
+	-- The v67 step-on floor tiles were removed (accidental purchases + clutter);
+	-- the lobby floor now holds only the spawn, welcome sign, lamps, spinning
+	-- skin display and the physical leaderboard board. State.spinPadPosition
+	-- stays as the spin-reward pop-up anchor above the display.
 	State.spinPadPosition = Vector3.new(x + 14, y + 5, z)
-
-	-- v67: step-on lobby pads. `addStepPad` reuses makePad's flat billboard
-	-- card (156 x 78, title 14 / price 12 / blurb 9) and ClickDetector, then
-	-- shrinks the part into a thin, non-colliding floor tile flush with the
-	-- lobby floor. Walking onto the tile fires Touched and calls the shared
-	-- State.lobbyAction; a per-pad "inside" set (cleared by the loop below
-	-- once the player steps off) makes one trigger per entry and lets stepping
-	-- on the pad again trigger the action again.
-	local stepPads = {}
-	local function addStepPad(px, pz, color, title, price, blurb, action, arg)
-		local marker = { x = px, z = pz, y = y + 0.12, half = 3.5, inside = {} }
-		local padUi = makePad(Vector3.new(px, y + 0.12, pz), color, function(player)
-			if State.lobbyAction then
-				State.lobbyAction(player, action, arg)
-			end
-		end)
-		padUi.pad.Size = Vector3.new(7, 0.24, 7)
-		padUi.pad.CanCollide = false
-		padUi.pad.CanTouch = true
-		padUi.title.Text = title
-		padUi.price.Text = price
-		padUi.blurb.Text = blurb
-		padUi.pad.Touched:Connect(function(hit)
-			local model = hit and hit:FindFirstAncestorOfClass("Model")
-			local player = model and Players:GetPlayerFromCharacter(model)
-			if not player or marker.inside[player] or not playerInLobby(player) then
-				return
-			end
-			local character = player.Character
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if not humanoid or humanoid.Health <= 0 then
-				return
-			end
-			marker.inside[player] = true
-			if State.lobbyAction then
-				State.lobbyAction(player, action, arg)
-			end
-		end)
-		table.insert(stepPads, marker)
-	end
-
-	-- Skins: spin tile under the spinning display, locker tile opposite.
-	addStepPad(x + 14, z, Color3.fromRGB(255, 205, 60), "SKIN SPIN", CONFIG.skinCost .. " COINS", "Step on or click", "spin")
-	addStepPad(x - 14, z, Color3.fromRGB(120, 160, 210), "SKIN LOCKER", "FREE", "Step on or click", "cycle")
-	-- Bottom-middle of the room: PLAY starts a fresh run at the fort.
-	addStepPad(x, z + 26, Color3.fromRGB(80, 200, 120), "PLAY - GO TO FORT", "FREE", "Step on or click", "play")
-	-- Upgrade tiles in the same order as the UPGRADES menu.
-	addStepPad(x - 24, z - 26, Color3.fromRGB(255, 170, 70), "SPEED UPGRADE", CONFIG.permSpeedCosts[1] .. "+ COINS", "+2 walk - step or click", "upgrade", "speed")
-	addStepPad(x, z - 26, Color3.fromRGB(90, 200, 120), "HEALTH UPGRADE", CONFIG.permHealthCosts[1] .. "+ COINS", "+25 HP - step or click", "upgrade", "health")
-	addStepPad(x + 24, z - 26, Color3.fromRGB(120, 160, 255), "GUN SLOT UPGRADE", CONFIG.permSlotCosts[1] .. "+ COINS", "+1 slot - step or click", "upgrade", "slots")
-	addStepPad(x + 24, z + 26, Color3.fromRGB(255, 110, 90), "DAMAGE UPGRADE", CONFIG.permDamageCosts[1] .. "+ COINS", "+10% damage - step or click", "upgrade", "damage")
-
-	-- Clear a player's "inside" flag once they step off the tile, so stepping
-	-- back onto it triggers the action again.
-	task.spawn(function()
-		while true do
-			task.wait(0.15)
-			for _, entry in ipairs(stepPads) do
-				for player in pairs(entry.inside) do
-					local character = player.Character
-					local root = character and character:FindFirstChild("HumanoidRootPart")
-					local pos = root and root.Position
-					if not player.Parent or not playerInLobby(player) or not pos
-						or math.abs(pos.X - entry.x) > entry.half + 0.9
-						or math.abs(pos.Z - entry.z) > entry.half + 0.9
-						or math.abs(pos.Y - entry.y) > 7 then
-						entry.inside[player] = nil
-					end
-				end
-			end
-		end
-	end)
 
 	local display = Instance.new("Model")
 	display.Name = "SkinDisplay"
@@ -25630,9 +25559,9 @@ teamEvent.OnServerEvent:Connect(function(player, action, data)
 	end
 end)
 
--- Lobby UI remote (v66; v67 routes through State.lobbyAction so the corner UI
--- buttons and the physical step pads share the same lobby-only gating and
--- dispatch). Run inside task.spawn so adding it uses no new top-level local.
+-- Lobby UI remote (v66; v67 routes through State.lobbyAction so every lobby
+-- UI button uses the same lobby-only gating and dispatch). Run inside
+-- task.spawn so adding it uses no new top-level local.
 task.spawn(function(lobbyEvent)
 	lobbyEvent.Name = "LobbyAction"
 	lobbyEvent.Parent = ReplicatedStorage
