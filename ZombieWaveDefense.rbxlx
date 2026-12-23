@@ -3608,6 +3608,7 @@ local function buildZombieModel(variant)
 	local parts = {}
 	local colors = {}
 	local anim = {}
+	local limbEntries = {}
 
 	local function registerLimb(name, part, size, offset)
 		local kind = nil
@@ -3630,7 +3631,7 @@ local function buildZombieModel(variant)
 			phase = side > 0 and 0 or math.pi
 		end
 		local pivot = offset + Vector3.new(0, size.Y * 0.5, 0)
-		table.insert(anim, {
+		local entry = {
 			part = part,
 			pivot = pivot,
 			link = offset - pivot,
@@ -3638,7 +3639,33 @@ local function buildZombieModel(variant)
 			swing = kind == "leg" and 0.55 or 0.42,
 			kind = kind,
 			side = side,
+		}
+		limbEntries[name] = entry
+		table.insert(anim, entry)
+	end
+
+	-- v63: hands, shoes, claws, armour plates and held weapons are registered
+	-- with their parent limb so they swing together with it instead of staying
+	-- frozen at the model origin while the limb moves. They share the limb's
+	-- pivot, phase and swing; the attachment keeps its own build offset and
+	-- tilt (`rot`), so the pose at angle 0 is identical to the old static part.
+	local function attach(limbName, part)
+		local parent = limbEntries[limbName]
+		if not parent or not part then
+			return part
+		end
+		local offset = part.CFrame.Position
+		table.insert(anim, {
+			part = part,
+			pivot = parent.pivot,
+			link = offset - parent.pivot,
+			phase = parent.phase,
+			swing = parent.swing,
+			kind = parent.kind == "arm" and "armDetail" or "legDetail",
+			side = parent.side,
+			rot = part.CFrame - offset,
 		})
+		return part
 	end
 
 	local function add(name, size, offset, color, material, opts)
@@ -3675,6 +3702,18 @@ local function buildZombieModel(variant)
 		opts = opts or {}
 		opts.shape = Enum.PartType.Ball
 		return detail(name, Vector3.new(diameter, diameter, diameter), offset, color, material, opts)
+	end
+
+	-- v63: round (Ball) body part for head, and an ellipsoid detail part for
+	-- hair caps / hoods that hug the round skull.
+	local function roundHead(size, offset, color, material)
+		local part = add("Head", size, offset, color, material)
+		part.Shape = Enum.PartType.Ball
+		return part
+	end
+
+	local function blob(name, size, offset, color, material)
+		return detail(name, size, offset, color, material, { shape = Enum.PartType.Ball })
 	end
 
 	local function eye(x, y, z, width, height, color, material)
@@ -3745,34 +3784,78 @@ local function buildZombieModel(variant)
 		})
 	end
 
-	local function addEyeGlints(x1, x2, y, z, color)
-		detail("EyeGlintL", Vector3.new(0.07, 0.055, 0.05), Vector3.new(x1, y, z), color or Z_EYE_GLINT, Enum.Material.Neon)
-		detail("EyeGlintR", Vector3.new(0.07, 0.055, 0.05), Vector3.new(x2, y, z), color or Z_EYE_GLINT, Enum.Material.Neon)
+	-- v63: round-head helpers. Every humanoid zombie (classic variants, bosses
+	-- and the Doctor) now has a round Ball head. Face details are placed on the
+	-- front of the sphere: dx/dy are offsets from the head centre and lift
+	-- pushes the part out along the surface normal, so eyes, brows, mouths and
+	-- glints hug the curve of the head instead of floating off a flat face.
+	-- `roll` tilts the detail in the face plane.
+	local function headSurface(headPos, radius, dx, dy, lift, roll)
+		local nx = dx / radius
+		local ny = dy / radius
+		local nz = -math.sqrt(math.max(0.06, 1 - nx * nx - ny * ny))
+		local n = Vector3.new(nx, ny, nz)
+		local reach = radius + (lift or 0)
+		local p = Vector3.new(headPos.X + nx * reach, headPos.Y + ny * reach, headPos.Z + nz * reach)
+		return CFrame.lookAt(p, p + n) * CFrame.Angles(0, 0, roll or 0)
+	end
+
+	local function faceDetail(name, headPos, radius, dx, dy, size, color, material, lift, roll)
+		return detail(name, size, Vector3.new(0, 0, 0), color, material, {
+			cframe = headSurface(headPos, radius, dx, dy, lift, roll),
+		})
+	end
+
+	local function faceEye(headPos, radius, dx, dy, width, height, color, material, roll, lift)
+		local part = newPart({
+			Name = "Eye",
+			Size = Vector3.new(width, height, 0.16),
+			CFrame = headSurface(headPos, radius, dx, dy, lift or 0.012, roll),
+			Color = color,
+			Material = material or Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, model)
+		table.insert(parts, part)
+		colors[part] = color
+		return part
+	end
+
+	local function addFaceGlints(headPos, radius, dxLeft, dxRight, dy, color)
+		local glintColor = color or Z_EYE_GLINT
+		faceDetail("EyeGlintL", headPos, radius, dxLeft, dy, Vector3.new(0.07, 0.055, 0.05), glintColor, Enum.Material.Neon, 0.108)
+		faceDetail("EyeGlintR", headPos, radius, dxRight, dy, Vector3.new(0.07, 0.055, 0.05), glintColor, Enum.Material.Neon, 0.108)
 	end
 
 	-- Shared outfit / decay details for the two 1.8 x 1.8 x 0.9 humanoids
-	-- (normal zombie and sprinter): collar, belt + brass buckle, hair, brows,
-	-- blood smear, ribs showing through the front tear and eye glints.
+	-- (normal zombie and sprinter): collar, belt + brass buckle, round-skull
+	-- hair cap + tuft, brows, blood smear, ribs showing through the front tear
+	-- and eye glints. Head centre (0, 1.5, 0), radius 0.575.
 	local function dressClassicHumanoid(skin, skinDark, glint)
+		local headPos = Vector3.new(0, 1.5, 0)
+		local headR = 0.575
 		detail("Collar", Vector3.new(1.34, 0.18, 0.96), Vector3.new(0, 0.91, 0), Z_COLLAR, CLOTH_MAT)
 		detail("Belt", Vector3.new(1.84, 0.16, 0.94), Vector3.new(0, -0.58, 0), Z_BELT, PANTS_MAT)
 		detail("BeltBuckle", Vector3.new(0.24, 0.18, 0.08), Vector3.new(0, -0.58, -0.46), Z_BRASS, Enum.Material.Metal)
-		tilted("HairTop", Vector3.new(0.76, 0.17, 0.64), Vector3.new(0.06, 2.1, 0.05), Z_HAIR, CLOTH_MAT, 0, 0.18, -0.08)
-		tilted("HairBack", Vector3.new(0.68, 0.36, 0.16), Vector3.new(-0.1, 1.95, 0.53), Z_HAIR, CLOTH_MAT, 0.18, 0, 0.06)
-		tilted("BrowL", Vector3.new(0.32, 0.08, 0.12), Vector3.new(-0.25, 1.77, -0.56), skinDark, SKIN_MAT, 0, 0, -0.2)
-		tilted("BrowR", Vector3.new(0.32, 0.08, 0.12), Vector3.new(0.25, 1.77, -0.56), skinDark, SKIN_MAT, 0, 0, 0.2)
-		detail("BloodMouth", Vector3.new(0.56, 0.42, 0.04), Vector3.new(0.02, 1.16, -0.578), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
+		ball("HairCap", 1.12, Vector3.new(0, 1.61, 0.11), Z_HAIR, CLOTH_MAT)
+		ball("HairTuft", 0.38, Vector3.new(0.16, 2.14, 0.05), Z_HAIR, CLOTH_MAT)
+		faceDetail("BrowL", headPos, headR, -0.25, 0.27, Vector3.new(0.32, 0.08, 0.09), skinDark, SKIN_MAT, 0.012, -0.2)
+		faceDetail("BrowR", headPos, headR, 0.25, 0.27, Vector3.new(0.32, 0.08, 0.09), skinDark, SKIN_MAT, 0.012, 0.2)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.34, Vector3.new(0.48, 0.28, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
 		detail("BloodChest", Vector3.new(0.42, 0.34, 0.06), Vector3.new(0.36, -0.24, -0.462), Z_BLOOD, Enum.Material.SmoothPlastic)
 		tilted("Rib1", Vector3.new(0.3, 0.075, 0.05), Vector3.new(-0.28, 0.4, -0.485), BONE_COLOR, BONE_MAT, 0, 0, 0.12)
 		tilted("Rib2", Vector3.new(0.26, 0.075, 0.05), Vector3.new(-0.25, 0.27, -0.485), BONE_COLOR, BONE_MAT, 0, 0, -0.08)
-		addEyeGlints(-0.295, 0.225, 1.61, -0.662, glint or Z_EYE_GLINT)
+		addFaceGlints(headPos, headR, -0.295, 0.225, 0.11, glint or Z_EYE_GLINT)
 	end
 
 	local torso
 	if variant == "brute" then
 		-- Four-armed brute: same smooth green zombie with torn clothes, four arms.
+		local headPos = Vector3.new(0, 1.62, 0)
+		local headR = 0.625
 		torso = add("Torso", Vector3.new(2.2, 2.0, 1.1), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 1.62, 0), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.25, 1.25, 1.25), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.6, 1.6, 0.6), Vector3.new(-1.4, 0.35, 0), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.6, 1.6, 0.6), Vector3.new(1.4, 0.35, 0), Z_SKIN, Z_MAT)
 		add("ArmL2", Vector3.new(0.55, 1.3, 0.55), Vector3.new(-1.55, -0.55, 0.08), Z_SKIN_DARK, Z_MAT)
@@ -3788,30 +3871,32 @@ local function buildZombieModel(variant)
 		detail("HemL", Vector3.new(0.55, 0.36, 0.1), Vector3.new(-0.72, -1.05, -0.54), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.45, 0.28, 0.1), Vector3.new(0.55, -1.02, -0.54), Z_SHIRT, Z_MAT)
 		detail("HemBack", Vector3.new(0.5, 0.3, 0.1), Vector3.new(-0.2, -1.04, 0.54), Z_SHIRT, Z_MAT)
-		detail("KneeRip", Vector3.new(0.42, 0.36, 0.08), Vector3.new(-0.6, -2.05, -0.43), Z_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(0.92, 0.34, 1.08), Vector3.new(-0.6, -2.46, -0.1), Z_SHOE, Z_MAT)
+		attach("LegL", detail("KneeRip", Vector3.new(0.42, 0.36, 0.08), Vector3.new(-0.6, -2.05, -0.43), Z_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.92, 0.34, 1.08), Vector3.new(-0.6, -2.46, -0.1), Z_SHOE, Z_MAT))
 		-- v61 detailing: collar, belt, hair, brows, blood smear, ribs and eye glints
 		detail("Collar", Vector3.new(1.62, 0.2, 1.18), Vector3.new(0, 1.01, 0), Z_COLLAR, CLOTH_MAT)
 		detail("Belt", Vector3.new(2.24, 0.18, 1.14), Vector3.new(0, -0.72, 0), Z_BELT, PANTS_MAT)
 		detail("BeltBuckle", Vector3.new(0.3, 0.22, 0.08), Vector3.new(0, -0.72, -0.57), Z_BRASS, Enum.Material.Metal)
-		tilted("HairTop", Vector3.new(0.86, 0.18, 0.7), Vector3.new(0.05, 2.27, 0.05), Z_HAIR, CLOTH_MAT, 0, 0.2, -0.08)
-		tilted("HairBack", Vector3.new(0.78, 0.38, 0.16), Vector3.new(-0.1, 2.1, 0.6), Z_HAIR, CLOTH_MAT, 0.18, 0, 0.06)
-		tilted("BrowL", Vector3.new(0.36, 0.09, 0.12), Vector3.new(-0.28, 1.9, -0.635), Z_SKIN_DARK, SKIN_MAT, 0, 0, -0.2)
-		tilted("BrowR", Vector3.new(0.36, 0.09, 0.12), Vector3.new(0.28, 1.9, -0.635), Z_SKIN_DARK, SKIN_MAT, 0, 0, 0.2)
-		detail("BloodMouth", Vector3.new(0.6, 0.42, 0.04), Vector3.new(0.02, 1.38, -0.638), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
+		ball("HairCap", 1.22, Vector3.new(0, 1.74, 0.12), Z_HAIR, CLOTH_MAT)
+		ball("HairTuft", 0.42, Vector3.new(0.12, 2.3, 0.04), Z_HAIR, CLOTH_MAT)
+		faceDetail("BrowL", headPos, headR, -0.28, 0.28, Vector3.new(0.36, 0.09, 0.1), Z_SKIN_DARK, SKIN_MAT, 0.012, -0.2)
+		faceDetail("BrowR", headPos, headR, 0.28, 0.28, Vector3.new(0.36, 0.09, 0.1), Z_SKIN_DARK, SKIN_MAT, 0.012, 0.2)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.28, Vector3.new(0.52, 0.3, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
 		tilted("Rib1", Vector3.new(0.42, 0.08, 0.05), Vector3.new(-0.42, 0.46, -0.59), BONE_COLOR, BONE_MAT, 0, 0, 0.1)
 		tilted("Rib2", Vector3.new(0.36, 0.08, 0.05), Vector3.new(-0.42, 0.3, -0.59), BONE_COLOR, BONE_MAT, 0, 0, -0.08)
-		addEyeGlints(-0.33, 0.23, 1.71, -0.712, Z_EYE_GLINT)
+		addFaceGlints(headPos, headR, -0.33, 0.23, 0.09, Z_EYE_GLINT)
 
-		detail("ShoeR", Vector3.new(0.92, 0.34, 1.08), Vector3.new(0.6, -2.46, -0.1), Z_SHOE, Z_MAT)
+		attach("LegR", detail("ShoeR", Vector3.new(0.92, 0.34, 1.08), Vector3.new(0.6, -2.46, -0.1), Z_SHOE, Z_MAT))
 
-		eye(-0.28, 1.68, -0.64, 0.2, 0.16, Z_EYE, Z_MAT)
-		eye(0.28, 1.68, -0.64, 0.2, 0.16, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.52, 0.11, 0.06), Vector3.new(0, 1.36, -0.635), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.28, 0.06, 0.2, 0.16, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.28, 0.06, 0.2, 0.16, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.26, Vector3.new(0.46, 0.11, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	elseif variant == "runner" then
 		-- Three-legged runner: same smooth green zombie with torn clothes.
+		local headPos = Vector3.new(0, 1.3, 0)
+		local headR = 0.5
 		torso = add("Torso", Vector3.new(1.6, 1.6, 0.8), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.0, 1.0, 1.0), Vector3.new(0, 1.3, 0), Y_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.0, 1.0, 1.0), headPos, Y_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.4, 1.5, 0.4), Vector3.new(-1.0, -0.1, 0), Y_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.4, 1.5, 0.4), Vector3.new(1.0, -0.1, 0), Y_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.6, 1.7, 0.6), Vector3.new(-0.55, -1.75, -0.08), Z_PANTS, Z_MAT)
@@ -3824,31 +3909,33 @@ local function buildZombieModel(variant)
 		detail("HemL", Vector3.new(0.42, 0.3, 0.08), Vector3.new(-0.42, -0.92, -0.39), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.34, 0.24, 0.08), Vector3.new(0.42, -0.9, -0.39), Z_SHIRT, Z_MAT)
 		detail("HemBack", Vector3.new(0.38, 0.28, 0.08), Vector3.new(0, -0.92, 0.39), Z_SHIRT, Z_MAT)
-		detail("KneeRipR", Vector3.new(0.34, 0.3, 0.07), Vector3.new(0.55, -2.12, -0.39), Y_SKIN, Z_MAT)
-		detail("KneeRipBack", Vector3.new(0.32, 0.28, 0.07), Vector3.new(0, -2.1, 0.73), Y_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(0.64, 0.3, 0.84), Vector3.new(-0.55, -2.44, -0.2), Z_SHOE, Z_MAT)
-		detail("ShoeR", Vector3.new(0.64, 0.3, 0.84), Vector3.new(0.55, -2.44, -0.2), Z_SHOE, Z_MAT)
+		attach("LegR", detail("KneeRipR", Vector3.new(0.34, 0.3, 0.07), Vector3.new(0.55, -2.12, -0.39), Y_SKIN, Z_MAT))
+		attach("LegBack", detail("KneeRipBack", Vector3.new(0.32, 0.28, 0.07), Vector3.new(0, -2.1, 0.73), Y_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.64, 0.3, 0.84), Vector3.new(-0.55, -2.44, -0.2), Z_SHOE, Z_MAT))
+		attach("LegR", detail("ShoeR", Vector3.new(0.64, 0.3, 0.84), Vector3.new(0.55, -2.44, -0.2), Z_SHOE, Z_MAT))
 		-- v61 detailing for the three-legged runner
 		detail("Collar", Vector3.new(1.16, 0.17, 0.88), Vector3.new(0, 0.81, 0), Z_COLLAR, CLOTH_MAT)
 		detail("Belt", Vector3.new(1.64, 0.15, 0.84), Vector3.new(0, -0.52, 0), Z_BELT, PANTS_MAT)
 		detail("BeltBuckle", Vector3.new(0.22, 0.17, 0.08), Vector3.new(0, -0.52, -0.42), Z_BRASS, Enum.Material.Metal)
-		tilted("HairTop", Vector3.new(0.56, 0.14, 0.5), Vector3.new(0.04, 1.82, 0.05), Z_HAIR, CLOTH_MAT, 0, 0.2, -0.06)
-		tilted("HairBack", Vector3.new(0.58, 0.3, 0.14), Vector3.new(-0.06, 1.68, 0.46), Z_HAIR, CLOTH_MAT, 0.16, 0, 0.05)
-		tilted("BrowL", Vector3.new(0.26, 0.07, 0.1), Vector3.new(-0.22, 1.49, -0.492), Y_SKIN_DARK, SKIN_MAT, 0, 0, -0.2)
-		tilted("BrowR", Vector3.new(0.26, 0.07, 0.1), Vector3.new(0.22, 1.49, -0.492), Y_SKIN_DARK, SKIN_MAT, 0, 0, 0.2)
-		detail("BloodMouth", Vector3.new(0.42, 0.3, 0.04), Vector3.new(0.02, 1.03, -0.502), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
+		ball("HairCap", 0.98, Vector3.new(0, 1.4, 0.1), Z_HAIR, CLOTH_MAT)
+		ball("HairTuft", 0.3, Vector3.new(0.08, 1.84, 0.03), Z_HAIR, CLOTH_MAT)
+		faceDetail("BrowL", headPos, headR, -0.22, 0.19, Vector3.new(0.26, 0.07, 0.08), Y_SKIN_DARK, SKIN_MAT, 0.012, -0.2)
+		faceDetail("BrowR", headPos, headR, 0.22, 0.19, Vector3.new(0.26, 0.07, 0.08), Y_SKIN_DARK, SKIN_MAT, 0.012, 0.2)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.25, Vector3.new(0.34, 0.22, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
 		tilted("Rib1", Vector3.new(0.28, 0.07, 0.05), Vector3.new(-0.26, 0.2, -0.435), BONE_COLOR, BONE_MAT, 0, 0, 0.1)
-		addEyeGlints(-0.265, 0.195, 1.43, -0.586, Z_EYE_GLINT)
+		addFaceGlints(headPos, headR, -0.265, 0.195, 0.13, Z_EYE_GLINT)
 
-		detail("ShoeBack", Vector3.new(0.64, 0.3, 0.84), Vector3.new(0, -2.44, 0.32), Z_SHOE, Z_MAT)
+		attach("LegBack", detail("ShoeBack", Vector3.new(0.64, 0.3, 0.84), Vector3.new(0, -2.44, 0.32), Z_SHOE, Z_MAT))
 
-		eye(-0.23, 1.4, -0.51, 0.16, 0.13, Z_EYE, Z_MAT)
-		eye(0.23, 1.4, -0.51, 0.16, 0.13, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.4, 0.09, 0.06), Vector3.new(0, 1.1, -0.505), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.23, 0.1, 0.16, 0.13, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.23, 0.1, 0.16, 0.13, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.2, Vector3.new(0.3, 0.09, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	elseif variant == "crawler" then
 		-- Crawler: the same zombie on all fours (crawler animation, lower HP).
+		local headPos = Vector3.new(0, 0.25, -1.15)
+		local headR = 0.45
 		torso = add("Torso", Vector3.new(1.5, 0.7, 2.0), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(0.9, 0.9, 0.9), Vector3.new(0, 0.25, -1.15), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(0.9, 0.9, 0.9), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.4, 0.4, 1.3), Vector3.new(-0.85, 0.0, -0.75), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.4, 0.4, 1.3), Vector3.new(0.85, 0.0, -0.75), Z_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.55, 0.55, 1.0), Vector3.new(-0.5, -0.05, 0.9), Z_PANTS, Z_MAT)
@@ -3858,22 +3945,22 @@ local function buildZombieModel(variant)
 		detail("SideTear", Vector3.new(0.08, 0.3, 0.45), Vector3.new(-0.73, 0.05, -0.2), Z_SKIN, Z_MAT)
 		detail("RagL", Vector3.new(0.5, 0.28, 0.42), Vector3.new(-0.42, -0.4, 0.62), Z_SHIRT, Z_MAT)
 		detail("RagR", Vector3.new(0.36, 0.24, 0.46), Vector3.new(0.46, -0.38, 0.15), Z_SHIRT, Z_MAT)
-		detail("HandL", Vector3.new(0.48, 0.2, 0.36), Vector3.new(-0.85, 0.0, -1.46), Z_SKIN_DARK, Z_MAT)
-		detail("HandR", Vector3.new(0.48, 0.2, 0.36), Vector3.new(0.85, 0.0, -1.46), Z_SKIN_DARK, Z_MAT)
-		detail("FootL", Vector3.new(0.5, 0.26, 0.34), Vector3.new(-0.5, -0.05, 1.48), Z_SHOE, Z_MAT)
+		attach("ArmL", detail("HandL", Vector3.new(0.48, 0.2, 0.36), Vector3.new(-0.85, 0.0, -1.46), Z_SKIN_DARK, Z_MAT))
+		attach("ArmR", detail("HandR", Vector3.new(0.48, 0.2, 0.36), Vector3.new(0.85, 0.0, -1.46), Z_SKIN_DARK, Z_MAT))
+		attach("LegL", detail("FootL", Vector3.new(0.5, 0.26, 0.34), Vector3.new(-0.5, -0.05, 1.48), Z_SHOE, Z_MAT))
 		-- v61 detailing for the all-fours crawler: bone spine ridges, collar rag,
 		-- blood smear, brows, eye glints and clawed fingertips
 		tilted("Spine1", Vector3.new(0.18, 0.18, 0.26), Vector3.new(0, 0.39, -0.6), BONE_COLOR, BONE_MAT, 0, 0, 0)
 		tilted("Spine2", Vector3.new(0.2, 0.2, 0.3), Vector3.new(0.02, 0.41, 0.55), BONE_COLOR, BONE_MAT, 0, 0, 0)
 		tilted("Spine3", Vector3.new(0.16, 0.16, 0.24), Vector3.new(0, 0.38, 0.85), BONE_COLOR, BONE_MAT, 0, 0, 0)
 		tilted("CollarRag", Vector3.new(1.16, 0.16, 0.95), Vector3.new(0, 0.38, -0.78), Z_COLLAR, CLOTH_MAT, 0.08, 0, 0)
-		detail("BloodMouth", Vector3.new(0.44, 0.3, 0.04), Vector3.new(0.02, 0.03, -1.602), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
-		tilted("BrowL", Vector3.new(0.24, 0.07, 0.1), Vector3.new(-0.2, 0.47, -1.59), Z_SKIN_DARK, SKIN_MAT, 0, 0, -0.2)
-		tilted("BrowR", Vector3.new(0.24, 0.07, 0.1), Vector3.new(0.2, 0.47, -1.59), Z_SKIN_DARK, SKIN_MAT, 0, 0, 0.2)
-		addEyeGlints(-0.245, 0.195, 0.415, -1.684, Z_EYE_GLINT)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.22, Vector3.new(0.34, 0.2, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
+		faceDetail("BrowL", headPos, headR, -0.2, 0.22, Vector3.new(0.24, 0.07, 0.08), Z_SKIN_DARK, SKIN_MAT, 0.012, -0.2)
+		faceDetail("BrowR", headPos, headR, 0.2, 0.22, Vector3.new(0.24, 0.07, 0.08), Z_SKIN_DARK, SKIN_MAT, 0.012, 0.2)
+		addFaceGlints(headPos, headR, -0.245, 0.195, 0.165, Z_EYE_GLINT)
 		for _, side in ipairs({ -1, 1 }) do
 			for tip = 1, 2 do
-				tilted(
+				attach(side < 0 and "ArmL" or "ArmR", tilted(
 					"Claw" .. (side < 0 and "L" or "R") .. tip,
 					Vector3.new(0.1, 0.11, 0.34),
 					Vector3.new(side * 0.85 + (tip == 1 and -0.13 or 0.13), -0.01, -1.72),
@@ -3882,19 +3969,21 @@ local function buildZombieModel(variant)
 					0,
 					(tip == 1 and -0.18 or 0.18),
 					0
-				)
+				))
 			end
 		end
 
-		detail("FootR", Vector3.new(0.5, 0.26, 0.34), Vector3.new(0.5, -0.05, 1.48), Z_SHOE, Z_MAT)
+		attach("LegR", detail("FootR", Vector3.new(0.5, 0.26, 0.34), Vector3.new(0.5, -0.05, 1.48), Z_SHOE, Z_MAT))
 
-		eye(-0.22, 0.38, -1.61, 0.16, 0.12, Z_EYE, Z_MAT)
-		eye(0.22, 0.38, -1.61, 0.16, 0.12, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.4, 0.1, 0.06), Vector3.new(0, 0.08, -1.605), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.22, 0.13, 0.16, 0.12, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.22, 0.13, 0.16, 0.12, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.17, Vector3.new(0.32, 0.09, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	elseif variant == "sprinter" then
 		-- Sprinter: same size and build as the regular zombie, but red skin, in torn clothes.
+		local headPos = Vector3.new(0, 1.5, 0)
+		local headR = 0.575
 		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), R_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.15, 1.15, 1.15), headPos, R_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), R_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), R_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), Z_PANTS, Z_MAT)
@@ -3908,22 +3997,24 @@ local function buildZombieModel(variant)
 		detail("HemL", Vector3.new(0.46, 0.34, 0.08), Vector3.new(-0.5, -0.98, -0.44), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.38, 0.28, 0.08), Vector3.new(0.45, -0.95, -0.44), Z_SHIRT, Z_MAT)
 		detail("HemBack", Vector3.new(0.42, 0.3, 0.08), Vector3.new(-0.2, -0.97, 0.44), Z_SHIRT, Z_MAT)
-		detail("HandL", Vector3.new(0.54, 0.34, 0.54), Vector3.new(-1.15, -0.95, -0.04), R_SKIN_DARK, Z_MAT)
-		detail("HandR", Vector3.new(0.54, 0.34, 0.54), Vector3.new(1.15, -0.95, -0.04), R_SKIN_DARK, Z_MAT)
-		detail("KneeRip", Vector3.new(0.36, 0.32, 0.08), Vector3.new(-0.5, -2.1, -0.36), R_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), Z_SHOE, Z_MAT)
-		detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), Z_SHOE, Z_MAT)
+		attach("ArmL", detail("HandL", Vector3.new(0.54, 0.34, 0.54), Vector3.new(-1.15, -0.95, -0.04), R_SKIN_DARK, Z_MAT))
+		attach("ArmR", detail("HandR", Vector3.new(0.54, 0.34, 0.54), Vector3.new(1.15, -0.95, -0.04), R_SKIN_DARK, Z_MAT))
+		attach("LegL", detail("KneeRip", Vector3.new(0.36, 0.32, 0.08), Vector3.new(-0.5, -2.1, -0.36), R_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), Z_SHOE, Z_MAT))
+		attach("LegR", detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), Z_SHOE, Z_MAT))
 
 		-- v61 detailing: same dress-up as the normal zombie, in sprinter red
 		dressClassicHumanoid(R_SKIN, R_SKIN_DARK, Z_EYE_GLINT)
 
-		eye(-0.26, 1.58, -0.59, 0.18, 0.14, Z_EYE, Z_MAT)
-		eye(0.26, 1.58, -0.59, 0.18, 0.14, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.46, 0.11, 0.06), Vector3.new(0, 1.24, -0.585), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.26, 0.08, 0.18, 0.14, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.26, 0.08, 0.18, 0.14, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.26, Vector3.new(0.4, 0.11, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	elseif variant == "spitter" then
 		-- Spitter: bulky normal zombie in the same smooth green + torn clothes look.
+		local headPos = Vector3.new(0, 1.5, 0)
+		local headR = 0.55
 		torso = add("Torso", Vector3.new(2.0, 1.8, 1.2), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.5, 0), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.1, 1.1, 1.1), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.5, 1.6, 0.5), Vector3.new(-1.2, -0.1, 0), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.5, 1.6, 0.5), Vector3.new(1.2, -0.1, 0), Z_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.55, -1.75, 0), Z_PANTS, Z_MAT)
@@ -3936,32 +4027,34 @@ local function buildZombieModel(variant)
 		detail("TearBack", Vector3.new(0.58, 0.48, 0.08), Vector3.new(0.25, 0.2, 0.6), Z_SKIN, Z_MAT)
 		detail("HemL", Vector3.new(0.52, 0.36, 0.09), Vector3.new(-0.45, -1.0, -0.6), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.4, 0.28, 0.09), Vector3.new(0.42, -0.96, -0.6), Z_SHIRT, Z_MAT)
-		detail("KneeRip", Vector3.new(0.4, 0.34, 0.08), Vector3.new(-0.55, -2.1, -0.36), Z_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(0.74, 0.3, 0.9), Vector3.new(-0.55, -2.44, -0.08), Z_SHOE, Z_MAT)
+		attach("LegL", detail("KneeRip", Vector3.new(0.4, 0.34, 0.08), Vector3.new(-0.55, -2.1, -0.36), Z_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.74, 0.3, 0.9), Vector3.new(-0.55, -2.44, -0.08), Z_SHOE, Z_MAT))
 		-- v61 detailing: collar, belt, hair, brows, blood smear, glowing acid
 		-- drool, ribs through the tear and eye glints
 		detail("Collar", Vector3.new(1.52, 0.18, 1.26), Vector3.new(0, 0.91, 0), Z_COLLAR, CLOTH_MAT)
 		detail("Belt", Vector3.new(2.04, 0.16, 1.24), Vector3.new(0, -0.58, 0), Z_BELT, PANTS_MAT)
 		detail("BeltBuckle", Vector3.new(0.26, 0.2, 0.08), Vector3.new(0, -0.58, -0.61), Z_BRASS, Enum.Material.Metal)
-		tilted("HairTop", Vector3.new(0.72, 0.16, 0.6), Vector3.new(0.05, 2.08, 0.04), Z_HAIR, CLOTH_MAT, 0, 0.16, -0.08)
-		tilted("HairBack", Vector3.new(0.64, 0.34, 0.16), Vector3.new(-0.08, 1.94, 0.56), Z_HAIR, CLOTH_MAT, 0.18, 0, 0.06)
-		tilted("BrowL", Vector3.new(0.3, 0.08, 0.12), Vector3.new(-0.24, 1.77, -0.545), Z_SKIN_DARK, SKIN_MAT, 0, 0, -0.2)
-		tilted("BrowR", Vector3.new(0.3, 0.08, 0.12), Vector3.new(0.24, 1.77, -0.545), Z_SKIN_DARK, SKIN_MAT, 0, 0, 0.2)
-		detail("BloodMouth", Vector3.new(0.52, 0.4, 0.04), Vector3.new(0.02, 1.16, -0.558), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
-		detail("AcidDrool", Vector3.new(0.1, 0.52, 0.06), Vector3.new(0.1, 1.03, -0.59), Color3.fromRGB(142, 238, 104), Enum.Material.Neon)
+		ball("HairCap", 1.07, Vector3.new(0, 1.61, 0.11), Z_HAIR, CLOTH_MAT)
+		ball("HairTuft", 0.36, Vector3.new(0.12, 2.07, 0.03), Z_HAIR, CLOTH_MAT)
+		faceDetail("BrowL", headPos, headR, -0.24, 0.27, Vector3.new(0.3, 0.08, 0.09), Z_SKIN_DARK, SKIN_MAT, 0.012, -0.2)
+		faceDetail("BrowR", headPos, headR, 0.24, 0.27, Vector3.new(0.3, 0.08, 0.09), Z_SKIN_DARK, SKIN_MAT, 0.012, 0.2)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.3, Vector3.new(0.44, 0.26, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
+		detail("AcidDrool", Vector3.new(0.1, 0.52, 0.06), Vector3.new(0.1, 1.02, -0.5), Color3.fromRGB(142, 238, 104), Enum.Material.Neon)
 		tilted("Rib1", Vector3.new(0.4, 0.08, 0.05), Vector3.new(-0.34, 0.46, -0.635), BONE_COLOR, BONE_MAT, 0, 0, 0.12)
 		tilted("Rib2", Vector3.new(0.34, 0.08, 0.05), Vector3.new(-0.34, 0.3, -0.635), BONE_COLOR, BONE_MAT, 0, 0, -0.08)
-		addEyeGlints(-0.29, 0.21, 1.61, -0.638, Z_EYE_GLINT)
+		addFaceGlints(headPos, headR, -0.29, 0.21, 0.11, Z_EYE_GLINT)
 
-		detail("ShoeR", Vector3.new(0.74, 0.3, 0.9), Vector3.new(0.55, -2.44, -0.08), Z_SHOE, Z_MAT)
+		attach("LegR", detail("ShoeR", Vector3.new(0.74, 0.3, 0.9), Vector3.new(0.55, -2.44, -0.08), Z_SHOE, Z_MAT))
 
-		eye(-0.25, 1.58, -0.56, 0.16, 0.13, Z_EYE, Z_MAT)
-		eye(0.25, 1.58, -0.56, 0.16, 0.13, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.46, 0.11, 0.06), Vector3.new(0, 1.26, -0.555), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.25, 0.08, 0.16, 0.13, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.25, 0.08, 0.16, 0.13, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.24, Vector3.new(0.4, 0.11, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	elseif variant == "bloater" then
 		-- Bloater: big green belly bursting out of a torn shirt.
+		local headPos = Vector3.new(0, 1.6, -0.12)
+		local headR = 0.45
 		torso = add("Torso", Vector3.new(2.2, 2.0, 1.5), Vector3.new(0, 0, 0), Z_SKIN, Z_MAT)
-		add("Head", Vector3.new(0.9, 0.9, 0.9), Vector3.new(0, 1.6, -0.12), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(0.9, 0.9, 0.9), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.55, 1.5, 0.55), Vector3.new(-1.35, -0.2, 0), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.55, 1.5, 0.55), Vector3.new(1.35, -0.2, 0), Z_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.8, 1.4, 0.8), Vector3.new(-0.65, -2.05, 0), Z_PANTS, Z_MAT)
@@ -3975,8 +4068,8 @@ local function buildZombieModel(variant)
 		detail("SleeveR", Vector3.new(0.63, 0.42, 0.63), Vector3.new(1.35, 0.35, 0), Z_SHIRT, Z_MAT)
 		detail("HemL", Vector3.new(0.48, 0.34, 0.08), Vector3.new(-0.62, -0.52, -0.78), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.4, 0.28, 0.08), Vector3.new(0.55, -0.5, -0.79), Z_SHIRT, Z_MAT)
-		detail("PantsTear", Vector3.new(0.42, 0.36, 0.08), Vector3.new(-0.65, -2.25, -0.42), Z_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(0.86, 0.3, 1.0), Vector3.new(-0.65, -2.7, -0.08), Z_SHOE, Z_MAT)
+		attach("LegL", detail("PantsTear", Vector3.new(0.42, 0.36, 0.08), Vector3.new(-0.65, -2.25, -0.42), Z_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.86, 0.3, 1.0), Vector3.new(-0.65, -2.7, -0.08), Z_SHOE, Z_MAT))
 		-- v61 detailing: bulging toxic boils, dark veins, collar, hair, brows,
 		-- blood smear and eye glints
 		ball("Boil1", 0.52, Vector3.new(0.58, 0.82, -0.78), Z_BOIL, SKIN_MAT)
@@ -3987,21 +4080,24 @@ local function buildZombieModel(variant)
 		tilted("Vein2", Vector3.new(0.07, 0.42, 0.04), Vector3.new(-0.2, -0.3, -0.772), Color3.fromRGB(72, 106, 56), Enum.Material.SmoothPlastic, 0, 0, -0.34)
 		tilted("Vein3", Vector3.new(0.3, 0.06, 0.04), Vector3.new(0.05, -0.6, -0.772), Color3.fromRGB(72, 106, 56), Enum.Material.SmoothPlastic, 0, 0, 0.2)
 		detail("Collar", Vector3.new(1.55, 0.18, 1.44), Vector3.new(0, 0.97, -0.04), Z_COLLAR, CLOTH_MAT)
-		tilted("HairTop", Vector3.new(0.56, 0.14, 0.5), Vector3.new(0.04, 2.06, -0.08), Z_HAIR, CLOTH_MAT, 0, 0.2, -0.06)
-		tilted("BrowL", Vector3.new(0.26, 0.075, 0.1), Vector3.new(-0.2, 1.76, -0.558), Z_SKIN_DARK, SKIN_MAT, 0, 0, -0.22)
-		tilted("BrowR", Vector3.new(0.26, 0.075, 0.1), Vector3.new(0.2, 1.76, -0.558), Z_SKIN_DARK, SKIN_MAT, 0, 0, 0.22)
-		detail("BloodMouth", Vector3.new(0.46, 0.3, 0.04), Vector3.new(0.02, 1.34, -0.578), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
-		addEyeGlints(-0.225, 0.175, 1.665, -0.648, Color3.fromRGB(212, 226, 120))
+		ball("HairCap", 0.86, Vector3.new(0, 1.69, -0.02), Z_HAIR, CLOTH_MAT)
+		ball("HairTuft", 0.28, Vector3.new(0.1, 2.09, -0.04), Z_HAIR, CLOTH_MAT)
+		faceDetail("BrowL", headPos, headR, -0.2, 0.16, Vector3.new(0.26, 0.075, 0.08), Z_SKIN_DARK, SKIN_MAT, 0.01, -0.22)
+		faceDetail("BrowR", headPos, headR, 0.2, 0.16, Vector3.new(0.26, 0.075, 0.08), Z_SKIN_DARK, SKIN_MAT, 0.01, 0.22)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.25, Vector3.new(0.34, 0.2, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
+		addFaceGlints(headPos, headR, -0.225, 0.175, 0.065, Color3.fromRGB(212, 226, 120))
 
-		detail("ShoeR", Vector3.new(0.86, 0.3, 1.0), Vector3.new(0.65, -2.7, -0.08), Z_SHOE, Z_MAT)
+		attach("LegR", detail("ShoeR", Vector3.new(0.86, 0.3, 1.0), Vector3.new(0.65, -2.7, -0.08), Z_SHOE, Z_MAT))
 
-		eye(-0.2, 1.64, -0.58, 0.14, 0.1, Z_EYE, Z_MAT)
-		eye(0.2, 1.64, -0.58, 0.14, 0.1, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.4, 0.1, 0.06), Vector3.new(0, 1.4, -0.575), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.2, 0.04, 0.14, 0.1, Z_EYE, Z_MAT, 0, 0.01)
+		faceEye(headPos, headR, 0.2, 0.04, 0.14, 0.1, Z_EYE, Z_MAT, 0, 0.01)
+		faceDetail("Mouth", headPos, headR, 0, -0.2, Vector3.new(0.32, 0.09, 0.06), Z_MOUTH, Z_MAT, 0.014)
 	elseif variant == "stalker" then
 		-- Nightstalker: the same zombie, but every part is black.
+		local headPos = Vector3.new(0, 1.5, 0)
+		local headR = 0.575
 		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), ZB_CLOTH, Z_MAT)
-		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), ZB_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.15, 1.15, 1.15), headPos, ZB_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), ZB_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), ZB_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), ZB_CLOTH, Z_MAT)
@@ -4009,27 +4105,29 @@ local function buildZombieModel(variant)
 
 		detail("HemL", Vector3.new(0.45, 0.34, 0.08), Vector3.new(-0.5, -0.98, -0.44), ZB_CLOTH, Z_MAT)
 		detail("HemR", Vector3.new(0.36, 0.26, 0.08), Vector3.new(0.46, -0.95, -0.44), ZB_SKIN_DARK, Z_MAT)
-		detail("KneeRip", Vector3.new(0.36, 0.32, 0.08), Vector3.new(-0.5, -2.1, -0.4), ZB_SKIN_DARK, Z_MAT)
-		detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), ZB_DETAIL, Z_MAT)
+		attach("LegL", detail("KneeRip", Vector3.new(0.36, 0.32, 0.08), Vector3.new(-0.5, -2.1, -0.4), ZB_SKIN_DARK, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), ZB_DETAIL, Z_MAT))
 		-- v61 detailing: dark cloth collar/belt, hair and dim red pinprick glints
 		detail("Collar", Vector3.new(1.34, 0.18, 0.96), Vector3.new(0, 0.91, 0), Color3.fromRGB(20, 20, 25), CLOTH_MAT)
 		detail("Belt", Vector3.new(1.84, 0.14, 0.94), Vector3.new(0, -0.58, 0), Color3.fromRGB(10, 10, 12), PANTS_MAT)
 		detail("BeltBuckle", Vector3.new(0.22, 0.16, 0.08), Vector3.new(0, -0.58, -0.46), Color3.fromRGB(64, 64, 70), Enum.Material.Metal)
-		tilted("HairTop", Vector3.new(0.76, 0.17, 0.64), Vector3.new(0.06, 2.1, 0.05), Color3.fromRGB(10, 10, 13), CLOTH_MAT, 0, 0.18, -0.08)
-		tilted("HairBack", Vector3.new(0.68, 0.36, 0.16), Vector3.new(-0.1, 1.95, 0.53), Color3.fromRGB(8, 8, 10), CLOTH_MAT, 0.18, 0, 0.06)
+		ball("HairCap", 1.14, Vector3.new(0, 1.61, 0.11), Color3.fromRGB(10, 10, 13), CLOTH_MAT)
+		ball("HairTuft", 0.36, Vector3.new(0.13, 2.13, 0.04), Color3.fromRGB(8, 8, 10), CLOTH_MAT)
 		tilted("Rib1", Vector3.new(0.3, 0.075, 0.05), Vector3.new(-0.28, 0.4, -0.462), Color3.fromRGB(52, 52, 58), Enum.Material.Slate, 0, 0, 0.12)
 		tilted("Rib2", Vector3.new(0.26, 0.075, 0.05), Vector3.new(-0.25, 0.27, -0.462), Color3.fromRGB(52, 52, 58), Enum.Material.Slate, 0, 0, -0.08)
-		addEyeGlints(-0.295, 0.225, 1.61, -0.679, Color3.fromRGB(120, 28, 24))
+		addFaceGlints(headPos, headR, -0.295, 0.225, 0.11, Color3.fromRGB(120, 28, 24))
 
-		detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), ZB_DETAIL, Z_MAT)
+		attach("LegR", detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), ZB_DETAIL, Z_MAT))
 
-		eye(-0.26, 1.58, -0.6, 0.18, 0.14, ZB_EYE, Z_MAT)
-		eye(0.26, 1.58, -0.6, 0.18, 0.14, ZB_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.44, 0.1, 0.06), Vector3.new(0, 1.24, -0.6), ZB_DETAIL, Z_MAT)
+		faceEye(headPos, headR, -0.26, 0.08, 0.18, 0.14, ZB_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.26, 0.08, 0.18, 0.14, ZB_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.26, Vector3.new(0.38, 0.1, 0.06), ZB_DETAIL, Z_MAT, 0.016)
 	elseif variant == "juggernaut" then
 		-- Tank: huge green zombie in torn clothes, no armor.
+		local headPos = Vector3.new(0, 1.95, 0)
+		local headR = 0.675
 		torso = add("Torso", Vector3.new(2.6, 2.3, 1.4), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.35, 1.35, 1.35), Vector3.new(0, 1.95, 0), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.35, 1.35, 1.35), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.8, 1.9, 0.8), Vector3.new(-1.75, 0.25, 0), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.8, 1.9, 0.8), Vector3.new(1.75, 0.25, 0), Z_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.95, 1.8, 0.95), Vector3.new(-0.7, -2.0, 0), Z_PANTS, Z_MAT)
@@ -4044,34 +4142,36 @@ local function buildZombieModel(variant)
 		detail("HemL", Vector3.new(0.66, 0.42, 0.1), Vector3.new(-0.78, -1.2, -0.69), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.55, 0.34, 0.1), Vector3.new(0.68, -1.17, -0.69), Z_SHIRT, Z_MAT)
 		detail("HemBack", Vector3.new(0.6, 0.36, 0.1), Vector3.new(-0.3, -1.18, 0.69), Z_SHIRT, Z_MAT)
-		detail("KneeRip", Vector3.new(0.5, 0.42, 0.09), Vector3.new(-0.7, -2.3, -0.49), Z_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(1.08, 0.42, 1.25), Vector3.new(-0.7, -2.69, -0.12), Z_SHOE, Z_MAT)
+		attach("LegL", detail("KneeRip", Vector3.new(0.5, 0.42, 0.09), Vector3.new(-0.7, -2.3, -0.49), Z_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(1.08, 0.42, 1.25), Vector3.new(-0.7, -2.69, -0.12), Z_SHOE, Z_MAT))
 		-- v61 detailing: collar, heavy belt, hair, brows, blood smear, three ribs,
 		-- bony knuckle plates and eye glints
 		detail("Collar", Vector3.new(1.92, 0.22, 1.46), Vector3.new(0, 1.17, 0), Z_COLLAR, CLOTH_MAT)
 		detail("Belt", Vector3.new(2.66, 0.2, 1.46), Vector3.new(0, -0.86, 0), Z_BELT, PANTS_MAT)
 		detail("BeltBuckle", Vector3.new(0.36, 0.28, 0.1), Vector3.new(0, -0.86, -0.72), Z_BRASS, Enum.Material.Metal)
-		tilted("HairTop", Vector3.new(0.86, 0.18, 0.72), Vector3.new(0.06, 2.67, 0.05), Z_HAIR, CLOTH_MAT, 0, 0.2, -0.08)
-		tilted("HairBack", Vector3.new(0.78, 0.4, 0.18), Vector3.new(-0.1, 2.5, 0.65), Z_HAIR, CLOTH_MAT, 0.18, 0, 0.06)
-		tilted("BrowL", Vector3.new(0.38, 0.1, 0.14), Vector3.new(-0.32, 2.24, -0.675), Z_SKIN_DARK, SKIN_MAT, 0, 0, -0.22)
-		tilted("BrowR", Vector3.new(0.38, 0.1, 0.14), Vector3.new(0.32, 2.24, -0.675), Z_SKIN_DARK, SKIN_MAT, 0, 0, 0.22)
-		detail("BloodMouth", Vector3.new(0.72, 0.46, 0.04), Vector3.new(0.02, 1.7, -0.678), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
+		ball("HairCap", 1.32, Vector3.new(0, 2.07, 0.12), Z_HAIR, CLOTH_MAT)
+		ball("HairTuft", 0.44, Vector3.new(0.14, 2.71, 0.04), Z_HAIR, CLOTH_MAT)
+		faceDetail("BrowL", headPos, headR, -0.32, 0.29, Vector3.new(0.38, 0.1, 0.1), Z_SKIN_DARK, SKIN_MAT, 0.014, -0.22)
+		faceDetail("BrowR", headPos, headR, 0.32, 0.29, Vector3.new(0.38, 0.1, 0.1), Z_SKIN_DARK, SKIN_MAT, 0.014, 0.22)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.25, Vector3.new(0.58, 0.32, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
 		tilted("Rib1", Vector3.new(0.56, 0.1, 0.05), Vector3.new(-0.38, 0.6, -0.732), BONE_COLOR, BONE_MAT, 0, 0, 0.1)
 		tilted("Rib2", Vector3.new(0.48, 0.1, 0.05), Vector3.new(-0.38, 0.42, -0.732), BONE_COLOR, BONE_MAT, 0, 0, -0.08)
 		tilted("Rib3", Vector3.new(0.4, 0.1, 0.05), Vector3.new(-0.34, 0.24, -0.732), BONE_COLOR, BONE_MAT, 0, 0, 0.07)
-		detail("KnuckleL", Vector3.new(0.62, 0.3, 0.52), Vector3.new(-1.75, -0.72, -0.1), BONE_COLOR, BONE_MAT)
-		detail("KnuckleR", Vector3.new(0.62, 0.3, 0.52), Vector3.new(1.75, -0.72, -0.1), BONE_COLOR, BONE_MAT)
-		addEyeGlints(-0.37, 0.25, 2.08, -0.768, Color3.fromRGB(206, 232, 126))
+		attach("ArmL", detail("KnuckleL", Vector3.new(0.62, 0.3, 0.52), Vector3.new(-1.75, -0.72, -0.1), BONE_COLOR, BONE_MAT))
+		attach("ArmR", detail("KnuckleR", Vector3.new(0.62, 0.3, 0.52), Vector3.new(1.75, -0.72, -0.1), BONE_COLOR, BONE_MAT))
+		addFaceGlints(headPos, headR, -0.37, 0.25, 0.13, Color3.fromRGB(206, 232, 126))
 
-		detail("ShoeR", Vector3.new(1.08, 0.42, 1.25), Vector3.new(0.7, -2.69, -0.12), Z_SHOE, Z_MAT)
+		attach("LegR", detail("ShoeR", Vector3.new(1.08, 0.42, 1.25), Vector3.new(0.7, -2.69, -0.12), Z_SHOE, Z_MAT))
 
-		eye(-0.31, 2.05, -0.69, 0.22, 0.17, Z_EYE, Z_MAT)
-		eye(0.31, 2.05, -0.69, 0.22, 0.17, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.6, 0.13, 0.07), Vector3.new(0, 1.72, -0.685), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.31, 0.1, 0.22, 0.17, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.31, 0.1, 0.22, 0.17, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.23, Vector3.new(0.5, 0.13, 0.06), Z_MOUTH, Z_MAT, 0.018)
 	elseif variant == "hivemother" then
 		-- Hive Mother: big green zombie in torn clothes; brood sacs are dark green lumps.
+		local headPos = Vector3.new(0, 1.62, -0.22)
+		local headR = 0.55
 		torso = add("Torso", Vector3.new(2.4, 2.0, 1.8), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 1.62, -0.22), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.1, 1.1, 1.1), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.55, 1.8, 0.55), Vector3.new(-1.5, 0.0, 0), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.55, 1.8, 0.55), Vector3.new(1.5, 0.0, 0), Z_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.85, 1.5, 0.85), Vector3.new(-0.72, -2.05, 0), Z_PANTS, Z_MAT)
@@ -4089,33 +4189,35 @@ local function buildZombieModel(variant)
 		detail("TearFront2", Vector3.new(0.4, 0.32, 0.08), Vector3.new(0.42, -0.25, -0.89), Z_SKIN, Z_MAT)
 		detail("HemL", Vector3.new(0.55, 0.36, 0.09), Vector3.new(-0.55, -1.0, -0.89), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.44, 0.28, 0.09), Vector3.new(0.5, -0.96, -0.89), Z_SHIRT, Z_MAT)
-		detail("ShoeL", Vector3.new(0.92, 0.36, 1.08), Vector3.new(-0.72, -2.62, -0.1), Z_SHOE, Z_MAT)
+		attach("LegL", detail("ShoeL", Vector3.new(0.92, 0.36, 1.08), Vector3.new(-0.72, -2.62, -0.1), Z_SHOE, Z_MAT))
 		-- v61 detailing: glowing brood pustules, collar, brows, blood smear,
 		-- glowing drool, ribs through the tear and eye glints
 		ball("BroodGlow1", 0.5, Vector3.new(0.35, 0.85, 1.58), Color3.fromRGB(150, 226, 104), Enum.Material.Neon, { transparency = 0.3 })
 		ball("BroodGlow2", 0.4, Vector3.new(-0.62, -0.35, 1.56), Color3.fromRGB(134, 214, 96), Enum.Material.Neon, { transparency = 0.35 })
 		ball("BroodGlow3", 0.34, Vector3.new(1.24, 0.42, 0.78), Color3.fromRGB(158, 232, 112), Enum.Material.Neon, { transparency = 0.38 })
 		detail("Collar", Vector3.new(1.8, 0.2, 1.86), Vector3.new(0, 1.02, -0.02), Z_COLLAR, CLOTH_MAT)
-		tilted("BrowL", Vector3.new(0.28, 0.08, 0.12), Vector3.new(-0.25, 1.88, -0.768), Z_SKIN_DARK, SKIN_MAT, 0, 0, -0.24)
-		tilted("BrowR", Vector3.new(0.28, 0.08, 0.12), Vector3.new(0.25, 1.88, -0.768), Z_SKIN_DARK, SKIN_MAT, 0, 0, 0.24)
-		detail("BloodMouth", Vector3.new(0.58, 0.42, 0.04), Vector3.new(0.02, 1.46, -0.781), Z_BLOOD_DARK, Enum.Material.SmoothPlastic)
-		detail("BroodDrool", Vector3.new(0.12, 0.5, 0.06), Vector3.new(-0.12, 1.2, -0.82), Color3.fromRGB(142, 234, 110), Enum.Material.Neon)
+		faceDetail("BrowL", headPos, headR, -0.25, 0.26, Vector3.new(0.28, 0.08, 0.09), Z_SKIN_DARK, SKIN_MAT, 0.012, -0.24)
+		faceDetail("BrowR", headPos, headR, 0.25, 0.26, Vector3.new(0.28, 0.08, 0.09), Z_SKIN_DARK, SKIN_MAT, 0.012, 0.24)
+		faceDetail("BloodMouth", headPos, headR, 0.02, -0.16, Vector3.new(0.48, 0.26, 0.05), Z_BLOOD_DARK, Enum.Material.SmoothPlastic, 0.002)
+		detail("BroodDrool", Vector3.new(0.12, 0.5, 0.06), Vector3.new(-0.12, 1.2, -0.72), Color3.fromRGB(142, 234, 110), Enum.Material.Neon)
 		tilted("Rib1", Vector3.new(0.46, 0.09, 0.05), Vector3.new(-0.35, 0.52, -0.928), BONE_COLOR, BONE_MAT, 0, 0, 0.1)
 		tilted("Rib2", Vector3.new(0.4, 0.09, 0.05), Vector3.new(-0.35, 0.34, -0.928), BONE_COLOR, BONE_MAT, 0, 0, -0.08)
-		addEyeGlints(-0.3, 0.24, 1.77, -0.868, Color3.fromRGB(206, 234, 124))
+		addFaceGlints(headPos, headR, -0.3, 0.24, 0.15, Color3.fromRGB(206, 234, 124))
 
-		detail("ShoeR", Vector3.new(0.92, 0.36, 1.08), Vector3.new(0.72, -2.62, -0.1), Z_SHOE, Z_MAT)
+		attach("LegR", detail("ShoeR", Vector3.new(0.92, 0.36, 1.08), Vector3.new(0.72, -2.62, -0.1), Z_SHOE, Z_MAT))
 
-		eye(-0.27, 1.74, -0.79, 0.16, 0.13, Z_EYE, Z_MAT)
-		eye(0.27, 1.74, -0.79, 0.16, 0.13, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.46, 0.11, 0.06), Vector3.new(0, 1.42, -0.785), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.27, 0.12, 0.16, 0.13, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.27, 0.12, 0.16, 0.13, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.2, Vector3.new(0.42, 0.11, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	elseif variant == "boss1" then
 		local skin = Color3.fromRGB(128, 42, 46)
 		local skinDark = Color3.fromRGB(96, 28, 32)
 		local armor = Color3.fromRGB(46, 40, 44)
 
+		local headPos = Vector3.new(0, 3.4, 0)
+		local headR = 1.3
 		torso = add("Torso", Vector3.new(4.6, 4.2, 2.4), Vector3.new(0, 0, 0), skin, Enum.Material.Sand)
-		add("Head", Vector3.new(2.6, 2.6, 2.6), Vector3.new(0, 3.4, 0), skin, Enum.Material.Sand)
+		roundHead(Vector3.new(2.6, 2.6, 2.6), headPos, skin, Enum.Material.Sand)
 		add("ArmL", Vector3.new(1.5, 3.8, 1.5), Vector3.new(-3.05, 0.1, 0), skin, Enum.Material.Sand)
 		add("ArmR", Vector3.new(1.5, 3.8, 1.5), Vector3.new(3.05, 0.1, 0), skin, Enum.Material.Sand)
 		add("ArmL2", Vector3.new(1.3, 3.0, 1.3), Vector3.new(-3.35, -2.4, 0.1), skinDark, Enum.Material.Sand)
@@ -4133,37 +4235,39 @@ local function buildZombieModel(variant)
 		detail("SpikeL2", Vector3.new(0.4, 0.95, 0.4), Vector3.new(-2.7, 2.9, 0.3), BONE_COLOR, BONE_MAT)
 		detail("SpikeR1", Vector3.new(0.45, 1.1, 0.45), Vector3.new(3.5, 2.9, 0), BONE_COLOR, BONE_MAT)
 		detail("SpikeR2", Vector3.new(0.4, 0.95, 0.4), Vector3.new(2.7, 2.9, 0.3), BONE_COLOR, BONE_MAT)
-		detail("HornL", Vector3.new(0.45, 1.0, 0.45), Vector3.new(-0.95, 4.9, 0), BONE_COLOR, BONE_MAT)
-		detail("HornR", Vector3.new(0.45, 1.0, 0.45), Vector3.new(0.95, 4.9, 0), BONE_COLOR, BONE_MAT)
+		tilted("HornL", Vector3.new(0.44, 1.0, 0.44), Vector3.new(-0.82, 4.72, -0.1), BONE_COLOR, BONE_MAT, 0, 0, 0.3)
+		tilted("HornR", Vector3.new(0.44, 1.0, 0.44), Vector3.new(0.82, 4.72, -0.1), BONE_COLOR, BONE_MAT, 0, 0, -0.3)
 		detail("Belt", Vector3.new(4.74, 0.55, 2.54), Vector3.new(0, -1.55, 0), Color3.fromRGB(40, 30, 24), PANTS_MAT)
 		detail("Buckle", Vector3.new(1.0, 0.8, 0.24), Vector3.new(0, -1.55, -1.3), Color3.fromRGB(200, 166, 86), Enum.Material.Metal)
 		detail("Loincloth", Vector3.new(1.6, 1.25, 0.3), Vector3.new(0, -2.6, -1.15), Color3.fromRGB(66, 34, 34), CLOTH_MAT)
-		detail("Jaw", Vector3.new(2.2, 0.65, 0.65), Vector3.new(0, 2.75, -1.1), skinDark, Enum.Material.Sand)
-		detail("Mouth", Vector3.new(1.8, 0.45, 0.2), Vector3.new(0, 2.8, -1.46), Color3.fromRGB(44, 16, 16), Enum.Material.Slate)
-		detail("ToothL", Vector3.new(0.34, 0.4, 0.18), Vector3.new(-0.55, 3.0, -1.56), BONE_COLOR, BONE_MAT)
-		detail("ToothC", Vector3.new(0.34, 0.4, 0.18), Vector3.new(0, 2.96, -1.58), BONE_COLOR, BONE_MAT)
-		detail("ToothR", Vector3.new(0.34, 0.4, 0.18), Vector3.new(0.55, 3.0, -1.56), BONE_COLOR, BONE_MAT)
-		detail("TuskL", Vector3.new(0.4, 1.1, 0.4), Vector3.new(-1.05, 2.9, -1.2), BONE_COLOR, BONE_MAT)
-		detail("TuskR", Vector3.new(0.4, 1.1, 0.4), Vector3.new(1.05, 2.9, -1.2), BONE_COLOR, BONE_MAT)
-		detail("Scar", Vector3.new(0.16, 1.2, 0.1), Vector3.new(0.7, 3.8, -1.32), Color3.fromRGB(72, 18, 22), Enum.Material.Slate)
-		detail("HandL", Vector3.new(1.6, 0.8, 1.6), Vector3.new(-3.05, -1.8, 0), skinDark, Enum.Material.Sand)
-		detail("HandR", Vector3.new(1.6, 0.8, 1.6), Vector3.new(3.05, -1.8, 0), skinDark, Enum.Material.Sand)
-		detail("HandL2", Vector3.new(1.4, 0.75, 1.4), Vector3.new(-3.35, -4.0, 0.1), skinDark, Enum.Material.Sand)
-		detail("HandR2", Vector3.new(1.4, 0.75, 1.4), Vector3.new(3.35, -4.0, 0.1), skinDark, Enum.Material.Sand)
-		detail("FootL", Vector3.new(2.0, 0.7, 3.0), Vector3.new(-1.25, -5.55, -0.5), Color3.fromRGB(60, 30, 28), PANTS_MAT)
-		detail("FootR", Vector3.new(2.0, 0.7, 3.0), Vector3.new(1.25, -5.55, -0.5), Color3.fromRGB(60, 30, 28), PANTS_MAT)
+		detail("Jaw", Vector3.new(1.9, 0.6, 0.6), Vector3.new(0, 2.86, -0.92), skinDark, Enum.Material.Sand)
+		detail("Mouth", Vector3.new(1.7, 0.42, 0.2), Vector3.new(0, 2.94, -1.29), Color3.fromRGB(44, 16, 16), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.34, 0.4, 0.18), Vector3.new(-0.5, 3.06, -1.44), BONE_COLOR, BONE_MAT)
+		detail("ToothC", Vector3.new(0.34, 0.4, 0.18), Vector3.new(0, 3.02, -1.46), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.34, 0.4, 0.18), Vector3.new(0.5, 3.06, -1.44), BONE_COLOR, BONE_MAT)
+		tilted("TuskL", Vector3.new(0.38, 1.05, 0.38), Vector3.new(-0.98, 3.02, -0.86), BONE_COLOR, BONE_MAT, 0, 0, 0.14)
+		tilted("TuskR", Vector3.new(0.38, 1.05, 0.38), Vector3.new(0.98, 3.02, -0.86), BONE_COLOR, BONE_MAT, 0, 0, -0.14)
+		faceDetail("Scar", headPos, headR, 0.68, 0.4, Vector3.new(0.15, 1.05, 0.08), Color3.fromRGB(72, 18, 22), Enum.Material.Slate, 0.008, 0.15)
+		attach("ArmL", detail("HandL", Vector3.new(1.6, 0.8, 1.6), Vector3.new(-3.05, -1.8, 0), skinDark, Enum.Material.Sand))
+		attach("ArmR", detail("HandR", Vector3.new(1.6, 0.8, 1.6), Vector3.new(3.05, -1.8, 0), skinDark, Enum.Material.Sand))
+		attach("ArmL2", detail("HandL2", Vector3.new(1.4, 0.75, 1.4), Vector3.new(-3.35, -4.0, 0.1), skinDark, Enum.Material.Sand))
+		attach("ArmR2", detail("HandR2", Vector3.new(1.4, 0.75, 1.4), Vector3.new(3.35, -4.0, 0.1), skinDark, Enum.Material.Sand))
+		attach("LegL", detail("FootL", Vector3.new(2.0, 0.7, 3.0), Vector3.new(-1.25, -5.55, -0.5), Color3.fromRGB(60, 30, 28), PANTS_MAT))
+		attach("LegR", detail("FootR", Vector3.new(2.0, 0.7, 3.0), Vector3.new(1.25, -5.55, -0.5), Color3.fromRGB(60, 30, 28), PANTS_MAT))
 
 		local eyeColor = Color3.fromRGB(255, 230, 60)
-		eye(-0.62, 3.5, -1.33, 0.5, 0.28, eyeColor)
-		eye(0.62, 3.5, -1.33, 0.5, 0.28, eyeColor)
+		faceEye(headPos, headR, -0.58, 0.12, 0.5, 0.28, eyeColor)
+		faceEye(headPos, headR, 0.58, 0.12, 0.5, 0.28, eyeColor)
 	elseif variant == "boss2" then
 		local skin = Color3.fromRGB(64, 128, 68)
 		local skinDark = Color3.fromRGB(46, 100, 52)
 		local cloth = Color3.fromRGB(28, 32, 34)
 		local glow = Color3.fromRGB(170, 255, 90)
 
+		local headPos = Vector3.new(0, 2.9, 0)
+		local headR = 1.0
 		torso = add("Torso", Vector3.new(3.0, 3.6, 1.6), Vector3.new(0, 0, 0), cloth, CLOTH_MAT)
-		add("Head", Vector3.new(2.0, 2.0, 2.0), Vector3.new(0, 2.9, 0), skin, SKIN_MAT)
+		roundHead(Vector3.new(2.0, 2.0, 2.0), headPos, skin, SKIN_MAT)
 		add("ArmL", Vector3.new(0.95, 3.6, 0.95), Vector3.new(-2.0, 0, 0), skin, SKIN_MAT)
 		add("ArmR", Vector3.new(0.95, 3.6, 0.95), Vector3.new(2.0, 0, 0), skin, SKIN_MAT)
 		add("LegL", Vector3.new(1.25, 4.2, 1.25), Vector3.new(-0.95, -4.0, -0.1), skinDark, SKIN_MAT)
@@ -4183,31 +4287,34 @@ local function buildZombieModel(variant)
 		detail("ShoulderR", Vector3.new(1.3, 0.7, 1.6), Vector3.new(2.0, 1.85, 0), Color3.fromRGB(72, 76, 84), SHELL_MAT)
 		detail("Belt", Vector3.new(3.14, 0.55, 1.74), Vector3.new(0, -1.55, 0), Color3.fromRGB(44, 34, 26), PANTS_MAT)
 		detail("Buckle", Vector3.new(0.85, 0.7, 0.2), Vector3.new(0, -1.55, -0.92), Color3.fromRGB(200, 166, 86), Enum.Material.Metal)
-		detail("ClawL1", Vector3.new(0.3, 1.7, 0.36), Vector3.new(-2.3, -2.35, -0.25), BONE_COLOR, BONE_MAT)
-		detail("ClawL2", Vector3.new(0.3, 1.9, 0.36), Vector3.new(-2.0, -2.45, -0.3), BONE_COLOR, BONE_MAT)
-		detail("ClawL3", Vector3.new(0.3, 1.7, 0.36), Vector3.new(-1.7, -2.35, -0.25), BONE_COLOR, BONE_MAT)
-		detail("ClawR1", Vector3.new(0.3, 1.7, 0.36), Vector3.new(1.7, -2.35, -0.25), BONE_COLOR, BONE_MAT)
-		detail("ClawR2", Vector3.new(0.3, 1.9, 0.36), Vector3.new(2.0, -2.45, -0.3), BONE_COLOR, BONE_MAT)
-		detail("ClawR3", Vector3.new(0.3, 1.7, 0.36), Vector3.new(2.3, -2.35, -0.25), BONE_COLOR, BONE_MAT)
-		detail("Jaw", Vector3.new(1.5, 0.5, 0.5), Vector3.new(0, 2.42, -0.9), skinDark, SKIN_MAT)
-		detail("Mouth", Vector3.new(1.2, 0.36, 0.16), Vector3.new(0, 2.46, -1.2), Color3.fromRGB(26, 44, 26), Enum.Material.Slate)
-		detail("ToothL", Vector3.new(0.28, 0.3, 0.14), Vector3.new(-0.4, 2.62, -1.28), BONE_COLOR, BONE_MAT)
-		detail("ToothR", Vector3.new(0.28, 0.3, 0.14), Vector3.new(0.4, 2.62, -1.28), BONE_COLOR, BONE_MAT)
-		detail("Hood", Vector3.new(2.2, 0.6, 1.2), Vector3.new(0, 3.95, 0.45), cloth, CLOTH_MAT)
-		detail("FootL", Vector3.new(1.35, 0.56, 2.0), Vector3.new(-0.95, -5.82, -0.45), Color3.fromRGB(28, 30, 32), PANTS_MAT)
-		detail("FootR", Vector3.new(1.35, 0.56, 2.0), Vector3.new(0.95, -5.82, -0.45), Color3.fromRGB(28, 30, 32), PANTS_MAT)
+		attach("ArmL", detail("ClawL1", Vector3.new(0.3, 1.7, 0.36), Vector3.new(-2.3, -2.35, -0.25), BONE_COLOR, BONE_MAT))
+		attach("ArmL", detail("ClawL2", Vector3.new(0.3, 1.9, 0.36), Vector3.new(-2.0, -2.45, -0.3), BONE_COLOR, BONE_MAT))
+		attach("ArmL", detail("ClawL3", Vector3.new(0.3, 1.7, 0.36), Vector3.new(-1.7, -2.35, -0.25), BONE_COLOR, BONE_MAT))
+		attach("ArmR", detail("ClawR1", Vector3.new(0.3, 1.7, 0.36), Vector3.new(1.7, -2.35, -0.25), BONE_COLOR, BONE_MAT))
+		attach("ArmR", detail("ClawR2", Vector3.new(0.3, 1.9, 0.36), Vector3.new(2.0, -2.45, -0.3), BONE_COLOR, BONE_MAT))
+		attach("ArmR", detail("ClawR3", Vector3.new(0.3, 1.7, 0.36), Vector3.new(2.3, -2.35, -0.25), BONE_COLOR, BONE_MAT))
+		detail("Jaw", Vector3.new(1.45, 0.5, 0.55), Vector3.new(0, 2.5, -0.72), skinDark, SKIN_MAT)
+		detail("Mouth", Vector3.new(1.1, 0.34, 0.16), Vector3.new(0, 2.54, -1.06), Color3.fromRGB(26, 44, 26), Enum.Material.Slate)
+		detail("ToothL", Vector3.new(0.26, 0.28, 0.14), Vector3.new(-0.36, 2.62, -1.16), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.26, 0.28, 0.14), Vector3.new(0.36, 2.62, -1.16), BONE_COLOR, BONE_MAT)
+		blob("Hood", Vector3.new(2.12, 2.0, 2.05), Vector3.new(0, 3.14, 0.2), cloth, CLOTH_MAT)
+		blob("HoodPeak", Vector3.new(0.86, 0.72, 0.9), Vector3.new(0, 4.02, 0.5), cloth, CLOTH_MAT)
+		attach("LegL", detail("FootL", Vector3.new(1.35, 0.56, 2.0), Vector3.new(-0.95, -5.82, -0.45), Color3.fromRGB(28, 30, 32), PANTS_MAT))
+		attach("LegR", detail("FootR", Vector3.new(1.35, 0.56, 2.0), Vector3.new(0.95, -5.82, -0.45), Color3.fromRGB(28, 30, 32), PANTS_MAT))
 
 		local eyeColor = Color3.fromRGB(180, 255, 90)
-		eye(-0.45, 3.0, -1.03, 0.5, 0.3, eyeColor)
-		eye(0.45, 3.0, -1.03, 0.5, 0.3, eyeColor)
+		faceEye(headPos, headR, -0.42, 0.1, 0.46, 0.28, eyeColor)
+		faceEye(headPos, headR, 0.42, 0.1, 0.46, 0.28, eyeColor)
 	elseif variant == "boss3" then
 		local skin = Color3.fromRGB(96, 52, 128)
 		local skinDark = Color3.fromRGB(68, 34, 96)
 		local armor = Color3.fromRGB(42, 38, 54)
 		local glow = Color3.fromRGB(255, 70, 190)
 
+		local headPos = Vector3.new(0, 3.8, 0)
+		local headR = 1.5
 		torso = add("Torso", Vector3.new(5.0, 4.6, 2.6), Vector3.new(0, 0, 0), skin, Enum.Material.Slate)
-		add("Head", Vector3.new(3.0, 3.0, 3.0), Vector3.new(0, 3.8, 0), skin, Enum.Material.Slate)
+		roundHead(Vector3.new(3.0, 3.0, 3.0), headPos, skin, Enum.Material.Slate)
 		-- 3 arms
 		add("ArmL", Vector3.new(1.5, 4.2, 1.5), Vector3.new(-3.3, 0.2, 0), skinDark, Enum.Material.Slate)
 		add("ArmR", Vector3.new(1.5, 4.2, 1.5), Vector3.new(3.3, 0.2, 0), skinDark, Enum.Material.Slate)
@@ -4236,27 +4343,27 @@ local function buildZombieModel(variant)
 		detail("SpikeR2", Vector3.new(0.44, 1.1, 0.44), Vector3.new(3.1, 3.35, 0.3), BONE_COLOR, BONE_MAT)
 		detail("ArmPlateL", Vector3.new(1.8, 1.4, 1.8), Vector3.new(-3.3, 1.45, 0), armor, SHELL_MAT)
 		detail("ArmPlateR", Vector3.new(1.8, 1.4, 1.8), Vector3.new(3.3, 1.45, 0), armor, SHELL_MAT)
-		detail("MidClaw", Vector3.new(1.0, 0.9, 1.0), Vector3.new(0, -2.5, -2.0), BONE_COLOR, BONE_MAT)
-		detail("HandL", Vector3.new(1.65, 0.8, 1.65), Vector3.new(-3.3, -2.2, 0), skinDark, Enum.Material.Slate)
-		detail("HandR", Vector3.new(1.65, 0.8, 1.65), Vector3.new(3.3, -2.2, 0), skinDark, Enum.Material.Slate)
-		detail("ShinFL", Vector3.new(1.7, 1.4, 0.4), Vector3.new(-1.35, -3.3, -1.95), armor, SHELL_MAT)
-		detail("ShinFR", Vector3.new(1.7, 1.4, 0.4), Vector3.new(1.35, -3.3, -1.95), armor, SHELL_MAT)
-		detail("HornL", Vector3.new(0.55, 0.8, 0.55), Vector3.new(-0.95, 5.4, 0), BONE_COLOR, BONE_MAT)
-		detail("HornR", Vector3.new(0.55, 0.8, 0.55), Vector3.new(0.95, 5.4, 0), BONE_COLOR, BONE_MAT)
-		detail("Jaw", Vector3.new(2.2, 0.65, 0.7), Vector3.new(0, 2.78, -1.28), skinDark, Enum.Material.Slate)
-		detail("Mouth", Vector3.new(1.8, 0.45, 0.2), Vector3.new(0, 2.82, -1.66), glow, Enum.Material.Neon)
-		detail("ToothL", Vector3.new(0.34, 0.42, 0.16), Vector3.new(-0.55, 2.5, -1.75), BONE_COLOR, BONE_MAT)
-		detail("ToothC", Vector3.new(0.34, 0.42, 0.16), Vector3.new(0, 2.48, -1.78), BONE_COLOR, BONE_MAT)
-		detail("ToothR", Vector3.new(0.34, 0.42, 0.16), Vector3.new(0.55, 2.5, -1.75), BONE_COLOR, BONE_MAT)
-		detail("FootFL", Vector3.new(1.6, 0.5, 2.2), Vector3.new(-1.35, -6.0, -1.45), Color3.fromRGB(28, 24, 34), PANTS_MAT)
-		detail("FootFR", Vector3.new(1.6, 0.5, 2.2), Vector3.new(1.35, -6.0, -1.45), Color3.fromRGB(28, 24, 34), PANTS_MAT)
-		detail("FootBL", Vector3.new(1.6, 0.5, 2.2), Vector3.new(-1.35, -6.0, 1.25), Color3.fromRGB(28, 24, 34), PANTS_MAT)
-		detail("FootBR", Vector3.new(1.6, 0.5, 2.2), Vector3.new(1.35, -6.0, 1.25), Color3.fromRGB(28, 24, 34), PANTS_MAT)
+		attach("ArmMid", detail("MidClaw", Vector3.new(1.0, 0.9, 1.0), Vector3.new(0, -2.5, -2.0), BONE_COLOR, BONE_MAT))
+		attach("ArmL", detail("HandL", Vector3.new(1.65, 0.8, 1.65), Vector3.new(-3.3, -2.2, 0), skinDark, Enum.Material.Slate))
+		attach("ArmR", detail("HandR", Vector3.new(1.65, 0.8, 1.65), Vector3.new(3.3, -2.2, 0), skinDark, Enum.Material.Slate))
+		attach("LegFL", detail("ShinFL", Vector3.new(1.7, 1.4, 0.4), Vector3.new(-1.35, -3.3, -1.95), armor, SHELL_MAT))
+		attach("LegFR", detail("ShinFR", Vector3.new(1.7, 1.4, 0.4), Vector3.new(1.35, -3.3, -1.95), armor, SHELL_MAT))
+		tilted("HornL", Vector3.new(0.55, 0.9, 0.55), Vector3.new(-0.92, 5.25, -0.1), BONE_COLOR, BONE_MAT, 0, 0, 0.28)
+		tilted("HornR", Vector3.new(0.55, 0.9, 0.55), Vector3.new(0.92, 5.25, -0.1), BONE_COLOR, BONE_MAT, 0, 0, -0.28)
+		detail("Jaw", Vector3.new(2.0, 0.62, 0.7), Vector3.new(0, 2.98, -0.98), skinDark, Enum.Material.Slate)
+		detail("Mouth", Vector3.new(1.6, 0.4, 0.2), Vector3.new(0, 3.06, -1.4), glow, Enum.Material.Neon)
+		detail("ToothL", Vector3.new(0.34, 0.38, 0.16), Vector3.new(-0.5, 2.9, -1.46), BONE_COLOR, BONE_MAT)
+		detail("ToothC", Vector3.new(0.34, 0.38, 0.16), Vector3.new(0, 2.88, -1.48), BONE_COLOR, BONE_MAT)
+		detail("ToothR", Vector3.new(0.34, 0.38, 0.16), Vector3.new(0.5, 2.9, -1.46), BONE_COLOR, BONE_MAT)
+		attach("LegFL", detail("FootFL", Vector3.new(1.6, 0.5, 2.2), Vector3.new(-1.35, -6.0, -1.45), Color3.fromRGB(28, 24, 34), PANTS_MAT))
+		attach("LegFR", detail("FootFR", Vector3.new(1.6, 0.5, 2.2), Vector3.new(1.35, -6.0, -1.45), Color3.fromRGB(28, 24, 34), PANTS_MAT))
+		attach("LegBL", detail("FootBL", Vector3.new(1.6, 0.5, 2.2), Vector3.new(-1.35, -6.0, 1.25), Color3.fromRGB(28, 24, 34), PANTS_MAT))
+		attach("LegBR", detail("FootBR", Vector3.new(1.6, 0.5, 2.2), Vector3.new(1.35, -6.0, 1.25), Color3.fromRGB(28, 24, 34), PANTS_MAT))
 
 		local eyeColor = Color3.fromRGB(255, 70, 190)
-		eye(-0.85, 3.95, -1.53, 0.55, 0.35, eyeColor)
-		eye(0, 3.95, -1.53, 0.55, 0.35, eyeColor)
-		eye(0.85, 3.95, -1.53, 0.55, 0.35, eyeColor)
+		faceEye(headPos, headR, -0.72, 0.15, 0.52, 0.34, eyeColor)
+		faceEye(headPos, headR, 0, 0.2, 0.5, 0.34, eyeColor)
+		faceEye(headPos, headR, 0.72, 0.15, 0.52, 0.34, eyeColor)
 	elseif variant == "doctor" then
 		local coat = Color3.fromRGB(232, 236, 238)
 		local coatShade = Color3.fromRGB(196, 204, 208)
@@ -4268,8 +4375,10 @@ local function buildZombieModel(variant)
 		local silver = Color3.fromRGB(196, 202, 210)
 		local darkMetal = Color3.fromRGB(40, 44, 52)
 
+		local headPos = Vector3.new(0, 2.35, 0)
+		local headR = 0.85
 		torso = add("Torso", Vector3.new(2.3, 3.0, 1.3), Vector3.new(0, 0, 0), coat, CLOTH_MAT)
-		add("Head", Vector3.new(1.7, 1.7, 1.7), Vector3.new(0, 2.35, 0), skin, SKIN_MAT)
+		roundHead(Vector3.new(1.7, 1.7, 1.7), headPos, skin, SKIN_MAT)
 		add("ArmL", Vector3.new(0.8, 3.0, 0.8), Vector3.new(-1.55, 0.2, 0), coat, CLOTH_MAT)
 		add("ArmR", Vector3.new(0.8, 3.0, 0.8), Vector3.new(1.55, 0.2, 0), coat, CLOTH_MAT)
 		add("LegL", Vector3.new(0.95, 2.6, 0.95), Vector3.new(-0.62, -2.8, 0), pants, PANTS_MAT)
@@ -4294,43 +4403,45 @@ local function buildZombieModel(variant)
 		detail("Badge", Vector3.new(0.36, 0.44, 0.08), Vector3.new(-0.78, 0.75, -0.68), Color3.fromRGB(206, 172, 76), Enum.Material.Metal)
 		detail("Pocket", Vector3.new(0.5, 0.12, 0.06), Vector3.new(0.62, 0.42, -0.66), coatShade, CLOTH_MAT)
 
-		-- head: hair, surgical cap, head mirror, mask, brows
-		detail("Hair", Vector3.new(1.8, 0.55, 1.8), Vector3.new(0, 3.0, 0.08), hair, CLOTH_MAT)
-		detail("HairBack", Vector3.new(1.76, 0.9, 0.3), Vector3.new(0, 2.6, 0.86), hair, CLOTH_MAT)
-		detail("Cap", Vector3.new(1.8, 0.36, 1.8), Vector3.new(0, 3.14, 0.02), Color3.fromRGB(170, 208, 210), CLOTH_MAT)
-		ball("MirrorRim", 0.78, Vector3.new(0, 2.86, -0.86), darkMetal, Enum.Material.Metal)
-		ball("HeadMirror", 0.62, Vector3.new(0, 2.86, -0.98), Color3.fromRGB(190, 225, 235), Enum.Material.Glass, { transparency = 0.15 })
-		ball("MirrorGlint", 0.2, Vector3.new(-0.1, 2.95, -1.25), Color3.fromRGB(230, 250, 255), Enum.Material.Neon)
-		detail("Mask", Vector3.new(1.6, 0.62, 0.36), Vector3.new(0, 2.04, -0.78), Color3.fromRGB(176, 204, 214), CLOTH_MAT)
-		detail("MaskStrapTop", Vector3.new(1.76, 0.1, 1.76), Vector3.new(0, 2.3, 0), Color3.fromRGB(176, 204, 214), CLOTH_MAT)
-		detail("MaskStrapBottom", Vector3.new(1.76, 0.1, 1.76), Vector3.new(0, 1.84, 0), Color3.fromRGB(176, 204, 214), CLOTH_MAT)
-		detail("BrowL", Vector3.new(0.5, 0.1, 0.1), Vector3.new(-0.38, 2.57, -0.88), hair, CLOTH_MAT)
-		detail("BrowR", Vector3.new(0.5, 0.1, 0.1), Vector3.new(0.38, 2.57, -0.88), hair, CLOTH_MAT)
+		-- head: round skull with a wrapped hair cap, surgical cap, forehead
+		-- mirror, curved mask + side straps and brows seated on the sphere
+		blob("Hair", Vector3.new(1.74, 1.66, 1.76), Vector3.new(0, 2.5, 0.13), hair, CLOTH_MAT)
+		blob("HairBack", Vector3.new(1.5, 1.1, 0.95), Vector3.new(0, 2.05, 0.42), hair, CLOTH_MAT)
+		blob("Cap", Vector3.new(1.76, 1.5, 1.78), Vector3.new(0, 2.74, 0.04), Color3.fromRGB(170, 208, 210), CLOTH_MAT)
+		ball("MirrorRim", 0.62, Vector3.new(0, 2.88, -0.72), darkMetal, Enum.Material.Metal)
+		ball("HeadMirror", 0.5, Vector3.new(0, 2.88, -0.81), Color3.fromRGB(190, 225, 235), Enum.Material.Glass, { transparency = 0.15 })
+		ball("MirrorGlint", 0.17, Vector3.new(-0.08, 2.92, -1.04), Color3.fromRGB(230, 250, 255), Enum.Material.Neon)
+		local maskColor = Color3.fromRGB(176, 204, 214)
+		faceDetail("Mask", headPos, headR, 0, -0.34, Vector3.new(1.15, 0.5, 0.2), maskColor, CLOTH_MAT, 0.02)
+		faceDetail("MaskStrapL", headPos, headR, -0.74, -0.2, Vector3.new(0.09, 0.26, 0.06), maskColor, CLOTH_MAT, 0.01)
+		faceDetail("MaskStrapR", headPos, headR, 0.74, -0.2, Vector3.new(0.09, 0.26, 0.06), maskColor, CLOTH_MAT, 0.01)
+		faceDetail("BrowL", headPos, headR, -0.36, 0.22, Vector3.new(0.5, 0.1, 0.1), hair, CLOTH_MAT, 0.012)
+		faceDetail("BrowR", headPos, headR, 0.36, 0.22, Vector3.new(0.5, 0.1, 0.1), hair, CLOTH_MAT, 0.012)
 
 		-- stethoscope
 		detail("StethL", Vector3.new(0.1, 0.95, 0.1), Vector3.new(-0.48, 1.05, -0.7), darkMetal, Enum.Material.Metal)
 		detail("StethR", Vector3.new(0.1, 0.95, 0.1), Vector3.new(0.48, 1.05, -0.7), darkMetal, Enum.Material.Metal)
 		ball("StethChest", 0.34, Vector3.new(0.48, 0.52, -0.74), silver, Enum.Material.Metal)
 
-		-- gloves and shoes
-		detail("GloveL", Vector3.new(0.86, 0.62, 0.86), Vector3.new(-1.55, -1.5, -0.05), glove, Enum.Material.Rubber)
-		detail("GloveR", Vector3.new(0.86, 0.62, 0.86), Vector3.new(1.55, -1.5, -0.05), glove, Enum.Material.Rubber)
-		detail("CuffL", Vector3.new(0.9, 0.16, 0.9), Vector3.new(-1.55, -1.17, -0.02), coatShade, CLOTH_MAT)
-		detail("CuffR", Vector3.new(0.9, 0.16, 0.9), Vector3.new(1.55, -1.17, -0.02), coatShade, CLOTH_MAT)
-		detail("ShoeL", Vector3.new(1.0, 0.42, 1.45), Vector3.new(-0.62, -3.9, -0.2), Color3.fromRGB(24, 24, 28), PANTS_MAT)
-		detail("ShoeR", Vector3.new(1.0, 0.42, 1.45), Vector3.new(0.62, -3.9, -0.2), Color3.fromRGB(24, 24, 28), PANTS_MAT)
+		-- gloves, held weapons and shoes follow their limb when it swings
+		attach("ArmL", detail("GloveL", Vector3.new(0.86, 0.62, 0.86), Vector3.new(-1.55, -1.5, -0.05), glove, Enum.Material.Rubber))
+		attach("ArmR", detail("GloveR", Vector3.new(0.86, 0.62, 0.86), Vector3.new(1.55, -1.5, -0.05), glove, Enum.Material.Rubber))
+		attach("ArmL", detail("CuffL", Vector3.new(0.9, 0.16, 0.9), Vector3.new(-1.55, -1.17, -0.02), coatShade, CLOTH_MAT))
+		attach("ArmR", detail("CuffR", Vector3.new(0.9, 0.16, 0.9), Vector3.new(1.55, -1.17, -0.02), coatShade, CLOTH_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(1.0, 0.42, 1.45), Vector3.new(-0.62, -3.9, -0.2), Color3.fromRGB(24, 24, 28), PANTS_MAT))
+		attach("LegR", detail("ShoeR", Vector3.new(1.0, 0.42, 1.45), Vector3.new(0.62, -3.9, -0.2), Color3.fromRGB(24, 24, 28), PANTS_MAT))
 
 		-- giant syringe in the right hand and a scalpel in the left
-		detail("SyringeTop", Vector3.new(0.52, 0.16, 0.52), Vector3.new(1.55, -1.12, -0.35), darkMetal, Enum.Material.Metal)
-		detail("SyringePlunger", Vector3.new(0.22, 0.72, 0.22), Vector3.new(1.55, -1.5, -0.35), silver, Enum.Material.Metal)
-		detail("SyringeBarrel", Vector3.new(0.36, 1.55, 0.36), Vector3.new(1.55, -2.6, -0.35), Color3.fromRGB(206, 232, 228), Enum.Material.Glass, { transparency = 0.35 })
-		detail("SyringeFluid", Vector3.new(0.26, 1.15, 0.26), Vector3.new(1.55, -2.72, -0.35), toxic, Enum.Material.Neon)
-		detail("SyringeNeedle", Vector3.new(0.08, 0.8, 0.08), Vector3.new(1.55, -3.75, -0.35), silver, Enum.Material.Metal)
-		detail("Scalpel", Vector3.new(0.1, 0.9, 0.1), Vector3.new(-1.55, -2.2, -0.3), silver, Enum.Material.Metal)
+		attach("ArmR", detail("SyringeTop", Vector3.new(0.52, 0.16, 0.52), Vector3.new(1.55, -1.12, -0.35), darkMetal, Enum.Material.Metal))
+		attach("ArmR", detail("SyringePlunger", Vector3.new(0.22, 0.72, 0.22), Vector3.new(1.55, -1.5, -0.35), silver, Enum.Material.Metal))
+		attach("ArmR", detail("SyringeBarrel", Vector3.new(0.36, 1.55, 0.36), Vector3.new(1.55, -2.6, -0.35), Color3.fromRGB(206, 232, 228), Enum.Material.Glass, { transparency = 0.35 }))
+		attach("ArmR", detail("SyringeFluid", Vector3.new(0.26, 1.15, 0.26), Vector3.new(1.55, -2.72, -0.35), toxic, Enum.Material.Neon))
+		attach("ArmR", detail("SyringeNeedle", Vector3.new(0.08, 0.8, 0.08), Vector3.new(1.55, -3.75, -0.35), silver, Enum.Material.Metal))
+		attach("ArmL", detail("Scalpel", Vector3.new(0.1, 0.9, 0.1), Vector3.new(-1.55, -2.2, -0.3), silver, Enum.Material.Metal))
 
 		local eyeColor = Color3.fromRGB(110, 245, 140)
-		eye(-0.38, 2.42, -0.87, 0.26, 0.16, eyeColor)
-		eye(0.38, 2.42, -0.87, 0.26, 0.16, eyeColor)
+		faceEye(headPos, headR, -0.36, 0.07, 0.26, 0.16, eyeColor)
+		faceEye(headPos, headR, 0.36, 0.07, 0.26, 0.16, eyeColor)
 	elseif variant == "mech" then
 		local dark = Color3.fromRGB(34, 38, 46)
 		local armor = Color3.fromRGB(52, 58, 70)
@@ -4339,21 +4450,11 @@ local function buildZombieModel(variant)
 		local glow = Color3.fromRGB(255, 80, 40)
 		local ventGlow = Color3.fromRGB(255, 130, 50)
 
-		local armLeftPivot = Vector3.new(-12.5, 14, 0)
-		local armRightPivot = Vector3.new(12.5, 14, 0)
+		-- v63: arm attachments share the ArmL / ArmR pivot, phase and swing
+		-- through attach(), so forearms, fists, claws and cannon follow the arm.
 		local function armDetail(name, size, offset, color, material, side)
 			local part = detail(name, size, offset, color, material)
-			local pivot = side < 0 and armLeftPivot or armRightPivot
-			table.insert(anim, {
-				part = part,
-				pivot = pivot,
-				link = offset - pivot,
-				phase = side < 0 and math.pi or 0,
-				swing = 0.42,
-				kind = "armDetail",
-				side = side,
-			})
-			return part
+			return attach(side < 0 and "ArmL" or "ArmR", part)
 		end
 
 		torso = add("Torso", Vector3.new(18, 20, 9), Vector3.new(0, 0, 0), dark, SHELL_MAT)
@@ -4392,13 +4493,14 @@ local function buildZombieModel(variant)
 		detail("RagFront2", Vector3.new(5, 7.5, 0.7), Vector3.new(4.6, -13.8, -4.2), cloth, CLOTH_MAT)
 		detail("RagBack", Vector3.new(12, 13, 0.8), Vector3.new(0, -3.5, 4.9), cloth, CLOTH_MAT)
 
-		-- legs, knees, feet and claws
+		-- legs, knees, feet and claws follow their Mech leg when it swings
 		for _, side in ipairs({ -1, 1 }) do
 			local lx = side * 5.5
-			detail("Knee", Vector3.new(6.6, 3.2, 7.2), Vector3.new(lx, -15.5, -0.3), armor, PLATE_MAT)
-			detail("Foot", Vector3.new(7, 3.2, 10.5), Vector3.new(lx, -32.3, -1.6), Color3.fromRGB(22, 24, 30), Enum.Material.Metal)
+			local legName = side < 0 and "LegL" or "LegR"
+			attach(legName, detail("Knee", Vector3.new(6.6, 3.2, 7.2), Vector3.new(lx, -15.5, -0.3), armor, PLATE_MAT))
+			attach(legName, detail("Foot", Vector3.new(7, 3.2, 10.5), Vector3.new(lx, -32.3, -1.6), Color3.fromRGB(22, 24, 30), Enum.Material.Metal))
 			for _, dx in ipairs({ -2.2, 0, 2.2 }) do
-				detail("ToeClaw", Vector3.new(1.1, 1.3, 2.6), Vector3.new(lx + dx, -32.4, -6.8), metalLight, Enum.Material.Metal)
+				attach(legName, detail("ToeClaw", Vector3.new(1.1, 1.3, 2.6), Vector3.new(lx + dx, -32.4, -6.8), metalLight, Enum.Material.Metal))
 			end
 		end
 
@@ -4520,8 +4622,10 @@ local function buildZombieModel(variant)
 		tilted("BeakTip", Vector3.new(0.12, 0.1, 0.26), Vector3.new(0, 0.2, -1.78), Color3.fromRGB(190, 132, 46), Enum.Material.SmoothPlastic, -0.3, 0, 0)
 	else
 		-- Normal zombie: smooth classic green zombie with torn shirt and trousers.
+		local headPos = Vector3.new(0, 1.5, 0)
+		local headR = 0.575
 		torso = add("Torso", Vector3.new(1.8, 1.8, 0.9), Vector3.new(0, 0, 0), Z_SHIRT, Z_MAT)
-		add("Head", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.5, 0), Z_SKIN, Z_MAT)
+		roundHead(Vector3.new(1.15, 1.15, 1.15), headPos, Z_SKIN, Z_MAT)
 		add("ArmL", Vector3.new(0.5, 1.7, 0.5), Vector3.new(-1.15, -0.15, 0), Z_SKIN, Z_MAT)
 		add("ArmR", Vector3.new(0.5, 1.7, 0.5), Vector3.new(1.15, -0.15, 0), Z_SKIN, Z_MAT)
 		add("LegL", Vector3.new(0.7, 1.7, 0.7), Vector3.new(-0.5, -1.75, 0), Z_PANTS, Z_MAT)
@@ -4535,18 +4639,18 @@ local function buildZombieModel(variant)
 		detail("HemL", Vector3.new(0.46, 0.34, 0.08), Vector3.new(-0.5, -0.98, -0.44), Z_SHIRT, Z_MAT)
 		detail("HemR", Vector3.new(0.38, 0.28, 0.08), Vector3.new(0.45, -0.95, -0.44), Z_SHIRT, Z_MAT)
 		detail("HemBack", Vector3.new(0.42, 0.3, 0.08), Vector3.new(-0.2, -0.97, 0.44), Z_SHIRT, Z_MAT)
-		detail("HandL", Vector3.new(0.54, 0.34, 0.54), Vector3.new(-1.15, -0.95, -0.04), Z_SKIN_DARK, Z_MAT)
-		detail("HandR", Vector3.new(0.54, 0.34, 0.54), Vector3.new(1.15, -0.95, -0.04), Z_SKIN_DARK, Z_MAT)
-		detail("KneeRip", Vector3.new(0.36, 0.32, 0.08), Vector3.new(-0.5, -2.1, -0.36), Z_SKIN, Z_MAT)
-		detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), Z_SHOE, Z_MAT)
-		detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), Z_SHOE, Z_MAT)
+		attach("ArmL", detail("HandL", Vector3.new(0.54, 0.34, 0.54), Vector3.new(-1.15, -0.95, -0.04), Z_SKIN_DARK, Z_MAT))
+		attach("ArmR", detail("HandR", Vector3.new(0.54, 0.34, 0.54), Vector3.new(1.15, -0.95, -0.04), Z_SKIN_DARK, Z_MAT))
+		attach("LegL", detail("KneeRip", Vector3.new(0.36, 0.32, 0.08), Vector3.new(-0.5, -2.1, -0.36), Z_SKIN, Z_MAT))
+		attach("LegL", detail("ShoeL", Vector3.new(0.74, 0.34, 0.92), Vector3.new(-0.5, -2.44, -0.08), Z_SHOE, Z_MAT))
+		attach("LegR", detail("ShoeR", Vector3.new(0.74, 0.34, 0.92), Vector3.new(0.5, -2.44, -0.08), Z_SHOE, Z_MAT))
 
 		-- v61 detailing: collar, belt, hair, brows, blood smear, ribs and glints
 		dressClassicHumanoid(Z_SKIN, Z_SKIN_DARK, Z_EYE_GLINT)
 
-		eye(-0.26, 1.58, -0.59, 0.18, 0.14, Z_EYE, Z_MAT)
-		eye(0.26, 1.58, -0.59, 0.18, 0.14, Z_EYE, Z_MAT)
-		detail("Mouth", Vector3.new(0.46, 0.11, 0.06), Vector3.new(0, 1.24, -0.585), Z_MOUTH, Z_MAT)
+		faceEye(headPos, headR, -0.26, 0.08, 0.18, 0.14, Z_EYE, Z_MAT)
+		faceEye(headPos, headR, 0.26, 0.08, 0.18, 0.14, Z_EYE, Z_MAT)
+		faceDetail("Mouth", headPos, headR, 0, -0.26, Vector3.new(0.4, 0.11, 0.06), Z_MOUTH, Z_MAT, 0.016)
 	end
 
 	-- v61: switch the classic variants from flat SmoothPlastic to Roblox's
@@ -5154,6 +5258,10 @@ spawnZombieAt = function(position, kind, building, variant)
 		animScale = animScale,
 		walkPhase = math.random() * 6.28,
 		walkBlend = 0,
+		-- v63: every zombie picks which arm reaches and which leg drags (plus a
+		-- phase seed for the body roll), so a crowd shambles unevenly.
+		gaitReach = math.random() < 0.5 and -1 or 1,
+		gaitSeed = math.random() * 6.28,
 		attackAt = -10,
 		floorY = floorY,
 		special = nil,
@@ -6044,6 +6152,72 @@ do
 		zombie.special = nil
 	end
 
+	-- v63: per-variant shamble feel. hunch/roll are radians applied to the
+	-- whole body while walking; reach is the forward angle of the reaching arm
+	-- before animScale; stride is the normal leg swing; twist splays arms and
+	-- turns the dragging foot outward; bounce is a small step-synced lift.
+	State.zombieGait = {
+		normal = { hunch = 0.17, roll = 0.105, reach = 1.05, stride = 0.5, twist = 0.12, bounce = 0.08 },
+		sprinter = { hunch = 0.15, roll = 0.12, reach = 1.0, stride = 0.54, twist = 0.14, bounce = 0.1 },
+		runner = { hunch = 0.14, roll = 0.13, reach = 0.92, stride = 0.56, twist = 0.16, bounce = 0.1 },
+		crawler = { hunch = 0.03, roll = 0.14, reach = 0.14, stride = 0.5, twist = 0, bounce = 0.04, crawl = true },
+		brute = { hunch = 0.2, roll = 0.1, reach = 1.08, stride = 0.48, twist = 0.14, bounce = 0.09 },
+		spitter = { hunch = 0.15, roll = 0.09, reach = 1.0, stride = 0.46, twist = 0.12, bounce = 0.07 },
+		bloater = { hunch = 0.12, roll = 0.13, reach = 0.78, stride = 0.42, twist = 0.26, bounce = 0.09 },
+		stalker = { hunch = 0.16, roll = 0.07, reach = 1.15, stride = 0.5, twist = 0.08, bounce = 0.06 },
+		juggernaut = { hunch = 0.18, roll = 0.11, reach = 0.85, stride = 0.42, twist = 0.16, bounce = 0.1 },
+		hivemother = { hunch = 0.12, roll = 0.11, reach = 1.0, stride = 0.46, twist = 0.13, bounce = 0.08 },
+		boss1 = { hunch = 0.16, roll = 0.09, reach = 0.9, stride = 0.48, twist = 0.14, bounce = 0.1 },
+		boss2 = { hunch = 0.14, roll = 0.11, reach = 1.0, stride = 0.5, twist = 0.12, bounce = 0.09 },
+		boss3 = { hunch = 0.15, roll = 0.1, reach = 0.95, stride = 0.46, twist = 0.15, bounce = 0.1 },
+		doctor = { hunch = 0.16, roll = 0.09, reach = 0.95, stride = 0.5, twist = 0.12, bounce = 0.08 },
+		mech = { hunch = 0.045, roll = 0.03, reach = 0.42, stride = 0.5, twist = 0.05, bounce = 0.05 },
+		-- Dogs use State.animateDog; this profile only keeps stunned dogs' legs
+		-- near their old swing (animateZombie runs while a dog is in a trap).
+		dog = { hunch = 0, roll = 0, reach = 0, stride = 0.55, twist = 0, bounce = 0 },
+	}
+
+	-- v63: body shamble offset for walking humanoid zombies. The whole model
+	-- leans forward (hunch) and rolls side to side with the uneven stride,
+	-- pivoting around a point at foot level so the feet stay planted; a small
+	-- bounce peaks once per step. `blend` is walkBlend (0 idle .. 1 walking).
+	State.zombieShamble = function(zombie, blend)
+		blend = math.clamp(blend or 0, 0, 1)
+		if blend <= 0.001 then
+			return CFrame.identity
+		end
+		local profile = State.zombieGait[zombie.variant or "normal"] or State.zombieGait.normal
+		local legs = math.max(1, (zombie.baseY or 2.6) - (zombie.floorY or 0))
+		local phase = zombie.walkPhase or 0
+		local seed = zombie.gaitSeed or 0
+		local hunch = profile.hunch * blend
+		local roll = math.sin(phase + seed) * profile.roll * blend
+		local bounce = math.abs(math.sin(phase + seed * 0.5)) * profile.bounce * blend
+		return CFrame.new(0, -legs + bounce, 0) * CFrame.Angles(-hunch, 0, roll) * CFrame.new(0, legs, 0)
+	end
+
+	-- v63: stand a walking zombie back upright once it stops (or starts a boss
+	-- special / gets stunned), so a mid-stride side roll never freezes in place.
+	State.zombieStandUpright = function(zombie)
+		if not zombie.shambleLean then
+			return
+		end
+		zombie.shambleLean = nil
+		if not zombie.model or not zombie.model.Parent then
+			return
+		end
+		local pivot = zombie.model:GetPivot()
+		local dir = pivot.LookVector
+		local flat = Vector3.new(dir.X, 0, dir.Z)
+		if flat.Magnitude < 0.01 then
+			flat = Vector3.new(0, 0, -1)
+		else
+			flat = flat.Unit
+		end
+		local basePos = Vector3.new(pivot.Position.X, zombie.baseY or pivot.Position.Y, pivot.Position.Z)
+		zombie.model:PivotTo(CFrame.lookAt(basePos, basePos + flat))
+	end
+
 	animateZombie = function(zombie, now, delta, moving)
 		local anim = zombie.anim
 		if not anim or #anim == 0 then
@@ -6159,10 +6333,27 @@ do
 			end
 		end
 
+		-- v63 zombie gait: one arm reaches out in front with a slow grasping
+		-- wave, the other hangs limp and trails; the opposite leg drags with a
+		-- short trailing swing and a turned-out foot. Variant profiles tune how
+		-- deep the hunch/roll is and how wide the stride swings. Limb details
+		-- (hands, shoes, claws, weapons, armour) are in `anim` with the same
+		-- pivot/phase/swing as their limb, so they follow the same angle/twist.
 		local pivotCF = zombie.model:GetPivot()
+		local profile = State.zombieGait[zombie.variant or "normal"] or State.zombieGait.normal
+		local reachSide = zombie.gaitReach or 1
+		local dragSide = -reachSide
+		local seed = zombie.gaitSeed or 0
 		for _, limb in ipairs(anim) do
 			local kind = limb.kind
-			local isArm = kind == "arm" or kind == "armDetail"
+			local baseKind = kind
+			if kind == "armDetail" then
+				baseKind = "arm"
+			elseif kind == "legDetail" then
+				baseKind = "leg"
+			end
+			local isArm = baseKind == "arm"
+			local isLeg = baseKind == "leg"
 			local override = nil
 			if isArm then
 				if limb.side and limb.side < 0 and armLeftOverride ~= nil then
@@ -6172,7 +6363,7 @@ do
 				else
 					override = armOverride
 				end
-			elseif kind == "leg" then
+			elseif isLeg then
 				if limb.side and limb.side < 0 and legLeftOverride ~= nil then
 					override = legLeftOverride
 				elseif limb.side and limb.side > 0 and legRightOverride ~= nil then
@@ -6181,26 +6372,58 @@ do
 					override = legOverride
 				end
 			end
-			local angle
+			local angle = 0
+			local twist = 0
 			if override ~= nil then
+				-- Boss special moves keep their hand-tuned poses; attached hands,
+				-- weapons and feet copy the same override so nothing detaches.
 				angle = override * scale
-				if kind == "arm" then
+				if isArm then
 					angle += math.sin(now * 2.2 + limb.phase) * 0.02
 				end
 			else
-				local limbPhase = limb.phase
-				local swing = limb.swing
-				if kind == "armDetail" then
-					limbPhase = (limb.side or 1) > 0 and 0 or math.pi
-					swing = 0.42
-				end
-				angle = math.sin(phase + limbPhase) * swing * blend * scale
-				if isArm and attackSwing > 0 then
-					angle += attackSwing * 0.9
+				local limbPhase = limb.phase or 0
+				local side = limb.side or 0
+				local raw = 0
+				if isArm then
+					if profile.crawl then
+						-- Crawler: both forelimbs scuttle low like a spider.
+						raw = (math.sin(phase + limbPhase) * limb.swing + profile.reach) * blend
+						twist = side * (0.08 + math.sin(phase + limbPhase) * 0.04) * blend
+					elseif side == reachSide then
+						-- Reaching arm: held out in front with a slow grasping wave.
+						local wave = math.sin(phase * 0.5 + seed + limbPhase) * 0.11
+							+ math.sin(phase + seed) * 0.07
+						raw = (profile.reach + wave) * blend
+						twist = side * (profile.twist + math.sin(phase * 0.5 + seed) * 0.04) * blend
+					else
+						-- Trailing arm: hangs limp, swings with a lagging limp wrist.
+						raw = (-0.16 + math.sin(phase + limbPhase + 0.4) * 0.26
+							+ math.sin(now * 1.5 + seed) * 0.05) * blend
+						twist = side * (profile.twist * 0.8 + math.sin(phase + limbPhase) * 0.03) * blend
+					end
+					angle = raw * scale
+					if attackSwing > 0 then
+						angle += attackSwing * 0.9
+					end
+				elseif isLeg then
+					if side == dragSide then
+						-- Dragging leg: short trailing swing, toe turned outward.
+						raw = (math.sin(phase + limbPhase) * profile.stride * 0.42 - 0.13
+							+ math.sin(phase * 0.5 + seed) * 0.05) * blend
+						twist = side * (profile.twist + 0.16 + math.sin(phase + limbPhase + 0.7) * 0.05) * blend
+					else
+						raw = math.sin(phase + limbPhase) * profile.stride * blend
+						twist = side * profile.twist * 0.35 * blend
+					end
+					angle = raw * scale
 				end
 			end
-			limb.part.CFrame = pivotCF * CFrame.new(limb.pivot)
-				* CFrame.Angles(angle, 0, 0) * CFrame.new(limb.link)
+			local cf = pivotCF * CFrame.new(limb.pivot) * CFrame.Angles(angle, 0, twist) * CFrame.new(limb.link)
+			if limb.rot then
+				cf = cf * limb.rot
+			end
+			limb.part.CFrame = cf
 		end
 
 		-- The poison tube is attached to the Mech's raised left hand.
@@ -25272,6 +25495,9 @@ RunService.Heartbeat:Connect(function(delta)
 		-- Stunned by a bear trap or clipped by a vehicle (v56): stand still and
 		-- recover instead of chasing, attacking or triggering specials.
 		if zombie.stunUntil and now < zombie.stunUntil then
+			if State.zombieStandUpright then
+				State.zombieStandUpright(zombie)
+			end
 			animateZombie(zombie, now, delta, false)
 			continue
 		end
@@ -25321,6 +25547,9 @@ RunService.Heartbeat:Connect(function(delta)
 		end
 
 		if updateBossSpecial(zombie, now, delta, targetPlayer, targetDistance) then
+			if State.zombieStandUpright then
+				State.zombieStandUpright(zombie)
+			end
 			local special = zombie.special
 			animateZombie(zombie, now, delta, special ~= nil and special.phase == "active")
 			continue
@@ -25664,11 +25893,21 @@ RunService.Heartbeat:Connect(function(delta)
 
 			if newPosition then
 				local bob = math.sin(now * 7 + zombie.bobSeed) * 0.12
-				zombie.model:PivotTo(CFrame.lookAt(
-					Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z),
-					Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z) + moveDirection
-				))
+				local basePos = Vector3.new(newPosition.X, zombie.baseY + bob, newPosition.Z)
+				local targetCF = CFrame.lookAt(basePos, basePos + moveDirection)
+				-- v63: humanoid zombies hunch and lurch while walking (the dog
+				-- keeps its own gallop pose in State.animateDog).
+				if not zombie.dog and State.zombieShamble then
+					local shamble = State.zombieShamble(zombie, zombie.walkBlend or 0)
+					if shamble ~= CFrame.identity then
+						targetCF = targetCF * shamble
+						zombie.shambleLean = true
+					end
+				end
+				zombie.model:PivotTo(targetCF)
 				moved = true
+			elseif zombie.shambleLean and State.zombieStandUpright then
+				State.zombieStandUpright(zombie)
 			end
 		end
 		if zombie.dog and State.animateDog then
