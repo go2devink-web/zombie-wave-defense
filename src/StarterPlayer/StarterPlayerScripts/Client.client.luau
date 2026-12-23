@@ -20,6 +20,7 @@ local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
 local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 local placeEvent = ReplicatedStorage:WaitForChild("PlaceWood")
 local modEvent = ReplicatedStorage:WaitForChild("ModAction")
+local teamEvent = ReplicatedStorage:WaitForChild("TeamAction")
 
 -- Food & water pouch remote (filled in once the HUD is loaded; Z / X and the
 -- two food slot buttons use it).
@@ -28,6 +29,7 @@ local foodEvent = nil
 -- Weapon mod panel reference (filled in once the HUD has loaded) so the M key
 -- can toggle the panel from anywhere.
 local modPanelRef = nil
+local teamPanelRef = nil
 local function toggleModPanel()
 	if modPanelRef then
 		modPanelRef.Visible = not modPanelRef.Visible
@@ -76,11 +78,52 @@ local function toggleCraftPanel()
 		if modPanelRef then
 			modPanelRef.Visible = false
 		end
+		if teamPanelRef then
+			teamPanelRef.Visible = false
+		end
 	end
 	craftPanelRef.Visible = opening
 	local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
 	if craftEvent then
 		craftEvent:FireServer(opening and "open" or "close")
+	end
+end
+
+-- Team finder panel (v64): the TEAM button or T toggles a centered panel.
+-- It replaces the old always-on side panel; the server fills the player rows.
+-- (teamPanelRef itself is declared near modPanelRef so toggleCraftPanel sees it.)
+local function teamPanelOpen()
+	return teamPanelRef ~= nil and teamPanelRef.Visible
+end
+local function toggleTeamPanel()
+	if not teamPanelRef then
+		return
+	end
+	local opening = not teamPanelRef.Visible
+	if opening then
+		if overheadMapOpen() then
+			toggleOverheadMap()
+		end
+		if challengePanelOpen() then
+			local challengeEvent = ReplicatedStorage:FindFirstChild("ChallengeAction")
+			if challengeEvent then
+				challengeEvent:FireServer("close")
+			end
+		end
+		if modPanelRef then
+			modPanelRef.Visible = false
+		end
+		if craftPanelRef and craftPanelRef.Visible then
+			craftPanelRef.Visible = false
+			local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
+			if craftEvent then
+				craftEvent:FireServer("close")
+			end
+		end
+	end
+	teamPanelRef.Visible = opening
+	if opening then
+		teamEvent:FireServer("refresh")
 	end
 end
 
@@ -226,7 +269,7 @@ local function tryFire()
 	if player:GetAttribute("Downed") == true then
 		return
 	end
-	if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() then
+	if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() or teamPanelOpen() then
 		return
 	end
 	if not holding or not toolEquipped() then
@@ -349,6 +392,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		toggleOverheadMap()
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.T then
+		toggleTeamPanel()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.Z then
 		if foodEvent then
 			foodEvent:FireServer("use", 1)
@@ -386,7 +433,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
-		if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() then
+		if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() or teamPanelOpen() then
 			return
 		end
 		if buildMode then
@@ -416,22 +463,16 @@ end)
 
 RunService.RenderStepped:Connect(tryFire)
 
--- Team panel buttons. The panel itself is built by the server script.
+-- Team finder (v64). The panel itself is built by the server script; the TEAM
+-- button (top-right) or T opens it. Typing in SearchBox filters the player
+-- rows locally; INVITE / ACCEPT send a TeamAction for that row's player.
 local playerGui = player:WaitForChild("PlayerGui")
 local hud = playerGui:WaitForChild("ZombieWaveHUD")
 local teamPanel = hud:WaitForChild("TeamPanel")
-local teamEvent = ReplicatedStorage:WaitForChild("TeamAction")
-local nameBox = teamPanel:WaitForChild("NameBox")
-
-local function sendTeamRequest()
-	teamEvent:FireServer("send", nameBox.Text)
-end
-
-teamPanel:WaitForChild("Send").Activated:Connect(sendTeamRequest)
-nameBox.FocusLost:Connect(function(enterPressed)
-	if enterPressed then
-		sendTeamRequest()
-	end
+teamPanelRef = teamPanel
+hud:WaitForChild("TeamButton").Activated:Connect(toggleTeamPanel)
+teamPanel:WaitForChild("TeamClose").Activated:Connect(function()
+	teamPanel.Visible = false
 end)
 teamPanel:WaitForChild("Accept").Activated:Connect(function()
 	teamEvent:FireServer("accept")
@@ -445,6 +486,67 @@ end)
 teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
+do
+	local searchBox = teamPanel:WaitForChild("SearchBox")
+	local list = teamPanel:WaitForChild("PlayerList")
+	local emptyLabel = list:WaitForChild("TeamEmpty")
+	local rows = {}
+	for index = 1, 7 do
+		local row = list:WaitForChild("PlayerRow" .. index)
+		rows[index] = row
+		row:WaitForChild("Invite").Activated:Connect(function()
+			local action = row:GetAttribute("Action")
+			local target = row:GetAttribute("TargetName")
+			if action == "invite" and type(target) == "string" and target ~= "" then
+				teamEvent:FireServer("send", target)
+			elseif action == "accept" then
+				teamEvent:FireServer("accept")
+			end
+		end)
+	end
+	local function trimmedQuery()
+		local query = string.lower(searchBox.Text or "")
+		return query:match("^%s*(.-)%s*$") or query
+	end
+	local function applyTeamFilter()
+		local query = trimmedQuery()
+		local shown = 0
+		for _, row in ipairs(rows) do
+			if row:GetAttribute("Used") == true then
+				local key = row:GetAttribute("SearchKey") or ""
+				local hit = query == "" or string.find(key, query, 1, true) ~= nil
+				row.Visible = hit
+				if hit then
+					shown += 1
+				end
+			else
+				row.Visible = false
+			end
+		end
+		emptyLabel.Visible = shown == 0
+		emptyLabel.Text = query ~= "" and "NO PLAYERS MATCH YOUR SEARCH" or "NO OTHER PLAYERS IN THIS SERVER YET"
+	end
+	searchBox:GetPropertyChangedSignal("Text"):Connect(applyTeamFilter)
+	searchBox.FocusLost:Connect(function(enterPressed)
+		if not enterPressed then
+			return
+		end
+		if trimmedQuery() == "" then
+			return
+		end
+		for _, row in ipairs(rows) do
+			if row.Visible and row:GetAttribute("Action") == "invite" then
+				local target = row:GetAttribute("TargetName")
+				if type(target) == "string" and target ~= "" then
+					teamEvent:FireServer("send", target)
+					break
+				end
+			end
+		end
+	end)
+	teamPanel:GetAttributeChangedSignal("RefreshSeq"):Connect(applyTeamFilter)
+	applyTeamFilter()
+end
 
 -- Weapon mod panel. The panel itself is built by the server; clicking the
 -- MODS line (or pressing M) opens it, clicking a carried mod asks the server
@@ -1444,10 +1546,10 @@ do
 		limit.Parent = label
 		return label
 	end
-	local badgeTitle = badgeLabel("Title", 4, 18, Enum.Font.GothamBlack, 15, 9)
-	local badgeEffect = badgeLabel("Effect", 23, 34, Enum.Font.GothamBold, 12, 8)
+	local badgeTitle = badgeLabel("Title", 4, 18, Enum.Font.GothamBlack, 11, 8)
+	local badgeEffect = badgeLabel("Effect", 23, 34, Enum.Font.GothamBold, 9, 7)
 	badgeEffect.TextColor3 = Color3.fromRGB(224, 230, 238)
-	local chargeLabel = badgeLabel("StormCharge", 56, 14, Enum.Font.GothamBold, 11, 8)
+	local chargeLabel = badgeLabel("StormCharge", 56, 14, Enum.Font.GothamBold, 8, 7)
 	chargeLabel.TextColor3 = STORM_CHARGE_COLOR
 	chargeLabel.Visible = false
 
@@ -1526,7 +1628,7 @@ do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local panelOpen = overheadMapOpen() or craftPanelOpen() or challengePanelOpen()
+		local panelOpen = overheadMapOpen() or craftPanelOpen() or challengePanelOpen() or teamPanelOpen()
 			or (modPanelRef ~= nil and modPanelRef.Visible)
 		local visible = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
 			and not thirdPersonActive() and root.Position.Y > -20 and not panelOpen
@@ -2778,6 +2880,9 @@ do
 		overheadMapActive = not overheadMapActive
 		mapGui.Enabled = overheadMapActive
 		if overheadMapActive then
+			if teamPanelRef and teamPanelRef.Visible then
+				teamPanelRef.Visible = false
+			end
 			if craftPanelRef and craftPanelRef.Visible then
 				craftPanelRef.Visible = false
 				local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")

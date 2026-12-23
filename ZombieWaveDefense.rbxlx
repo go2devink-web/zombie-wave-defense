@@ -1999,43 +1999,121 @@ local function refreshTeamUi(player)
 	ui.accept.Visible = false
 	ui.decline.Visible = false
 	ui.follow.Visible = false
+	ui.leave.Visible = false
 
 	if team then
 		if team.isLeader then
-			ui.status.Text = string.format("LEADER\n%s", team.memberName or "?")
-			ui.leave.Position = UDim2.fromScale(0, 0.74)
-			ui.leave.Size = UDim2.new(1, 0, 0.14, 0)
+			ui.status.Text = string.format("TEAM LEADER\n%s IS ON YOUR TEAM", team.memberName or "?")
+			ui.leave.Position = UDim2.fromScale(0, 0.83)
+			ui.leave.Size = UDim2.new(1, 0, 0.13, 0)
+			ui.leave.Text = "LEAVE TEAM"
 		else
-			ui.status.Text = string.format("MEMBER OF\n%s", team.leaderName or "?")
+			ui.status.Text = string.format("TEAM MEMBER\nYOU JOINED %s", team.leaderName or "?")
 			ui.follow.Visible = true
-			ui.leave.Position = UDim2.fromScale(0.61, 0.74)
-			ui.leave.Size = UDim2.new(0.39, 0, 0.14, 0)
+			ui.leave.Position = UDim2.fromScale(0.61, 0.83)
+			ui.leave.Size = UDim2.new(0.39, 0, 0.13, 0)
+			ui.leave.Text = "LEAVE"
 		end
 		ui.status.TextColor3 = GREEN
-		ui.nameBox.Visible = false
-		ui.send.Visible = false
 		ui.leave.Visible = true
 	elseif incoming then
-		ui.status.Text = string.format("%s\nWANTS TO TEAM", incoming.from.Name)
+		ui.status.Text = string.format("%s WANTS TO TEAM\nACCEPT OR DECLINE BELOW", incoming.from.Name)
 		ui.status.TextColor3 = GOLD
-		ui.nameBox.Visible = false
-		ui.send.Visible = false
 		ui.accept.Visible = true
 		ui.decline.Visible = true
-		ui.leave.Visible = false
 	elseif outgoing then
-		ui.status.Text = string.format("WAITING FOR\n%s", outgoing.to.Name)
+		ui.status.Text = string.format("REQUEST SENT TO %s\nWAITING FOR A REPLY...", outgoing.to.Name)
 		ui.status.TextColor3 = Color3.fromRGB(170, 176, 190)
-		ui.nameBox.Visible = false
-		ui.send.Visible = false
-		ui.leave.Visible = false
 	else
-		ui.status.Text = "SOLO\nTYPE A USERNAME"
+		ui.status.Text = "SOLO - SEARCH FOR PLAYERS BELOW AND PRESS INVITE"
 		ui.status.TextColor3 = Color3.fromRGB(205, 210, 220)
-		ui.nameBox.Visible = true
-		ui.send.Visible = true
-		ui.leave.Visible = false
 	end
+
+	-- Incoming requests pop the finder open so ACCEPT / DECLINE are never missed.
+	if incoming and not team then
+		ui.panel.Visible = true
+	end
+
+	-- Small always-visible TEAM button (top-right) reflects the team state.
+	if ui.button then
+		if incoming and not team then
+			ui.button.Text = "TEAM [!]"
+			ui.button.TextColor3 = GOLD
+		elseif team then
+			ui.button.Text = "TEAM *"
+			ui.button.TextColor3 = GREEN
+		elseif outgoing then
+			ui.button.Text = "TEAM [..]"
+			ui.button.TextColor3 = Color3.fromRGB(170, 176, 190)
+		else
+			ui.button.Text = "TEAM [T]"
+			ui.button.TextColor3 = Color3.fromRGB(214, 220, 230)
+		end
+	end
+
+	-- Live player-search list: everyone else in the server, sorted by username.
+	local list = {}
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player and State.hud[other] then
+			table.insert(list, other)
+		end
+	end
+	table.sort(list, function(a, b)
+		return string.lower(a.Name) < string.lower(b.Name)
+	end)
+	local canInvite = not team and not incoming and not outgoing
+	for index, row in ipairs(ui.rows) do
+		local other = list[index]
+		if other then
+			row.frame.Visible = true
+			row.frame:SetAttribute("Used", true)
+			row.frame:SetAttribute("TargetName", other.Name)
+			row.frame:SetAttribute("SearchKey", string.lower(other.Name .. " " .. other.DisplayName))
+			row.name.Text = other.Name
+			local action = ""
+			local info = "ONLINE"
+			local buttonText = "INVITE"
+			local buttonColor = Color3.fromRGB(70, 120, 200)
+			local infoColor = Color3.fromRGB(150, 160, 176)
+			if incoming and incoming.from == other then
+				action = "accept"
+				info = "WANTS TO TEAM"
+				buttonText = "ACCEPT"
+				buttonColor = Color3.fromRGB(60, 160, 90)
+				infoColor = GOLD
+			elseif outgoing and outgoing.to == other then
+				info = "REQUEST SENT"
+				buttonText = "SENT"
+				buttonColor = Color3.fromRGB(54, 60, 74)
+			elseif State.team[other] then
+				info = "IN A TEAM"
+				buttonText = "IN TEAM"
+				buttonColor = Color3.fromRGB(54, 60, 74)
+			elseif not State.loaded[other] then
+				info = "STILL LOADING"
+				buttonText = "WAIT"
+				buttonColor = Color3.fromRGB(54, 60, 74)
+			elseif canInvite then
+				action = "invite"
+				info = "READY"
+			else
+				buttonColor = Color3.fromRGB(54, 60, 74)
+			end
+			row.frame:SetAttribute("Action", action)
+			row.info.Text = info
+			row.info.TextColor3 = infoColor
+			row.button.Text = buttonText
+			row.button.BackgroundColor3 = buttonColor
+			row.button.TextColor3 = action ~= "" and WHITE or Color3.fromRGB(150, 156, 170)
+		else
+			row.frame.Visible = false
+			row.frame:SetAttribute("Used", false)
+			row.frame:SetAttribute("Action", "")
+			row.frame:SetAttribute("TargetName", "")
+			row.frame:SetAttribute("SearchKey", "")
+		end
+	end
+	ui.panel:SetAttribute("RefreshSeq", (ui.panel:GetAttribute("RefreshSeq") or 0) + 1)
 end
 
 local function makeHUD(player)
@@ -2046,10 +2124,11 @@ local function makeHUD(player)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	-- v64 HUD text pass: every in-game label is much smaller than before.
 	local wave = makeHUDLabel(
 		gui, "Wave",
-		UDim2.fromScale(0.5, 0.015), UDim2.new(0.7, 0, 0.06, 0),
-		40, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.012), UDim2.new(0.5, 0, 0.036, 0),
+		24, Enum.TextXAlignment.Center
 	)
 	wave.AnchorPoint = Vector2.new(0.5, 0)
 	wave.BackgroundTransparency = 1
@@ -2057,8 +2136,8 @@ local function makeHUD(player)
 
 	local info = makeHUDLabel(
 		gui, "Info",
-		UDim2.fromScale(0.5, 0.082), UDim2.new(0.7, 0, 0.035, 0),
-		19, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.055), UDim2.new(0.62, 0, 0.024, 0),
+		12, Enum.TextXAlignment.Center
 	)
 	info.AnchorPoint = Vector2.new(0.5, 0)
 	info.BackgroundTransparency = 1
@@ -2066,8 +2145,8 @@ local function makeHUD(player)
 
 	local boss = makeHUDLabel(
 		gui, "Boss",
-		UDim2.fromScale(0.5, 0.12), UDim2.new(0.6, 0, 0.03, 0),
-		15, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.083), UDim2.new(0.5, 0, 0.02, 0),
+		10, Enum.TextXAlignment.Center
 	)
 	boss.AnchorPoint = Vector2.new(0.5, 0)
 	boss.BackgroundTransparency = 1
@@ -2078,8 +2157,8 @@ local function makeHUD(player)
 	-- Zombie Mech has fallen (see the finale block before BOOT).
 	local objective = makeHUDLabel(
 		gui, "Objective",
-		UDim2.fromScale(0.5, 0.196), UDim2.new(0.74, 0, 0.032, 0),
-		19, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.146), UDim2.new(0.62, 0, 0.022, 0),
+		12, Enum.TextXAlignment.Center
 	)
 	objective.AnchorPoint = Vector2.new(0.5, 0)
 	objective.BackgroundTransparency = 1
@@ -2089,8 +2168,8 @@ local function makeHUD(player)
 
 	local objectiveSub = makeHUDLabel(
 		gui, "ObjectiveSub",
-		UDim2.fromScale(0.5, 0.23), UDim2.new(0.74, 0, 0.028, 0),
-		15, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.172), UDim2.new(0.62, 0, 0.02, 0),
+		10, Enum.TextXAlignment.Center
 	)
 	objectiveSub.AnchorPoint = Vector2.new(0.5, 0)
 	objectiveSub.BackgroundTransparency = 1
@@ -2103,8 +2182,8 @@ local function makeHUD(player)
 	local timerBar = Instance.new("Frame")
 	timerBar.Name = "SurvivalTimerBar"
 	timerBar.AnchorPoint = Vector2.new(0.5, 0)
-	timerBar.Position = UDim2.fromScale(0.5, 0.152)
-	timerBar.Size = UDim2.new(0.34, 0, 0.036, 0)
+	timerBar.Position = UDim2.fromScale(0.5, 0.112)
+	timerBar.Size = UDim2.new(0.24, 0, 0.024, 0)
 	timerBar.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
 	timerBar.BackgroundTransparency = 0.25
 	timerBar.BorderSizePixel = 0
@@ -2145,49 +2224,52 @@ local function makeHUD(player)
 	timerLabel.Parent = timerBar
 
 	local timerLimit = Instance.new("UITextSizeConstraint")
-	timerLimit.MaxTextSize = 16
+	timerLimit.MaxTextSize = 11
 	timerLimit.Parent = timerLabel
 
 	local wall = makeHUDLabel(
 		gui, "Wall",
-		UDim2.fromScale(0.015, 0.015), UDim2.new(0.32, 0, 0.05, 0),
-		20, Enum.TextXAlignment.Left
+		UDim2.fromScale(0.015, 0.015), UDim2.new(0.2, 0, 0.032, 0),
+		12, Enum.TextXAlignment.Left
 	)
 	wall.Text = "WALL 1000 / 1000"
 
 	local hp = makeHUDLabel(
 		gui, "HP",
-		UDim2.fromScale(0.015, 0.075), UDim2.new(0.32, 0, 0.04, 0),
-		17, Enum.TextXAlignment.Left
+		UDim2.fromScale(0.015, 0.055), UDim2.new(0.2, 0, 0.026, 0),
+		11, Enum.TextXAlignment.Left
 	)
 	hp.BackgroundTransparency = 1
 	hp.Text = "HP 100 / 100"
 
 	local wire = makeHUDLabel(
 		gui, "Wire",
-		UDim2.fromScale(0.015, 0.122), UDim2.new(0.32, 0, 0.04, 0),
-		16, Enum.TextXAlignment.Left
+		UDim2.fromScale(0.015, 0.085), UDim2.new(0.2, 0, 0.024, 0),
+		10, Enum.TextXAlignment.Left
 	)
 	wire.BackgroundTransparency = 1
 	wire.Text = "WIRE 0 / 5"
 
-	-- Hunger + thirst bars (no numbers, just bars that slowly drain).
-	local function makeStatBar(name, yScale, fillColor)
+	-- v64: hunger + thirst bars now sit in the BOTTOM-LEFT corner (anchored to
+	-- the bottom edge so they stay there on every screen size), with the food
+	-- pouch slots tucked right above them.
+	local function makeStatBar(name, yFromBottom, fillColor)
 		local bar = Instance.new("Frame")
 		bar.Name = name
-		bar.Position = UDim2.fromScale(0.015, yScale)
-		bar.Size = UDim2.new(0.2, 0, 0.024, 0)
+		bar.AnchorPoint = Vector2.new(0, 1)
+		bar.Position = UDim2.fromScale(0.015, yFromBottom)
+		bar.Size = UDim2.new(0.15, 0, 0.016, 0)
 		bar.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
 		bar.BackgroundTransparency = 0.25
 		bar.BorderSizePixel = 0
 		bar.Parent = gui
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
+		corner.CornerRadius = UDim.new(0, 6)
 		corner.Parent = bar
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = Color3.fromRGB(230, 232, 238)
-		stroke.Thickness = 1.2
-		stroke.Transparency = 0.5
+		stroke.Thickness = 1
+		stroke.Transparency = 0.55
 		stroke.Parent = bar
 		local fill = Instance.new("Frame")
 		fill.Name = "Fill"
@@ -2197,12 +2279,12 @@ local function makeHUD(player)
 		fill.BorderSizePixel = 0
 		fill.Parent = bar
 		local fillCorner = Instance.new("UICorner")
-		fillCorner.CornerRadius = UDim.new(0, 8)
+		fillCorner.CornerRadius = UDim.new(0, 6)
 		fillCorner.Parent = fill
 		local tag = Instance.new("TextLabel")
 		tag.Name = "Tag"
-		tag.Position = UDim2.new(0, 6, 0, -19)
-		tag.Size = UDim2.new(0.6, 0, 0, 16)
+		tag.Position = UDim2.new(0, 4, 0, -13)
+		tag.Size = UDim2.new(0.6, 0, 0, 11)
 		tag.BackgroundTransparency = 1
 		tag.Font = Enum.Font.GothamBold
 		tag.TextScaled = true
@@ -2213,23 +2295,25 @@ local function makeHUD(player)
 		tag.Text = name
 		tag.Parent = bar
 		local tagLimit = Instance.new("UITextSizeConstraint")
-		tagLimit.MaxTextSize = 12
+		tagLimit.MaxTextSize = 8
 		tagLimit.Parent = tag
 		return { bar = bar, fill = fill, tag = tag, baseColor = fillColor }
 	end
 
-	local hungerBar = makeStatBar("HUNGER", 0.195, Color3.fromRGB(236, 160, 70))
-	local thirstBar = makeStatBar("THIRST", 0.242, Color3.fromRGB(96, 172, 236))
+	local hungerBar = makeStatBar("HUNGER", 0.968, Color3.fromRGB(236, 160, 70))
+	local thirstBar = makeStatBar("THIRST", 0.922, Color3.fromRGB(96, 172, 236))
 
 	-- Food & water pouch (v58): two carried consumable slots (Z / X or click
 	-- a slot to eat/drink). Filled by clicking food/water pickups in the world.
+	-- v64: compact buttons just above the bottom-left hunger/thirst bars.
 	local foodSlots = {}
 	for index = 1, 2 do
 		local key = index == 1 and "Z" or "X"
 		local button = Instance.new("TextButton")
 		button.Name = "FoodSlot" .. index
-		button.Position = UDim2.fromScale(index == 1 and 0.015 or 0.18, 0.274)
-		button.Size = UDim2.new(0.155, 0, 0.032, 0)
+		button.AnchorPoint = Vector2.new(0, 1)
+		button.Position = UDim2.fromScale(index == 1 and 0.015 or 0.097, 0.872)
+		button.Size = UDim2.new(0.075, 0, 0.022, 0)
 		button.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
 		button.BackgroundTransparency = 0.28
 		button.BorderSizePixel = 0
@@ -2244,7 +2328,7 @@ local function makeHUD(player)
 		button.Active = true
 		button.Parent = gui
 		local foodCorner = Instance.new("UICorner")
-		foodCorner.CornerRadius = UDim.new(0, 8)
+		foodCorner.CornerRadius = UDim.new(0, 6)
 		foodCorner.Parent = button
 		local foodStroke = Instance.new("UIStroke")
 		foodStroke.Color = Color3.fromRGB(90, 98, 112)
@@ -2252,15 +2336,15 @@ local function makeHUD(player)
 		foodStroke.Transparency = 0.55
 		foodStroke.Parent = button
 		local foodLimit = Instance.new("UITextSizeConstraint")
-		foodLimit.MaxTextSize = 12
+		foodLimit.MaxTextSize = 8
 		foodLimit.Parent = button
 		foodSlots[index] = { button = button, stroke = foodStroke }
 	end
 
 	local materials = makeHUDLabel(
 		gui, "Materials",
-		UDim2.fromScale(0.015, 0.316), UDim2.new(0.34, 0, 0.036, 0),
-		15, Enum.TextXAlignment.Left
+		UDim2.fromScale(0.015, 0.118), UDim2.new(0.28, 0, 0.024, 0),
+		9, Enum.TextXAlignment.Left
 	)
 	materials.BackgroundTransparency = 1
 	materials.TextColor3 = Color3.fromRGB(226, 214, 190)
@@ -2270,8 +2354,8 @@ local function makeHUD(player)
 	-- pressing M) opens the mod panel built further down.
 	local modsLine = Instance.new("TextButton")
 	modsLine.Name = "ModsLine"
-	modsLine.Position = UDim2.fromScale(0.015, 0.356)
-	modsLine.Size = UDim2.new(0.34, 0, 0.032, 0)
+	modsLine.Position = UDim2.fromScale(0.015, 0.147)
+	modsLine.Size = UDim2.new(0.28, 0, 0.022, 0)
 	modsLine.BackgroundTransparency = 1
 	modsLine.AutoButtonColor = false
 	modsLine.Font = Enum.Font.GothamBold
@@ -2284,7 +2368,7 @@ local function makeHUD(player)
 	modsLine.Active = true
 	modsLine.Parent = gui
 	local modsLimit = Instance.new("UITextSizeConstraint")
-	modsLimit.MaxTextSize = 14
+	modsLimit.MaxTextSize = 9
 	modsLimit.Parent = modsLine
 
 	-- Crafting button/line right under the mods line (v56). Clicking it (or
@@ -2292,8 +2376,8 @@ local function makeHUD(player)
 	-- the Materials line above.
 	local craftLine = Instance.new("TextButton")
 	craftLine.Name = "CraftLine"
-	craftLine.Position = UDim2.fromScale(0.015, 0.390)
-	craftLine.Size = UDim2.new(0.34, 0, 0.028, 0)
+	craftLine.Position = UDim2.fromScale(0.015, 0.174)
+	craftLine.Size = UDim2.new(0.28, 0, 0.02, 0)
 	craftLine.BackgroundTransparency = 1
 	craftLine.AutoButtonColor = false
 	craftLine.Font = Enum.Font.GothamBold
@@ -2306,21 +2390,21 @@ local function makeHUD(player)
 	craftLine.Active = true
 	craftLine.Parent = gui
 	local craftLimit = Instance.new("UITextSizeConstraint")
-	craftLimit.MaxTextSize = 13
+	craftLimit.MaxTextSize = 9
 	craftLimit.Parent = craftLine
 
 	local coins = makeHUDLabel(
 		gui, "Coins",
-		UDim2.fromScale(0.985, 0.015), UDim2.new(0.26, 0, 0.05, 0),
-		22, Enum.TextXAlignment.Right
+		UDim2.fromScale(0.985, 0.015), UDim2.new(0.22, 0, 0.032, 0),
+		12, Enum.TextXAlignment.Right
 	)
 	coins.AnchorPoint = Vector2.new(1, 0)
 	coins.TextColor3 = GOLD
 
 	local weaponLabel = makeHUDLabel(
 		gui, "Weapon",
-		UDim2.fromScale(0.985, 0.072), UDim2.new(0.26, 0, 0.04, 0),
-		17, Enum.TextXAlignment.Right
+		UDim2.fromScale(0.985, 0.055), UDim2.new(0.22, 0, 0.026, 0),
+		10, Enum.TextXAlignment.Right
 	)
 	weaponLabel.AnchorPoint = Vector2.new(1, 0)
 	weaponLabel.BackgroundTransparency = 1
@@ -2329,8 +2413,8 @@ local function makeHUD(player)
 
 	local skinLabel = makeHUDLabel(
 		gui, "Skin",
-		UDim2.fromScale(0.985, 0.112), UDim2.new(0.26, 0, 0.035, 0),
-		15, Enum.TextXAlignment.Right
+		UDim2.fromScale(0.985, 0.087), UDim2.new(0.22, 0, 0.022, 0),
+		9, Enum.TextXAlignment.Right
 	)
 	skinLabel.AnchorPoint = Vector2.new(1, 0)
 	skinLabel.BackgroundTransparency = 1
@@ -2339,8 +2423,8 @@ local function makeHUD(player)
 
 	local stowedLabel = makeHUDLabel(
 		gui, "Stowed",
-		UDim2.fromScale(0.985, 0.147), UDim2.new(0.26, 0, 0.035, 0),
-		15, Enum.TextXAlignment.Right
+		UDim2.fromScale(0.985, 0.114), UDim2.new(0.26, 0, 0.022, 0),
+		9, Enum.TextXAlignment.Right
 	)
 	stowedLabel.AnchorPoint = Vector2.new(1, 0)
 	stowedLabel.BackgroundTransparency = 1
@@ -2349,8 +2433,8 @@ local function makeHUD(player)
 
 	local message = makeHUDLabel(
 		gui, "Message",
-		UDim2.fromScale(0.5, 0.3), UDim2.new(0.9, 0, 0.085, 0),
-		46, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.3), UDim2.new(0.8, 0, 0.06, 0),
+		24, Enum.TextXAlignment.Center
 	)
 	message.AnchorPoint = Vector2.new(0.5, 0.5)
 	message.BackgroundTransparency = 1
@@ -2373,137 +2457,305 @@ local function makeHUD(player)
 
 	local hint = makeHUDLabel(
 		gui, "Hint",
-		UDim2.fromScale(0.5, 0.985), UDim2.new(0.9, 0, 0.035, 0),
-		15, Enum.TextXAlignment.Center
+		UDim2.fromScale(0.5, 0.992), UDim2.new(0.64, 0, 0.02, 0),
+		8, Enum.TextXAlignment.Center
 	)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.BackgroundTransparency = 1
 	hint.TextColor3 = Color3.fromRGB(170, 176, 190)
-	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  Z / X EAT & DRINK  -  M MODS  -  C CRAFT  -  N MAP  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
+	hint.Text = "SHIFT SPRINT  -  RIGHT CLICK AIM  -  Q / 1-9 SWITCH WEAPON  -  G DROP  -  Z / X EAT & DRINK  -  M MODS  -  C CRAFT  -  N MAP  -  T TEAM  -  B BUILD  -  R ROTATE  -  HOLD CLICK TO FIRE"
 
-	local teamPanel = Instance.new("Frame")
-	teamPanel.Name = "TeamPanel"
-	teamPanel.AnchorPoint = Vector2.new(1, 0)
-	teamPanel.Position = UDim2.fromScale(0.985, 0.19)
-	teamPanel.Size = UDim2.new(0.27, 0, 0.36, 0)
-	teamPanel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
-	teamPanel.BackgroundTransparency = 0.32
-	teamPanel.BorderSizePixel = 0
-	teamPanel.Active = true
-	teamPanel.Parent = gui
+	-- v64: team finder (replaces the old always-on side panel). A tiny TEAM
+	-- button (top-right) or T opens a centered panel with a live search box
+	-- that filters everyone else in the server, INVITE buttons, and the
+	-- accept / decline / join leader / leave actions. Built inside a nested
+	-- function so its many local names do not eat makeHUD's register budget.
+	local teamUi = (function()
+		local panel = Instance.new("Frame")
+		panel.Name = "TeamPanel"
+		panel.AnchorPoint = Vector2.new(0.5, 0.5)
+		panel.Position = UDim2.fromScale(0.5, 0.5)
+		panel.Size = UDim2.new(0.32, 0, 0.44, 0)
+		panel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+		panel.BackgroundTransparency = 0.1
+		panel.BorderSizePixel = 0
+		panel.Active = true
+		panel.Visible = false
+		panel.ZIndex = 20
+		panel.Parent = gui
+		local panelCorner = Instance.new("UICorner")
+		panelCorner.CornerRadius = UDim.new(0, 10)
+		panelCorner.Parent = panel
+		local panelStroke = Instance.new("UIStroke")
+		panelStroke.Color = Color3.fromRGB(190, 164, 96)
+		panelStroke.Thickness = 1.5
+		panelStroke.Transparency = 0.35
+		panelStroke.Parent = panel
+		local panelPadding = Instance.new("UIPadding")
+		panelPadding.PaddingLeft = UDim.new(0, 10)
+		panelPadding.PaddingRight = UDim.new(0, 10)
+		panelPadding.PaddingTop = UDim.new(0, 8)
+		panelPadding.PaddingBottom = UDim.new(0, 8)
+		panelPadding.Parent = panel
 
-	local teamCorner = Instance.new("UICorner")
-	teamCorner.CornerRadius = UDim.new(0, 8)
-	teamCorner.Parent = teamPanel
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.Size = UDim2.new(0.82, 0, 0.07, 0)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextColor3 = GOLD
+		title.Text = "TEAM FINDER"
+		title.ZIndex = 21
+		title.Parent = panel
+		local titleLimit = Instance.new("UITextSizeConstraint")
+		titleLimit.MaxTextSize = 12
+		titleLimit.Parent = title
 
-	local teamPadding = Instance.new("UIPadding")
-	teamPadding.PaddingLeft = UDim.new(0, 8)
-	teamPadding.PaddingRight = UDim.new(0, 8)
-	teamPadding.PaddingTop = UDim.new(0, 6)
-	teamPadding.PaddingBottom = UDim.new(0, 6)
-	teamPadding.Parent = teamPanel
+		local closeButton = Instance.new("TextButton")
+		closeButton.Name = "TeamClose"
+		closeButton.AnchorPoint = Vector2.new(1, 0)
+		closeButton.Position = UDim2.fromScale(1, 0)
+		closeButton.Size = UDim2.new(0.11, 0, 0.07, 0)
+		closeButton.BackgroundColor3 = Color3.fromRGB(74, 34, 38)
+		closeButton.BorderSizePixel = 0
+		closeButton.Font = Enum.Font.GothamBlack
+		closeButton.TextScaled = true
+		closeButton.TextColor3 = Color3.fromRGB(255, 220, 214)
+		closeButton.Text = "X"
+		closeButton.Active = true
+		closeButton.ZIndex = 21
+		closeButton.Parent = panel
+		local closeCorner = Instance.new("UICorner")
+		closeCorner.CornerRadius = UDim.new(0, 6)
+		closeCorner.Parent = closeButton
+		local closeLimit = Instance.new("UITextSizeConstraint")
+		closeLimit.MaxTextSize = 10
+		closeLimit.Parent = closeButton
 
-	local teamTitle = Instance.new("TextLabel")
-	teamTitle.Name = "Title"
-	teamTitle.Size = UDim2.new(1, 0, 0.1, 0)
-	teamTitle.BackgroundTransparency = 1
-	teamTitle.Font = Enum.Font.GothamBlack
-	teamTitle.TextScaled = true
-	teamTitle.TextXAlignment = Enum.TextXAlignment.Left
-	teamTitle.TextColor3 = GOLD
-	teamTitle.Text = "TEAM"
-	teamTitle.Parent = teamPanel
-	local teamTitleLimit = Instance.new("UITextSizeConstraint")
-	teamTitleLimit.MaxTextSize = 16
-	teamTitleLimit.Parent = teamTitle
+		local status = Instance.new("TextLabel")
+		status.Name = "Status"
+		status.Position = UDim2.fromScale(0, 0.086)
+		status.Size = UDim2.new(1, 0, 0.085, 0)
+		status.BackgroundTransparency = 1
+		status.Font = Enum.Font.GothamBold
+		status.TextScaled = true
+		status.TextWrapped = true
+		status.TextXAlignment = Enum.TextXAlignment.Left
+		status.TextYAlignment = Enum.TextYAlignment.Top
+		status.TextColor3 = Color3.fromRGB(205, 210, 220)
+		status.Text = "SOLO - SEARCH FOR PLAYERS BELOW AND PRESS INVITE"
+		status.ZIndex = 21
+		status.Parent = panel
+		local statusLimit = Instance.new("UITextSizeConstraint")
+		statusLimit.MaxTextSize = 9
+		statusLimit.Parent = status
 
-	local teamStatus = Instance.new("TextLabel")
-	teamStatus.Name = "Status"
-	teamStatus.Position = UDim2.fromScale(0, 0.11)
-	teamStatus.Size = UDim2.new(1, 0, 0.25, 0)
-	teamStatus.BackgroundTransparency = 1
-	teamStatus.Font = Enum.Font.GothamBold
-	teamStatus.TextScaled = true
-	teamStatus.TextWrapped = true
-	teamStatus.TextXAlignment = Enum.TextXAlignment.Left
-	teamStatus.TextYAlignment = Enum.TextYAlignment.Top
-	teamStatus.TextColor3 = Color3.fromRGB(205, 210, 220)
-	teamStatus.Text = "SOLO\nTYPE A USERNAME"
-	teamStatus.Parent = teamPanel
-	local teamStatusLimit = Instance.new("UITextSizeConstraint")
-	teamStatusLimit.MaxTextSize = 13
-	teamStatusLimit.Parent = teamStatus
+		local searchBox = Instance.new("TextBox")
+		searchBox.Name = "SearchBox"
+		searchBox.Position = UDim2.fromScale(0, 0.19)
+		searchBox.Size = UDim2.new(1, 0, 0.078, 0)
+		searchBox.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+		searchBox.BackgroundTransparency = 0.05
+		searchBox.BorderSizePixel = 0
+		searchBox.Font = Enum.Font.GothamBold
+		searchBox.TextScaled = true
+		searchBox.PlaceholderText = "SEARCH PLAYERS BY USERNAME..."
+		searchBox.PlaceholderColor3 = Color3.fromRGB(140, 146, 160)
+		searchBox.TextColor3 = WHITE
+		searchBox.Text = ""
+		searchBox.ClearTextOnFocus = false
+		searchBox.ZIndex = 21
+		searchBox.Parent = panel
+		local searchCorner = Instance.new("UICorner")
+		searchCorner.CornerRadius = UDim.new(0, 6)
+		searchCorner.Parent = searchBox
+		local searchPadding = Instance.new("UIPadding")
+		searchPadding.PaddingLeft = UDim.new(0, 8)
+		searchPadding.PaddingRight = UDim.new(0, 8)
+		searchPadding.Parent = searchBox
+		local searchLimit = Instance.new("UITextSizeConstraint")
+		searchLimit.MaxTextSize = 10
+		searchLimit.Parent = searchBox
 
-	local teamNameBox = Instance.new("TextBox")
-	teamNameBox.Name = "NameBox"
-	teamNameBox.Position = UDim2.fromScale(0, 0.39)
-	teamNameBox.Size = UDim2.new(0.62, 0, 0.14, 0)
-	teamNameBox.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
-	teamNameBox.BackgroundTransparency = 0.05
-	teamNameBox.BorderSizePixel = 0
-	teamNameBox.Font = Enum.Font.GothamBold
-	teamNameBox.TextScaled = true
-	teamNameBox.PlaceholderText = "USERNAME"
-	teamNameBox.PlaceholderColor3 = Color3.fromRGB(140, 146, 160)
-	teamNameBox.TextColor3 = WHITE
-	teamNameBox.Text = ""
-	teamNameBox.ClearTextOnFocus = false
-	teamNameBox.Parent = teamPanel
-	local teamNameLimit = Instance.new("UITextSizeConstraint")
-	teamNameLimit.MaxTextSize = 13
-	teamNameLimit.Parent = teamNameBox
+		local list = Instance.new("Frame")
+		list.Name = "PlayerList"
+		list.Position = UDim2.fromScale(0, 0.285)
+		list.Size = UDim2.new(1, 0, 0.52, 0)
+		list.BackgroundTransparency = 1
+		list.ZIndex = 21
+		list.Parent = panel
 
-	local function makeTeamButton(name, position, size, color, text)
-		local button = Instance.new("TextButton")
-		button.Name = name
-		button.Position = position
-		button.Size = size
-		button.BackgroundColor3 = color
-		button.BorderSizePixel = 0
-		button.Font = Enum.Font.GothamBlack
-		button.TextScaled = true
-		button.TextColor3 = WHITE
-		button.Text = text
-		button.Parent = teamPanel
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = button
-		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 12
-		limit.Parent = button
-		return button
-	end
+		local empty = Instance.new("TextLabel")
+		empty.Name = "TeamEmpty"
+		empty.Position = UDim2.fromScale(0, 0.02)
+		empty.Size = UDim2.new(1, 0, 0.94, 0)
+		empty.BackgroundTransparency = 1
+		empty.Font = Enum.Font.GothamBold
+		empty.TextScaled = true
+		empty.TextWrapped = true
+		empty.TextColor3 = Color3.fromRGB(150, 160, 176)
+		empty.Text = "NO OTHER PLAYERS IN THIS SERVER YET"
+		empty.ZIndex = 22
+		empty.Parent = list
+		local emptyLimit = Instance.new("UITextSizeConstraint")
+		emptyLimit.MaxTextSize = 9
+		emptyLimit.Parent = empty
 
-	local teamSend = makeTeamButton(
-		"Send", UDim2.fromScale(0.65, 0.39), UDim2.new(0.35, 0, 0.14, 0),
-		Color3.fromRGB(90, 140, 220), "INVITE"
-	)
-	local teamAccept = makeTeamButton(
-		"Accept", UDim2.fromScale(0, 0.56), UDim2.new(0.48, 0, 0.14, 0),
-		Color3.fromRGB(70, 180, 100), "ACCEPT"
-	)
-	local teamDecline = makeTeamButton(
-		"Decline", UDim2.fromScale(0.52, 0.56), UDim2.new(0.48, 0, 0.14, 0),
-		Color3.fromRGB(200, 75, 70), "DECLINE"
-	)
-	local teamFollow = makeTeamButton(
-		"Follow", UDim2.fromScale(0, 0.74), UDim2.new(0.58, 0, 0.14, 0),
-		Color3.fromRGB(80, 170, 150), "JOIN LEADER"
-	)
-	local teamLeave = makeTeamButton(
-		"Leave", UDim2.fromScale(0.61, 0.74), UDim2.new(0.39, 0, 0.14, 0),
-		Color3.fromRGB(150, 80, 80), "LEAVE"
-	)
+		local rows = {}
+		for index = 1, 7 do
+			local row = Instance.new("Frame")
+			row.Name = "PlayerRow" .. index
+			row.Position = UDim2.fromScale(0, (index - 1) * 0.142)
+			row.Size = UDim2.new(1, 0, 0.132, 0)
+			row.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+			row.BackgroundTransparency = 0.08
+			row.BorderSizePixel = 0
+			row.Visible = false
+			row.ZIndex = 22
+			row.Parent = list
+			local rowCorner = Instance.new("UICorner")
+			rowCorner.CornerRadius = UDim.new(0, 5)
+			rowCorner.Parent = row
 
-	teamAccept.Visible = false
-	teamDecline.Visible = false
-	teamFollow.Visible = false
-	teamLeave.Visible = false
+			local nameLabel = Instance.new("TextLabel")
+			nameLabel.Name = "Name"
+			nameLabel.Position = UDim2.fromScale(0.025, 0.08)
+			nameLabel.Size = UDim2.new(0.5, 0, 0.84, 0)
+			nameLabel.BackgroundTransparency = 1
+			nameLabel.Font = Enum.Font.GothamBold
+			nameLabel.TextScaled = true
+			nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+			nameLabel.TextColor3 = Color3.fromRGB(232, 236, 244)
+			nameLabel.Text = ""
+			nameLabel.ZIndex = 23
+			nameLabel.Parent = row
+			local nameLimit = Instance.new("UITextSizeConstraint")
+			nameLimit.MaxTextSize = 9
+			nameLimit.Parent = nameLabel
+
+			local infoLabel = Instance.new("TextLabel")
+			infoLabel.Name = "Info"
+			infoLabel.Position = UDim2.fromScale(0.535, 0.08)
+			infoLabel.Size = UDim2.new(0.23, 0, 0.84, 0)
+			infoLabel.BackgroundTransparency = 1
+			infoLabel.Font = Enum.Font.GothamBold
+			infoLabel.TextScaled = true
+			infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+			infoLabel.TextColor3 = Color3.fromRGB(150, 160, 176)
+			infoLabel.Text = ""
+			infoLabel.ZIndex = 23
+			infoLabel.Parent = row
+			local infoLimit = Instance.new("UITextSizeConstraint")
+			infoLimit.MaxTextSize = 8
+			infoLimit.Parent = infoLabel
+
+			local inviteButton = Instance.new("TextButton")
+			inviteButton.Name = "Invite"
+			inviteButton.Position = UDim2.fromScale(0.785, 0.12)
+			inviteButton.Size = UDim2.new(0.2, 0, 0.76, 0)
+			inviteButton.BackgroundColor3 = Color3.fromRGB(70, 120, 200)
+			inviteButton.BorderSizePixel = 0
+			inviteButton.AutoButtonColor = false
+			inviteButton.Font = Enum.Font.GothamBlack
+			inviteButton.TextScaled = true
+			inviteButton.TextColor3 = WHITE
+			inviteButton.Text = "INVITE"
+			inviteButton.Active = true
+			inviteButton.ZIndex = 23
+			inviteButton.Parent = row
+			local inviteCorner = Instance.new("UICorner")
+			inviteCorner.CornerRadius = UDim.new(0, 5)
+			inviteCorner.Parent = inviteButton
+			local inviteLimit = Instance.new("UITextSizeConstraint")
+			inviteLimit.MaxTextSize = 8
+			inviteLimit.Parent = inviteButton
+			rows[index] = { frame = row, name = nameLabel, info = infoLabel, button = inviteButton }
+		end
+
+		local function makeButton(name, position, size, color, text, maxSize)
+			local button = Instance.new("TextButton")
+			button.Name = name
+			button.Position = position
+			button.Size = size
+			button.BackgroundColor3 = color
+			button.BorderSizePixel = 0
+			button.Font = Enum.Font.GothamBlack
+			button.TextScaled = true
+			button.TextColor3 = WHITE
+			button.Text = text
+			button.Active = true
+			button.ZIndex = 21
+			button.Parent = panel
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 6)
+			corner.Parent = button
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = maxSize or 10
+			limit.Parent = button
+			return button
+		end
+
+		local accept = makeButton("Accept", UDim2.fromScale(0, 0.83), UDim2.new(0.48, 0, 0.13, 0), Color3.fromRGB(60, 160, 90), "ACCEPT", 10)
+		local decline = makeButton("Decline", UDim2.fromScale(0.52, 0.83), UDim2.new(0.48, 0, 0.13, 0), Color3.fromRGB(190, 70, 66), "DECLINE", 10)
+		local follow = makeButton("Follow", UDim2.fromScale(0, 0.83), UDim2.new(0.58, 0, 0.13, 0), Color3.fromRGB(70, 160, 140), "JOIN LEADER", 10)
+		local leave = makeButton("Leave", UDim2.fromScale(0.61, 0.83), UDim2.new(0.39, 0, 0.13, 0), Color3.fromRGB(140, 74, 74), "LEAVE", 10)
+		accept.Visible = false
+		decline.Visible = false
+		follow.Visible = false
+		leave.Visible = false
+
+		-- Always-visible TEAM button (top-right): opens the finder above.
+		local teamButton = Instance.new("TextButton")
+		teamButton.Name = "TeamButton"
+		teamButton.AnchorPoint = Vector2.new(1, 0)
+		teamButton.Position = UDim2.fromScale(0.985, 0.146)
+		teamButton.Size = UDim2.new(0.11, 0, 0.026, 0)
+		teamButton.BackgroundColor3 = Color3.fromRGB(24, 28, 40)
+		teamButton.BackgroundTransparency = 0.22
+		teamButton.BorderSizePixel = 0
+		teamButton.AutoButtonColor = false
+		teamButton.Font = Enum.Font.GothamBold
+		teamButton.TextScaled = true
+		teamButton.TextXAlignment = Enum.TextXAlignment.Center
+		teamButton.TextColor3 = Color3.fromRGB(214, 220, 230)
+		teamButton.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		teamButton.TextStrokeTransparency = 0.55
+		teamButton.Text = "TEAM [T]"
+		teamButton.Active = true
+		teamButton.Parent = gui
+		local teamButtonCorner = Instance.new("UICorner")
+		teamButtonCorner.CornerRadius = UDim.new(0, 6)
+		teamButtonCorner.Parent = teamButton
+		local teamButtonStroke = Instance.new("UIStroke")
+		teamButtonStroke.Color = Color3.fromRGB(110, 118, 134)
+		teamButtonStroke.Thickness = 1
+		teamButtonStroke.Transparency = 0.5
+		teamButtonStroke.Parent = teamButton
+		local teamButtonLimit = Instance.new("UITextSizeConstraint")
+		teamButtonLimit.MaxTextSize = 9
+		teamButtonLimit.Parent = teamButton
+
+		return {
+			panel = panel,
+			status = status,
+			searchBox = searchBox,
+			list = list,
+			empty = empty,
+			rows = rows,
+			accept = accept,
+			decline = decline,
+			follow = follow,
+			leave = leave,
+			button = teamButton,
+		}
+	end)()
 
 	-- Weapon mod panel (hidden until the MODS line or M is pressed).
 	local modPanel = Instance.new("Frame")
 	modPanel.Name = "ModPanel"
-	modPanel.Position = UDim2.fromScale(0.015, 0.382)
+	modPanel.Position = UDim2.fromScale(0.015, 0.21)
 	modPanel.Size = UDim2.new(0.3, 0, 0.52, 0)
 	modPanel.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
 	modPanel.BackgroundTransparency = 0.16
@@ -2544,8 +2796,8 @@ local function makeHUD(player)
 		return label
 	end
 
-	local modTitle = makeModText("Title", 0.0, 0.06, 16, GOLD)
-	local modHelp = makeModText("Help", 0.062, 0.036, 11, Color3.fromRGB(170, 176, 190))
+	local modTitle = makeModText("Title", 0.0, 0.06, 12, GOLD)
+	local modHelp = makeModText("Help", 0.062, 0.036, 9, Color3.fromRGB(170, 176, 190))
 	modHelp.Text = "CLICK A CARRIED MOD TO ATTACH IT TO THIS GUN"
 
 	local modSlots = {}
@@ -2575,7 +2827,7 @@ local function makeHUD(player)
 		slotLabel.Text = State.MOD_SLOT_NAMES[slot] .. ": EMPTY"
 		slotLabel.Parent = row
 		local slotLimit = Instance.new("UITextSizeConstraint")
-		slotLimit.MaxTextSize = 13
+		slotLimit.MaxTextSize = 10
 		slotLimit.Parent = slotLabel
 		local removeButton = Instance.new("TextButton")
 		removeButton.Name = "Remove_" .. slot
@@ -2595,13 +2847,13 @@ local function makeHUD(player)
 		removeCorner.CornerRadius = UDim.new(0, 5)
 		removeCorner.Parent = removeButton
 		local removeLimit = Instance.new("UITextSizeConstraint")
-		removeLimit.MaxTextSize = 12
+		removeLimit.MaxTextSize = 9
 		removeLimit.Parent = removeButton
 		modSlots[slot] = slotLabel
 		modRemove[slot] = removeButton
 	end
 
-	local modBagTitle = makeModText("BagTitle", 0.442, 0.04, 12, Color3.fromRGB(200, 208, 222))
+	local modBagTitle = makeModText("BagTitle", 0.442, 0.04, 9, Color3.fromRGB(200, 208, 222))
 	local modBagRows = {}
 	for index = 1, CONFIG.maxModBag do
 		local rowButton = Instance.new("TextButton")
@@ -2626,7 +2878,7 @@ local function makeHUD(player)
 		rowPadding.PaddingRight = UDim.new(0, 6)
 		rowPadding.Parent = rowButton
 		local rowLimit = Instance.new("UITextSizeConstraint")
-		rowLimit.MaxTextSize = 12
+		rowLimit.MaxTextSize = 9
 		rowLimit.Parent = rowButton
 		table.insert(modBagRows, rowButton)
 	end
@@ -2635,8 +2887,8 @@ local function makeHUD(player)
 	local mechBar = Instance.new("Frame")
 	mechBar.Name = "MechBossBar"
 	mechBar.AnchorPoint = Vector2.new(0.5, 0)
-	mechBar.Position = UDim2.fromScale(0.5, 0.2)
-	mechBar.Size = UDim2.new(0.42, 0, 0.078, 0)
+	mechBar.Position = UDim2.fromScale(0.5, 0.205)
+	mechBar.Size = UDim2.new(0.32, 0, 0.062, 0)
 	mechBar.BackgroundColor3 = Color3.fromRGB(18, 12, 12)
 	mechBar.BackgroundTransparency = 0.22
 	mechBar.BorderSizePixel = 0
@@ -2667,7 +2919,7 @@ local function makeHUD(player)
 	mechTitle.Text = "ZOMBIE MECH"
 	mechTitle.Parent = mechBar
 	local mechTitleLimit = Instance.new("UITextSizeConstraint")
-	mechTitleLimit.MaxTextSize = 26
+	mechTitleLimit.MaxTextSize = 18
 	mechTitleLimit.Parent = mechTitle
 
 	local mechBarBack = Instance.new("Frame")
@@ -2703,7 +2955,7 @@ local function makeHUD(player)
 	mechHp.Text = ""
 	mechHp.Parent = mechBarBack
 	local mechHpLimit = Instance.new("UITextSizeConstraint")
-	mechHpLimit.MaxTextSize = 16
+	mechHpLimit.MaxTextSize = 11
 	mechHpLimit.Parent = mechHp
 
 	local blindOverlay = Instance.new("Frame")
@@ -2730,7 +2982,7 @@ local function makeHUD(player)
 	blindLabel.Parent = blindOverlay
 
 	local blindLimit = Instance.new("UITextSizeConstraint")
-	blindLimit.MaxTextSize = 52
+	blindLimit.MaxTextSize = 36
 	blindLimit.Parent = blindLabel
 
 	-- Mystery note reader: a dim layer with a paper sheet. The client closes it
@@ -2792,7 +3044,7 @@ local function makeHUD(player)
 	noteTitle.ZIndex = 43
 	noteTitle.Parent = notePaper
 	local noteTitleLimit = Instance.new("UITextSizeConstraint")
-	noteTitleLimit.MaxTextSize = 16
+	noteTitleLimit.MaxTextSize = 12
 	noteTitleLimit.Parent = noteTitle
 	local noteBody = Instance.new("TextLabel")
 	noteBody.Name = "NoteBody"
@@ -2809,7 +3061,7 @@ local function makeHUD(player)
 	noteBody.ZIndex = 43
 	noteBody.Parent = notePaper
 	local noteBodyLimit = Instance.new("UITextSizeConstraint")
-	noteBodyLimit.MaxTextSize = 30
+	noteBodyLimit.MaxTextSize = 22
 	noteBodyLimit.MinTextSize = 10
 	noteBodyLimit.Parent = noteBody
 	local noteCount = Instance.new("TextLabel")
@@ -2825,7 +3077,7 @@ local function makeHUD(player)
 	noteCount.ZIndex = 43
 	noteCount.Parent = notePaper
 	local noteCountLimit = Instance.new("UITextSizeConstraint")
-	noteCountLimit.MaxTextSize = 12
+	noteCountLimit.MaxTextSize = 9
 	noteCountLimit.Parent = noteCount
 
 	-- Survivor Challenges panel (daily / weekly / achievements / titles),
@@ -2885,18 +3137,15 @@ local function makeHUD(player)
 		stowed = stowedLabel,
 		message = message,
 		messageToken = 0,
-		teamUi = {
-			panel = teamPanel,
-			status = teamStatus,
-			nameBox = teamNameBox,
-			send = teamSend,
-			accept = teamAccept,
-			decline = teamDecline,
-			follow = teamFollow,
-			leave = teamLeave,
-		},
+		teamUi = teamUi,
 	}
 	refreshTeamUi(player)
+	-- New player: refresh everyone else's team-search list so they appear.
+	for other in pairs(State.hud) do
+		if other ~= player then
+			refreshTeamUi(other)
+		end
+	end
 	if State.refreshModUi then
 		State.refreshModUi(player)
 	end
@@ -15007,7 +15256,7 @@ local function sendTeamRequest(player, rawName)
 	local name = tostring(rawName or "")
 	name = name:match("^%s*(.-)%s*$") or name
 	if name == "" then
-		notify(player, "TYPE A USERNAME")
+		notify(player, "PICK A PLAYER TO INVITE")
 		return
 	end
 	if string.lower(player.Name) == string.lower(name)
@@ -21064,7 +21313,7 @@ task.spawn(function()
 		title.Text = "SURVIVOR CHALLENGES"
 		title.Parent = panel
 		local titleLimit = Instance.new("UITextSizeConstraint")
-		titleLimit.MaxTextSize = 30
+		titleLimit.MaxTextSize = 22
 		titleLimit.Parent = title
 
 		local subtitle = Instance.new("TextLabel")
@@ -21079,7 +21328,7 @@ task.spawn(function()
 		subtitle.Text = "DAILY + WEEKLY CHALLENGES  -  PERMANENT ACHIEVEMENTS  -  TITLES"
 		subtitle.Parent = panel
 		local subLimit = Instance.new("UITextSizeConstraint")
-		subLimit.MaxTextSize = 13
+		subLimit.MaxTextSize = 10
 		subLimit.Parent = subtitle
 
 		local function makeButton(name, text, position, size, color, textColor, maxText)
@@ -21101,26 +21350,26 @@ task.spawn(function()
 			corner.CornerRadius = UDim.new(0, 8)
 			corner.Parent = button
 			local limit = Instance.new("UITextSizeConstraint")
-			limit.MaxTextSize = maxText or 16
+			limit.MaxTextSize = maxText or 12
 			limit.Parent = button
 			return button
 		end
 
 		local closeButton = makeButton("ChallengeClose", "X", UDim2.new(0.965, 0, 0.02, 0),
-			UDim2.new(0, 44, 0.052, 0), Color3.fromRGB(74, 34, 38), Color3.fromRGB(255, 220, 214), 20)
+			UDim2.new(0, 44, 0.052, 0), Color3.fromRGB(74, 34, 38), Color3.fromRGB(255, 220, 214), 14)
 		closeButton.AnchorPoint = Vector2.new(1, 0)
 
 		local tabs = {
 			daily = makeButton("ChallengeTabDaily", "DAILY", UDim2.new(0.04, 0, 0.118, 0),
-				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 11),
 			weekly = makeButton("ChallengeTabWeekly", "WEEKLY", UDim2.new(0.224, 0, 0.118, 0),
-				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 11),
 			achievements = makeButton("ChallengeTabAchievements", "ACHIEVEMENTS", UDim2.new(0.408, 0, 0.118, 0),
-				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 11),
 			titles = makeButton("ChallengeTabTitles", "TITLES", UDim2.new(0.592, 0, 0.118, 0),
-				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 11),
 			index = makeButton("ChallengeTabIndex", "ZOMBIE INDEX", UDim2.new(0.776, 0, 0.118, 0),
-				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 16),
+				UDim2.new(0.176, 0, 0.048, 0), Color3.fromRGB(34, 40, 54), nil, 11),
 		}
 
 		local rows = {}
@@ -21170,24 +21419,24 @@ task.spawn(function()
 			rows[index] = {
 				button = button,
 				title = rowLabel("Title", UDim2.new(0, 10, 0, 4), UDim2.new(0.52, 0, 0.44, 0),
-					Enum.Font.GothamBlack, Color3.fromRGB(232, 236, 244), Enum.TextXAlignment.Left, 17),
+					Enum.Font.GothamBlack, Color3.fromRGB(232, 236, 244), Enum.TextXAlignment.Left, 12),
 				desc = rowLabel("Desc", UDim2.new(0, 10, 0.5, 2), UDim2.new(0.62, 0, 0.44, 0),
-					Enum.Font.GothamBold, Color3.fromRGB(176, 186, 200), Enum.TextXAlignment.Left, 14),
+					Enum.Font.GothamBold, Color3.fromRGB(176, 186, 200), Enum.TextXAlignment.Left, 10),
 				reward = rowLabel("Reward", UDim2.new(1, -10, 0, 4), UDim2.new(0.36, 0, 0.44, 0),
-					Enum.Font.GothamBold, Color3.fromRGB(255, 214, 120), Enum.TextXAlignment.Right, 14),
+					Enum.Font.GothamBold, Color3.fromRGB(255, 214, 120), Enum.TextXAlignment.Right, 10),
 				state = rowLabel("State", UDim2.new(1, -10, 0.5, 2), UDim2.new(0.36, 0, 0.44, 0),
-					Enum.Font.GothamBlack, Color3.fromRGB(150, 160, 176), Enum.TextXAlignment.Right, 14),
+					Enum.Font.GothamBlack, Color3.fromRGB(150, 160, 176), Enum.TextXAlignment.Right, 10),
 			}
 			rows[index].reward.AnchorPoint = Vector2.new(1, 0)
 			rows[index].state.AnchorPoint = Vector2.new(1, 0)
 		end
 
 		local claimAll = makeButton("ChallengeClaimAll", "CLAIM ALL COMPLETED", UDim2.new(0.04, 0, 0.868, 0),
-			UDim2.new(0.3, 0, 0.05, 0), Color3.fromRGB(38, 78, 52), Color3.fromRGB(176, 240, 196), 15)
+			UDim2.new(0.3, 0, 0.05, 0), Color3.fromRGB(38, 78, 52), Color3.fromRGB(176, 240, 196), 11)
 		local prevButton = makeButton("ChallengePrev", "< PREV", UDim2.new(0.385, 0, 0.868, 0),
-			UDim2.new(0.115, 0, 0.05, 0), Color3.fromRGB(38, 46, 62), nil, 14)
+			UDim2.new(0.115, 0, 0.05, 0), Color3.fromRGB(38, 46, 62), nil, 10)
 		local nextButton = makeButton("ChallengeNext", "NEXT >", UDim2.new(0.765, 0, 0.868, 0),
-			UDim2.new(0.115, 0, 0.05, 0), Color3.fromRGB(38, 46, 62), nil, 14)
+			UDim2.new(0.115, 0, 0.05, 0), Color3.fromRGB(38, 46, 62), nil, 10)
 
 		local pageLabel = Instance.new("TextLabel")
 		pageLabel.Name = "PageLabel"
@@ -21201,7 +21450,7 @@ task.spawn(function()
 		pageLabel.ZIndex = 31
 		pageLabel.Parent = panel
 		local pageLimit = Instance.new("UITextSizeConstraint")
-		pageLimit.MaxTextSize = 15
+		pageLimit.MaxTextSize = 11
 		pageLimit.Parent = pageLabel
 
 		local hint = Instance.new("TextLabel")
@@ -21216,7 +21465,7 @@ task.spawn(function()
 		hint.ZIndex = 31
 		hint.Parent = panel
 		local hintLimit = Instance.new("UITextSizeConstraint")
-		hintLimit.MaxTextSize = 12
+		hintLimit.MaxTextSize = 9
 		hintLimit.Parent = hint
 
 		return {
@@ -23067,9 +23316,9 @@ task.spawn(function()
 		end
 
 		panelLabel("Title", UDim2.new(0.04, 0, 0.02, 0), UDim2.new(0.74, 0, 0.048, 0),
-			Enum.Font.GothamBlack, Color3.fromRGB(150, 226, 255), 30, "CRAFTING BENCH")
+			Enum.Font.GothamBlack, Color3.fromRGB(150, 226, 255), 22, "CRAFTING BENCH")
 		panelLabel("Subtitle", UDim2.new(0.04, 0, 0.072, 0), UDim2.new(0.86, 0, 0.026, 0),
-			Enum.Font.GothamBold, Color3.fromRGB(170, 180, 196), 13,
+			Enum.Font.GothamBold, Color3.fromRGB(170, 180, 196), 10,
 			"FIND SCRAP METAL, COPPER & SILVER  -  CRAFT TRAPS  -  DROP THEM AHEAD OF YOU")
 
 		local closeButton = Instance.new("TextButton")
@@ -23091,14 +23340,14 @@ task.spawn(function()
 		closeCorner.CornerRadius = UDim.new(0, 8)
 		closeCorner.Parent = closeButton
 		local closeLimit = Instance.new("UITextSizeConstraint")
-		closeLimit.MaxTextSize = 20
+		closeLimit.MaxTextSize = 14
 		closeLimit.Parent = closeButton
 
 		local materialLabel = panelLabel("MaterialLine", UDim2.new(0.04, 0, 0.108, 0), UDim2.new(0.92, 0, 0.032, 0),
-			Enum.Font.GothamBlack, Color3.fromRGB(232, 238, 246), 16, "WOOD 0   FUEL 0   METAL 0   COPPER 0   SILVER 0")
+			Enum.Font.GothamBlack, Color3.fromRGB(232, 238, 246), 11, "WOOD 0   FUEL 0   METAL 0   COPPER 0   SILVER 0")
 
 		panelLabel("CraftHeader", UDim2.new(0.04, 0, 0.152, 0), UDim2.new(0.92, 0, 0.024, 0),
-			Enum.Font.GothamBlack, Color3.fromRGB(130, 210, 255), 13, "CRAFT TRAPS  -  CLICK A RECIPE TO CRAFT ONE")
+			Enum.Font.GothamBlack, Color3.fromRGB(130, 210, 255), 10, "CRAFT TRAPS  -  CLICK A RECIPE TO CRAFT ONE")
 
 		local function rowLabel(parent, name, pos, size, font, color, align, maxText)
 			local label = Instance.new("TextLabel")
@@ -23145,20 +23394,20 @@ task.spawn(function()
 			rowStroke.Parent = button
 
 			local titleLabel = rowLabel(button, "Title", UDim2.new(0, 10, 0, 3), UDim2.new(0.58, 0, 0.42, 0),
-				Enum.Font.GothamBlack, def.color, Enum.TextXAlignment.Left, 17)
+				Enum.Font.GothamBlack, def.color, Enum.TextXAlignment.Left, 12)
 			local stateLabel = rowLabel(button, "State", UDim2.new(1, -10, 0, 3), UDim2.new(0.4, 0, 0.42, 0),
-				Enum.Font.GothamBlack, Color3.fromRGB(140, 245, 170), Enum.TextXAlignment.Right, 15)
+				Enum.Font.GothamBlack, Color3.fromRGB(140, 245, 170), Enum.TextXAlignment.Right, 11)
 			stateLabel.AnchorPoint = Vector2.new(1, 0)
 			local descLabel = rowLabel(button, "Desc", UDim2.new(0, 10, 0.46, 1), UDim2.new(0.6, 0, 0.44, 0),
-				Enum.Font.GothamBold, Color3.fromRGB(186, 196, 210), Enum.TextXAlignment.Left, 12)
+				Enum.Font.GothamBold, Color3.fromRGB(186, 196, 210), Enum.TextXAlignment.Left, 9)
 			local costLabel = rowLabel(button, "Cost", UDim2.new(1, -10, 0.46, 1), UDim2.new(0.38, 0, 0.44, 0),
-				Enum.Font.GothamBold, Color3.fromRGB(255, 220, 140), Enum.TextXAlignment.Right, 12)
+				Enum.Font.GothamBold, Color3.fromRGB(255, 220, 140), Enum.TextXAlignment.Right, 9)
 			costLabel.AnchorPoint = Vector2.new(1, 0)
 			rows[trapId] = { button = button, title = titleLabel, state = stateLabel, desc = descLabel, cost = costLabel }
 		end
 
 		panelLabel("PlaceHeader", UDim2.new(0.04, 0, 0.576, 0), UDim2.new(0.92, 0, 0.024, 0),
-			Enum.Font.GothamBlack, Color3.fromRGB(255, 214, 130), 13,
+			Enum.Font.GothamBlack, Color3.fromRGB(255, 214, 130), 10,
 			"YOUR TRAPS  -  CLICK PLACE TO DROP ONE ~3.7 STUDS AHEAD (MAX 5 ACTIVE)")
 
 		local placeRows = {}
@@ -23187,18 +23436,18 @@ task.spawn(function()
 			rowStroke.Parent = button
 
 			local titleLabel = rowLabel(button, "Title", UDim2.new(0, 10, 0, 2), UDim2.new(0.5, 0, 0.5, 0),
-				Enum.Font.GothamBlack, def.color, Enum.TextXAlignment.Left, 15)
+				Enum.Font.GothamBlack, def.color, Enum.TextXAlignment.Left, 11)
 			local descLabel = rowLabel(button, "Desc", UDim2.new(0, 10, 0.5, 1), UDim2.new(0.66, 0, 0.42, 0),
-				Enum.Font.GothamBold, Color3.fromRGB(168, 178, 194), Enum.TextXAlignment.Left, 11)
+				Enum.Font.GothamBold, Color3.fromRGB(168, 178, 194), Enum.TextXAlignment.Left, 9)
 			descLabel.Text = "DROP 3.7 STUDS AHEAD - TRIGGERS ON ZOMBIES"
 			local stateLabel = rowLabel(button, "State", UDim2.new(1, -10, 0.18, 0), UDim2.new(0.3, 0, 0.62, 0),
-				Enum.Font.GothamBlack, Color3.fromRGB(140, 245, 170), Enum.TextXAlignment.Right, 16)
+				Enum.Font.GothamBlack, Color3.fromRGB(140, 245, 170), Enum.TextXAlignment.Right, 11)
 			stateLabel.AnchorPoint = Vector2.new(1, 0)
 			placeRows[trapId] = { button = button, title = titleLabel, state = stateLabel, desc = descLabel }
 		end
 
 		panelLabel("Hint", UDim2.new(0.04, 0, 0.912, 0), UDim2.new(0.92, 0, 0.028, 0),
-			Enum.Font.GothamBold, Color3.fromRGB(150, 160, 176), 12,
+			Enum.Font.GothamBold, Color3.fromRGB(150, 160, 176), 9,
 			"PRESS C OR CLICK THE CRAFT LINE TO OPEN  -  CRAFT, THEN CLICK PLACE IN FRONT OF YOU")
 
 		return {
@@ -24952,6 +25201,8 @@ teamEvent.OnServerEvent:Connect(function(player, action, data)
 		leaveTeam(player)
 	elseif action == "follow" then
 		requestLeaderServer(player, false)
+	elseif action == "refresh" then
+		refreshTeamUi(player)
 	end
 end)
 
@@ -25042,6 +25293,12 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 
 	State.hud[player] = nil
+	-- Refresh everyone else's team-search list so the leaving player disappears.
+	for other in pairs(State.hud) do
+		if other ~= player then
+			refreshTeamUi(other)
+		end
+	end
 	State.shotCooldown[player] = nil
 	State.damageLevel[player] = nil
 	State.fireLevel[player] = nil
@@ -25957,6 +26214,7 @@ local sprintEvent = ReplicatedStorage:WaitForChild("Sprint")
 local aimEvent = ReplicatedStorage:WaitForChild("Aim")
 local placeEvent = ReplicatedStorage:WaitForChild("PlaceWood")
 local modEvent = ReplicatedStorage:WaitForChild("ModAction")
+local teamEvent = ReplicatedStorage:WaitForChild("TeamAction")
 
 -- Food & water pouch remote (filled in once the HUD is loaded; Z / X and the
 -- two food slot buttons use it).
@@ -25965,6 +26223,7 @@ local foodEvent = nil
 -- Weapon mod panel reference (filled in once the HUD has loaded) so the M key
 -- can toggle the panel from anywhere.
 local modPanelRef = nil
+local teamPanelRef = nil
 local function toggleModPanel()
 	if modPanelRef then
 		modPanelRef.Visible = not modPanelRef.Visible
@@ -26013,11 +26272,52 @@ local function toggleCraftPanel()
 		if modPanelRef then
 			modPanelRef.Visible = false
 		end
+		if teamPanelRef then
+			teamPanelRef.Visible = false
+		end
 	end
 	craftPanelRef.Visible = opening
 	local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
 	if craftEvent then
 		craftEvent:FireServer(opening and "open" or "close")
+	end
+end
+
+-- Team finder panel (v64): the TEAM button or T toggles a centered panel.
+-- It replaces the old always-on side panel; the server fills the player rows.
+-- (teamPanelRef itself is declared near modPanelRef so toggleCraftPanel sees it.)
+local function teamPanelOpen()
+	return teamPanelRef ~= nil and teamPanelRef.Visible
+end
+local function toggleTeamPanel()
+	if not teamPanelRef then
+		return
+	end
+	local opening = not teamPanelRef.Visible
+	if opening then
+		if overheadMapOpen() then
+			toggleOverheadMap()
+		end
+		if challengePanelOpen() then
+			local challengeEvent = ReplicatedStorage:FindFirstChild("ChallengeAction")
+			if challengeEvent then
+				challengeEvent:FireServer("close")
+			end
+		end
+		if modPanelRef then
+			modPanelRef.Visible = false
+		end
+		if craftPanelRef and craftPanelRef.Visible then
+			craftPanelRef.Visible = false
+			local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
+			if craftEvent then
+				craftEvent:FireServer("close")
+			end
+		end
+	end
+	teamPanelRef.Visible = opening
+	if opening then
+		teamEvent:FireServer("refresh")
 	end
 end
 
@@ -26163,7 +26463,7 @@ local function tryFire()
 	if player:GetAttribute("Downed") == true then
 		return
 	end
-	if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() then
+	if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() or teamPanelOpen() then
 		return
 	end
 	if not holding or not toolEquipped() then
@@ -26286,6 +26586,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		toggleOverheadMap()
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.T then
+		toggleTeamPanel()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.Z then
 		if foodEvent then
 			foodEvent:FireServer("use", 1)
@@ -26323,7 +26627,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or (input.UserInputType == Enum.UserInputType.Touch and not isTouchDevice) then
-		if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() then
+		if challengePanelOpen() or craftPanelOpen() or overheadMapOpen() or teamPanelOpen() then
 			return
 		end
 		if buildMode then
@@ -26353,22 +26657,16 @@ end)
 
 RunService.RenderStepped:Connect(tryFire)
 
--- Team panel buttons. The panel itself is built by the server script.
+-- Team finder (v64). The panel itself is built by the server script; the TEAM
+-- button (top-right) or T opens it. Typing in SearchBox filters the player
+-- rows locally; INVITE / ACCEPT send a TeamAction for that row's player.
 local playerGui = player:WaitForChild("PlayerGui")
 local hud = playerGui:WaitForChild("ZombieWaveHUD")
 local teamPanel = hud:WaitForChild("TeamPanel")
-local teamEvent = ReplicatedStorage:WaitForChild("TeamAction")
-local nameBox = teamPanel:WaitForChild("NameBox")
-
-local function sendTeamRequest()
-	teamEvent:FireServer("send", nameBox.Text)
-end
-
-teamPanel:WaitForChild("Send").Activated:Connect(sendTeamRequest)
-nameBox.FocusLost:Connect(function(enterPressed)
-	if enterPressed then
-		sendTeamRequest()
-	end
+teamPanelRef = teamPanel
+hud:WaitForChild("TeamButton").Activated:Connect(toggleTeamPanel)
+teamPanel:WaitForChild("TeamClose").Activated:Connect(function()
+	teamPanel.Visible = false
 end)
 teamPanel:WaitForChild("Accept").Activated:Connect(function()
 	teamEvent:FireServer("accept")
@@ -26382,6 +26680,67 @@ end)
 teamPanel:WaitForChild("Follow").Activated:Connect(function()
 	teamEvent:FireServer("follow")
 end)
+do
+	local searchBox = teamPanel:WaitForChild("SearchBox")
+	local list = teamPanel:WaitForChild("PlayerList")
+	local emptyLabel = list:WaitForChild("TeamEmpty")
+	local rows = {}
+	for index = 1, 7 do
+		local row = list:WaitForChild("PlayerRow" .. index)
+		rows[index] = row
+		row:WaitForChild("Invite").Activated:Connect(function()
+			local action = row:GetAttribute("Action")
+			local target = row:GetAttribute("TargetName")
+			if action == "invite" and type(target) == "string" and target ~= "" then
+				teamEvent:FireServer("send", target)
+			elseif action == "accept" then
+				teamEvent:FireServer("accept")
+			end
+		end)
+	end
+	local function trimmedQuery()
+		local query = string.lower(searchBox.Text or "")
+		return query:match("^%s*(.-)%s*$") or query
+	end
+	local function applyTeamFilter()
+		local query = trimmedQuery()
+		local shown = 0
+		for _, row in ipairs(rows) do
+			if row:GetAttribute("Used") == true then
+				local key = row:GetAttribute("SearchKey") or ""
+				local hit = query == "" or string.find(key, query, 1, true) ~= nil
+				row.Visible = hit
+				if hit then
+					shown += 1
+				end
+			else
+				row.Visible = false
+			end
+		end
+		emptyLabel.Visible = shown == 0
+		emptyLabel.Text = query ~= "" and "NO PLAYERS MATCH YOUR SEARCH" or "NO OTHER PLAYERS IN THIS SERVER YET"
+	end
+	searchBox:GetPropertyChangedSignal("Text"):Connect(applyTeamFilter)
+	searchBox.FocusLost:Connect(function(enterPressed)
+		if not enterPressed then
+			return
+		end
+		if trimmedQuery() == "" then
+			return
+		end
+		for _, row in ipairs(rows) do
+			if row.Visible and row:GetAttribute("Action") == "invite" then
+				local target = row:GetAttribute("TargetName")
+				if type(target) == "string" and target ~= "" then
+					teamEvent:FireServer("send", target)
+					break
+				end
+			end
+		end
+	end)
+	teamPanel:GetAttributeChangedSignal("RefreshSeq"):Connect(applyTeamFilter)
+	applyTeamFilter()
+end
 
 -- Weapon mod panel. The panel itself is built by the server; clicking the
 -- MODS line (or pressing M) opens it, clicking a carried mod asks the server
@@ -27381,10 +27740,10 @@ do
 		limit.Parent = label
 		return label
 	end
-	local badgeTitle = badgeLabel("Title", 4, 18, Enum.Font.GothamBlack, 15, 9)
-	local badgeEffect = badgeLabel("Effect", 23, 34, Enum.Font.GothamBold, 12, 8)
+	local badgeTitle = badgeLabel("Title", 4, 18, Enum.Font.GothamBlack, 11, 8)
+	local badgeEffect = badgeLabel("Effect", 23, 34, Enum.Font.GothamBold, 9, 7)
 	badgeEffect.TextColor3 = Color3.fromRGB(224, 230, 238)
-	local chargeLabel = badgeLabel("StormCharge", 56, 14, Enum.Font.GothamBold, 11, 8)
+	local chargeLabel = badgeLabel("StormCharge", 56, 14, Enum.Font.GothamBold, 8, 7)
 	chargeLabel.TextColor3 = STORM_CHARGE_COLOR
 	chargeLabel.Visible = false
 
@@ -27463,7 +27822,7 @@ do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local panelOpen = overheadMapOpen() or craftPanelOpen() or challengePanelOpen()
+		local panelOpen = overheadMapOpen() or craftPanelOpen() or challengePanelOpen() or teamPanelOpen()
 			or (modPanelRef ~= nil and modPanelRef.Visible)
 		local visible = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
 			and not thirdPersonActive() and root.Position.Y > -20 and not panelOpen
@@ -28715,6 +29074,9 @@ do
 		overheadMapActive = not overheadMapActive
 		mapGui.Enabled = overheadMapActive
 		if overheadMapActive then
+			if teamPanelRef and teamPanelRef.Visible then
+				teamPanelRef.Visible = false
+			end
 			if craftPanelRef and craftPanelRef.Visible then
 				craftPanelRef.Visible = false
 				local craftEvent = ReplicatedStorage:FindFirstChild("CraftAction")
