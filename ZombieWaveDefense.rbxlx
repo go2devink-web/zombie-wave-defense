@@ -2029,9 +2029,16 @@ local function refreshTeamUi(player)
 		ui.status.TextColor3 = Color3.fromRGB(205, 210, 220)
 	end
 
-	-- Incoming requests pop the finder open so ACCEPT / DECLINE are never missed.
+	-- Incoming requests pop the finder open ONCE so ACCEPT / DECLINE are never
+	-- missed; closing it with X keeps it closed for that requester until a new
+	-- request arrives (ui.autoOpenFor remembers who already popped it open).
 	if incoming and not team then
-		ui.panel.Visible = true
+		if ui.autoOpenFor ~= incoming.from then
+			ui.autoOpenFor = incoming.from
+			ui.panel.Visible = true
+		end
+	else
+		ui.autoOpenFor = nil
 	end
 
 	-- Small always-visible TEAM button (top-right) reflects the team state.
