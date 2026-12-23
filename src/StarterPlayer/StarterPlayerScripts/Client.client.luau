@@ -1021,6 +1021,9 @@ end)
 -- person in the lobby, downed, or dead/respawning), so first-person play shows
 -- only the dot and the lobby/downed view shows only the mouse pointer.
 local crosshair = hud:WaitForChild("Crosshair")
+local crosshairRayParams = RaycastParams.new()
+crosshairRayParams.FilterType = Enum.RaycastFilterType.Exclude
+local crosshairNextRayAt = 0
 local function refreshCrosshair()
 	local character = player.Character
 	local camera = workspace.CurrentCamera
@@ -1028,25 +1031,41 @@ local function refreshCrosshair()
 		crosshair.BackgroundTransparency = 1
 		return
 	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local showDot = humanoid ~= nil and humanoid.Health > 0 and not thirdPersonActive()
+	local dotVisible = showDot and not scopeGui.Enabled
+	if not dotVisible then
+		if crosshair.BackgroundTransparency ~= 1 then
+			crosshair.BackgroundTransparency = 1
+		end
+		crosshairNextRayAt = 0
+		return
+	end
+	if crosshair.BackgroundTransparency ~= 0.2 then
+		crosshair.BackgroundTransparency = 0.2
+	end
+	-- v69: the dot-aim raycast runs about 10 times a second instead of every
+	-- frame (and never while the dot is hidden), saving a raycast + model
+	-- lookup per frame with no visible change to the red-over-zombie dot.
+	local now = os.clock()
+	if now < crosshairNextRayAt then
+		return
+	end
+	crosshairNextRayAt = now + 0.09
 	local viewport = camera.ViewportSize
 	if viewport.X <= 0 or viewport.Y <= 0 then
 		return
 	end
 	local ray = camera:ScreenPointToRay(viewport.X * 0.5, viewport.Y * 0.5)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-	local result = workspace:Raycast(ray.Origin, ray.Direction * MAX_RANGE, params)
+	crosshairRayParams.FilterDescendantsInstances = { character }
+	local result = workspace:Raycast(ray.Origin, ray.Direction * MAX_RANGE, crosshairRayParams)
 	local onZombie = false
 	if result then
 		local model = result.Instance:FindFirstAncestorOfClass("Model")
 		onZombie = model ~= nil and model:GetAttribute("Zombie") == true
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local showDot = humanoid ~= nil and humanoid.Health > 0 and not thirdPersonActive()
 	crosshair.BackgroundColor3 = onZombie and Color3.fromRGB(255, 84, 64) or Color3.fromRGB(255, 255, 255)
 	crosshair.Size = onZombie and UDim2.fromOffset(7, 7) or UDim2.fromOffset(5, 5)
-	crosshair.BackgroundTransparency = (scopeGui.Enabled or not showDot) and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
 
@@ -1265,11 +1284,11 @@ local function makeWeatherPart(name, size, color, material, transparency)
 	return part
 end
 
--- 1) Rain: 80 pooled glowing streaks recycled in a box around the camera.
+-- 1) Rain: 56 pooled glowing streaks recycled in a box around the camera (v69: was 80).
 local rainModel = Instance.new("Model")
 rainModel.Name = "LocalRain"
 local rainDrops = {}
-for _ = 1, 80 do
+for _ = 1, 56 do
 	local part = makeWeatherPart("RainStreak", Vector3.new(0.05, 2.6, 0.05), Color3.fromRGB(158, 186, 214), Enum.Material.Neon, 0.5)
 	part.Parent = rainModel
 	table.insert(rainDrops, { part = part, x = 0, y = -1000, z = 0, speed = 70, live = false })
@@ -1285,12 +1304,12 @@ for _ = 1, 10 do
 	table.insert(mistPuffs, { part = part, x = 0, y = 0, z = 0, drift = 1.6, bob = 0, live = false })
 end
 
--- 3) Ash fall: 52 slow grey flakes + 12 glowing drifting embers.
+-- 3) Ash fall: 40 slow grey flakes + 10 glowing drifting embers (v69: was 52 + 12).
 local ashModel = Instance.new("Model")
 ashModel.Name = "LocalAsh"
 local ashFlakes = {}
-for index = 1, 64 do
-	local isEmber = index > 52
+for index = 1, 50 do
+	local isEmber = index > 40
 	local size = isEmber and (0.1 + math.random() * 0.06) or (0.16 + math.random() * 0.2)
 	local part = makeWeatherPart(
 		isEmber and "Ember" or "AshFlake",
@@ -1476,6 +1495,7 @@ end
 local rainActive = false
 local mistActive = false
 local ashActive = false
+local weatherFxAccum = 0
 
 RunService.RenderStepped:Connect(function(delta)
 	local camera = workspace.CurrentCamera
@@ -1513,14 +1533,21 @@ RunService.RenderStepped:Connect(function(delta)
 			flake.live = false
 		end
 	end
-	if showRain then
-		updateRain(delta, camPos, storm)
-	end
-	if showMist then
-		updateMist(delta, camPos, now)
-	end
-	if showAsh then
-		updateAsh(delta, camPos, now)
+	-- v69: pooled weather parts update at 30 Hz instead of every frame; the
+	-- accumulated dt keeps fall/drift speeds identical.
+	weatherFxAccum += delta
+	if weatherFxAccum >= 1 / 30 then
+		local fxDelta = weatherFxAccum
+		weatherFxAccum = 0
+		if showRain then
+			updateRain(fxDelta, camPos, storm)
+		end
+		if showMist then
+			updateMist(fxDelta, camPos, now)
+		end
+		if showAsh then
+			updateAsh(fxDelta, camPos, now)
+		end
 	end
 
 	-- Smooth rain volume: louder in a storm, muffled under a roof / in the cave.
@@ -1654,6 +1681,7 @@ do
 	local chargeAttr = tonumber(workspace:GetAttribute("StormCharge")) or 0
 	local chargeSyncAt = os.clock()
 	local chargeFlash = 0
+	local badgeAccum = 0
 
 	workspace:GetAttributeChangedSignal("StormCharge"):Connect(function()
 		chargeAttr = tonumber(workspace:GetAttribute("StormCharge")) or 0
@@ -1707,12 +1735,17 @@ do
 			or (modPanelRef ~= nil and modPanelRef.Visible)
 		local visible = humanoid ~= nil and humanoid.Health > 0 and root ~= nil
 			and not thirdPersonActive() and root.Position.Y > -20 and not panelOpen
+		-- v69: visibility is checked every frame, but the text/bar/stroke writes
+		-- only need ~20 Hz.
+		badgeAccum += dt
 		if badge.Visible ~= visible then
 			badge.Visible = visible
+			badgeAccum = 1
 		end
-		if not visible then
+		if not visible or badgeAccum < 0.05 then
 			return
 		end
+		badgeAccum = 0
 
 		local storm = kind == "thunderstorm"
 		-- Smooth countdown between the server's half-second StormCharge updates.
@@ -2073,7 +2106,12 @@ do
 	end
 
 	local lastHeading = 0
-	RunService.RenderStepped:Connect(function()
+	local cardinalWidths = {}
+	for index, info in ipairs(CARDINALS) do
+		cardinalWidths[index] = textWidth(info.text, info.size)
+	end
+	local compassAccum = 0
+	RunService.RenderStepped:Connect(function(delta)
 		local character = player.Character
 		local camera = workspace.CurrentCamera
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -2084,11 +2122,20 @@ do
 			if compassGui.Enabled then
 				compassGui.Enabled = false
 			end
+			compassAccum = 0
 			return
 		end
 		if not compassGui.Enabled then
 			compassGui.Enabled = true
+			compassAccum = 0.05
 		end
+		-- v69: the compass strip only needs ~20 updates a second, not one per
+		-- frame; cardinal label widths are precomputed once above.
+		compassAccum += delta or 0
+		if compassAccum < 0.05 then
+			return
+		end
+		compassAccum = 0
 		local look = camera.CFrame.LookVector
 		if math.abs(look.X) + math.abs(look.Z) > 0.02 then
 			lastHeading = math.deg(math.atan2(look.X, look.Z))
@@ -2102,7 +2149,7 @@ do
 			if math.abs(rel) <= SPAN_HALF then
 				local usable = STRIP_W * 0.5 - 14
 				local x = STRIP_W * 0.5 + (rel / SPAN_HALF) * usable
-				local w = textWidth(info.text, info.size)
+				local w = cardinalWidths[index]
 				label.Text = info.text
 				label.Position = UDim2.fromOffset(math.clamp(x - w * 0.5, 2, STRIP_W - w - 2), info.size >= 10 and 1 or 3)
 				label.Size = UDim2.fromOffset(w + 4, 12)
@@ -2213,6 +2260,9 @@ do
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		local downed = player:GetAttribute("Downed") == true
+		if not downed and now >= reviveFlashUntil and not wasDowned and not downGui.Enabled then
+			return
+		end
 		if downed then
 			wasDowned = true
 			downGui.Enabled = true
@@ -2390,6 +2440,7 @@ do
 	local smoothed = 0
 	local textShown = 0
 	local warnState = 0
+	local lowHpFxActive = false
 
 	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
@@ -2439,6 +2490,37 @@ do
 		if not alive then
 			textShown = 0
 		end
+
+		-- v69: at full health with no hit flash or arrows, skip the per-frame
+		-- beat maths, edge colours, warning layout and arrow math; clear the
+		-- visuals once when fading to nothing.
+		local anyArrow = false
+		for _, slot in ipairs(arrowSlots) do
+			if slot.active then
+				anyArrow = true
+				break
+			end
+		end
+		if not anyArrow and (not alive or (smoothed < 0.001 and textShown < 0.02 and hitFlash < 0.001)) then
+			if lowHpFxActive then
+				lowHpFxActive = false
+				smoothed = 0
+				textShown = 0
+				hitFlash = 0
+				warnState = 0
+				for _, edge in ipairs(edges) do
+					edge.BackgroundTransparency = 1
+				end
+				warnTitle.Visible = false
+				warnSub.Visible = false
+				for _, slot in ipairs(arrowSlots) do
+					slot.active = false
+					slot.holder.Visible = false
+				end
+			end
+			return
+		end
+		lowHpFxActive = true
 
 		-- Double-beat "lub-dub" pulse; faster as health drops.
 		local rate = 1.0 + 0.7 * smoothed

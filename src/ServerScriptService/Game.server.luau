@@ -25919,6 +25919,17 @@ end)
 RunService.Heartbeat:Connect(function(delta)
 	local now = os.clock()
 	local buildingAt = State.buildingAt
+	-- v69: cache living player root positions once per frame; the door loop and
+	-- the zombie animation LOD both use this list instead of re-reading every
+	-- character for every door and zombie.
+	local playerRootPositions = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local ch = pl.Character
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if root then
+			playerRootPositions[#playerRootPositions + 1] = root.Position
+		end
+	end
 
 	-- Doors slide open for nearby players; smashed doors respawn on a timer.
 	for _, door in ipairs(State.doors) do
@@ -25929,16 +25940,12 @@ RunService.Heartbeat:Connect(function(delta)
 		else
 			local dpos = door.closedCF.Position
 			local near = false
-			for _, pl in ipairs(Players:GetPlayers()) do
-				local ch = pl.Character
-				local root = ch and ch:FindFirstChild("HumanoidRootPart")
-				if root then
-					local dx = root.Position.X - dpos.X
-					local dz = root.Position.Z - dpos.Z
-					if dx * dx + dz * dz < 42 then
-						near = true
-						break
-					end
+			for _, rootPos in ipairs(playerRootPositions) do
+				local dx = rootPos.X - dpos.X
+				local dz = rootPos.Z - dpos.Z
+				if dx * dx + dz * dz < 42 then
+					near = true
+					break
 				end
 			end
 			local target = near and 1 or 0
@@ -26604,10 +26611,51 @@ RunService.Heartbeat:Connect(function(delta)
 				State.zombieStandUpright(zombie)
 			end
 		end
-		if zombie.dog and State.animateDog then
-			State.animateDog(zombie, now, delta, moved)
-		else
-			animateZombie(zombie, now, delta, moved)
+		-- v69: animation level-of-detail. Bosses and specials animate every
+		-- frame; ordinary zombies update their limbs at 30 Hz beyond 28 studs,
+		-- 15 Hz beyond 70 and 4 Hz beyond 130. Movement, targeting and attacks
+		-- are unchanged - only the per-limb animation step is skipped, which is
+		-- the biggest saving when the horde is large or far away.
+		local animDelta = delta
+		if not zombie.isBoss and not zombie.special then
+			local nearSq = math.huge
+			for _, rootPos in ipairs(playerRootPositions) do
+				local dx = rootPos.X - position.X
+				local dy = rootPos.Y - position.Y
+				local dz = rootPos.Z - position.Z
+				local d = dx * dx + dy * dy + dz * dz
+				if d < nearSq then
+					nearSq = d
+				end
+			end
+			local interval = 0
+			if nearSq > 16900 then
+				interval = 0.25
+			elseif nearSq > 4900 then
+				interval = 1 / 15
+			elseif nearSq > 784 then
+				interval = 1 / 30
+			end
+			if interval > 0 then
+				local acc = (zombie.animAccum or 0) + delta
+				if acc < interval then
+					zombie.animAccum = acc
+					animDelta = nil
+				else
+					zombie.animAccum = 0
+					animDelta = acc
+				end
+			elseif zombie.animAccum then
+				animDelta = delta + zombie.animAccum
+				zombie.animAccum = 0
+			end
+		end
+		if animDelta then
+			if zombie.dog and State.animateDog then
+				State.animateDog(zombie, now, animDelta, moved)
+			else
+				animateZombie(zombie, now, animDelta, moved)
+			end
 		end
 	end
 end)
