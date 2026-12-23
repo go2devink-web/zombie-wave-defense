@@ -26831,6 +26831,41 @@ player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(applyCameraMode
 player:GetPropertyChangedSignal("CameraMinZoomDistance"):Connect(applyCameraMode)
 player.CharacterAdded:Connect(applyCameraMode)
 
+-- v68: hide the OS mouse pointer during first-person play, so the only aiming
+-- point on screen is the centre dot crosshair. The pointer is shown whenever
+-- it is actually needed for clicking or third-person viewing: in the death
+-- lobby, while downed or dead/respawning, and while a clickable panel is open
+-- (challenge board, crafting bench, weapon mods, team finder, overhead map,
+-- and the lobby upgrade menu via LobbyThirdPerson). Only MouseIconEnabled is
+-- changed; camera mode, mouse-look and firing are untouched. Touch devices get
+-- no mouse icon anyway, so they are left alone.
+do
+	local function mousePointerNeeded()
+		if thirdPersonActive() then
+			return true
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 then
+			return true
+		end
+		if challengePanelOpen() or craftPanelOpen() or teamPanelOpen() or overheadMapOpen() then
+			return true
+		end
+		if modPanelRef ~= nil and modPanelRef.Visible then
+			return true
+		end
+		return false
+	end
+	RunService.RenderStepped:Connect(function()
+		local show = isTouchDevice or mousePointerNeeded()
+		if UserInputService.MouseIconEnabled ~= show then
+			UserInputService.MouseIconEnabled = show
+		end
+	end)
+	UserInputService.MouseIconEnabled = isTouchDevice or mousePointerNeeded()
+end
+
 local FIRE_INTERVAL = 0.04
 local MAX_RANGE = 400
 
@@ -27633,11 +27668,15 @@ end)
 
 -- Crosshair turns red and slightly larger when aimed at a zombie, and hides
 -- while the scope reticle is up. Zombie models carry the "Zombie" attribute.
+-- v68: the dot is also hidden whenever the mouse pointer takes over (third
+-- person in the lobby, downed, or dead/respawning), so first-person play shows
+-- only the dot and the lobby/downed view shows only the mouse pointer.
 local crosshair = hud:WaitForChild("Crosshair")
 local function refreshCrosshair()
 	local character = player.Character
 	local camera = workspace.CurrentCamera
 	if not camera or not character then
+		crosshair.BackgroundTransparency = 1
 		return
 	end
 	local viewport = camera.ViewportSize
@@ -27654,9 +27693,11 @@ local function refreshCrosshair()
 		local model = result.Instance:FindFirstAncestorOfClass("Model")
 		onZombie = model ~= nil and model:GetAttribute("Zombie") == true
 	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local showDot = humanoid ~= nil and humanoid.Health > 0 and not thirdPersonActive()
 	crosshair.BackgroundColor3 = onZombie and Color3.fromRGB(255, 84, 64) or Color3.fromRGB(255, 255, 255)
 	crosshair.Size = onZombie and UDim2.fromOffset(7, 7) or UDim2.fromOffset(5, 5)
-	crosshair.BackgroundTransparency = (scopeGui.Enabled or player:GetAttribute("Downed") == true) and 1 or 0.2
+	crosshair.BackgroundTransparency = (scopeGui.Enabled or not showDot) and 1 or 0.2
 end
 RunService.RenderStepped:Connect(refreshCrosshair)
 
